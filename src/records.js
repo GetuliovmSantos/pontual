@@ -16,10 +16,17 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
 
   const isBusy = () => ['loading', 'saving', 'removing'].includes(store.get().status);
 
-  function blankDraft(date, activities = store.get().activities) {
-    const first = activities.find((a) => a.active);
+  // O último turno até o dia informado (data e entrada mais tardias); turnos de dias seguintes não contam.
+  const lastRecord = (records, date) => records.filter((r) => r.date <= date)
+    .sort((a, b) => (a.date === b.date ? b.start - a.start : a.date < b.date ? 1 : -1))[0];
+
+  function blankDraft(date, activities = store.get().activities, records = store.get().records) {
+    const active = activities.filter((a) => a.active);
+    // Começa pela atividade usada por último, se ainda estiver ativa.
+    const last = lastRecord(records, date);
+    const chosen = active.find((a) => a.name === last?.activity) ?? active[0];
     shiftChosen = false;
-    return { id: newId(), date, shift: SHIFTS[0], activity: first?.name ?? '', start: '', end: '', note: '' };
+    return { id: newId(), date, shift: SHIFTS[0], activity: chosen?.name ?? '', start: '', end: '', note: '' };
   }
 
   function resetForm(date, patch = {}) {
@@ -53,7 +60,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       spreadsheetId = id;
       draft = null;
       store.set({
-        status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], date: today(), loaded: false,
+        status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], date: today(), month: today().slice(0, 7), loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
       });
       return controller.load();
@@ -63,7 +70,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return perform('loading', { name: 'load' }, gate, async () => {
         const data = await sheets.load(spreadsheetId);
         // O rascunho precisa existir antes de a tela ser avisada de que há dados.
-        draft ??= blankDraft(store.get().date, data.activities);
+        draft ??= blankDraft(store.get().date, data.activities, data.records);
         // O catálogo pode ter ganhado atividades desde que o formulário foi aberto.
         draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
         store.set({ ...data, loaded: true, status: 'idle' });
@@ -84,6 +91,23 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (store.get().editingId) return resetForm(date, { warnings: [], message: '' });
       draft.date = date;
       store.set({ date, confirmingId: null, errors: [], warnings: [], message: '' });
+    },
+
+    setMonth(month) {
+      if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) store.set({ month });
+    },
+
+    // Copia turno, atividade e horários do último lançamento para o formulário.
+    repeatLast() {
+      const last = lastRecord(store.get().records, store.get().date);
+      if (isBusy() || !last) return;
+      const known = store.get().activities.some((a) => a.active && a.name === last.activity);
+      draft = {
+        ...draft, shift: last.shift, start: formatTime(last.start), end: formatTime(last.end),
+        activity: known ? last.activity : draft.activity,
+      };
+      shiftChosen = true;
+      store.set({ errors: [], warnings: [], message: '' });
     },
 
     edit(recordId) {

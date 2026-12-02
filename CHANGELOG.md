@@ -29,3 +29,4 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Ajustes: ver outras planilhas do Pontual no Drive, escolher qual usar (vale em todos os aparelhos),
   arquivar e restaurar.
 - Ao trocar de aba ou sub-aba, a página volta ao topo.
+- Revisão dos textos da interface: horários escritos como "07:10 a 12:30" e frases mais diretas.

@@ -113,3 +113,10 @@ test('períodos lançados são reconhecidos pelo prefixo do ID', () => {
   assert.equal(batches.length, 1);
   assert.deepEqual([batches[0].id, batches[0].count, batches[0].from, batches[0].to], ['abc12345', 5, '2027-01-04', '2027-01-08']);
 });
+
+test('turma ou local informado vira a observação de cada turno; sem ele, vale a referência do período', () => {
+  const withLabel = plan({ from: '2027-01-04', to: '2027-01-05', label: ' Turma B ' });
+  assert.ok(withLabel.records.every((r) => r.note === 'Turma B'));
+  const without = plan({ from: '2027-01-04', to: '2027-01-05' });
+  assert.ok(without.records.every((r) => r.note === 'Período 04/01/2027 a 05/01/2027'));
+});

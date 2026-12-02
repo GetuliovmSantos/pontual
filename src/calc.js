@@ -103,6 +103,31 @@ export function paymentDate(competence) {
 
 export const competenceOf = (date) => date.slice(0, 7);
 
+export function addDays(date, days) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
+export const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
+
+// A semana vai de segunda a domingo.
+export function weekOf(date) {
+  const from = addDays(date, -((weekdayOf(date) + 6) % 7));
+  return { from, to: addDays(from, 6) };
+}
+
+// Horas contadas e trabalhadas da semana que contém "date".
+export function weekTotals(records, paramRows, conversionRows, date) {
+  const { from, to } = weekOf(date);
+  const paid = withPaidMinutes(records.filter((r) => r.date >= from && r.date <= to), paramRows, conversionRows);
+  return {
+    from,
+    to,
+    shifts: paid.length,
+    paidMinutes: paid.reduce((total, r) => total + r.paid, 0),
+    workedMinutes: paid.reduce((total, r) => total + (r.end - r.start), 0),
+  };
+}
+
 // Totais de uma competência. O valor-hora é o vigente no primeiro dia do mês.
 export function monthTotals(records, paramRows, conversionRows, competence) {
   const paid = withPaidMinutes(records.filter((r) => competenceOf(r.date) === competence), paramRows, conversionRows);

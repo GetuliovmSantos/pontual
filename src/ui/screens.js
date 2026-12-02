@@ -43,7 +43,7 @@ const screens = {
         button('Procurar de novo', () => app.findAgain()))),
     text('Escolha um perfil para criar sua planilha. Os parâmetros podem ser ajustados depois.'),
     ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'card' },
-      el('p', {}, el('strong', {}, preset.label), ` — ${preset.description}`),
+      el('p', {}, el('strong', {}, preset.label), `: ${preset.description}`),
       button(`Criar com o perfil ${preset.label}`, () => app.createSpreadsheet(id), { class: 'btn-primary' }))),
   ],
 

@@ -8,6 +8,7 @@ import { createApp } from '../app.js';
 import { createSheets } from '../sheets.js';
 import { createRecords } from '../records.js';
 import { createSettings } from '../settingsctl.js';
+import { createPeriods } from '../periodctl.js';
 import { hrefFor, parseRoute } from './route.js';
 import { render } from './screens.js';
 import { createTheme } from './theme.js';
@@ -23,8 +24,10 @@ const root = document.getElementById('app');
 const store = createStore({ screen: 'busy', message: 'Carregando…', error: null });
 const recordsStore = createStore({ loaded: false, failure: null });
 const settingsStore = createStore({ status: 'idle', errors: [], message: '', failure: null });
+const periodStore = createStore({ status: 'idle', preview: null, errors: [], message: '', failure: null, confirmingBatch: null });
 const uiStore = createStore({
   restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
+  periodDraft: null,
 });
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
 const routeStore = createStore(parseRoute(window.location.hash, { wide: wide() }));
@@ -34,12 +37,14 @@ const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).fo
 
 const records = { controller: null, get state() { return recordsStore.get(); } };
 const settings = { controller: null, get state() { return settingsStore.get(); } };
+const periods = { controller: null, get state() { return periodStore.get(); } };
 const ctx = {
   get state() { return store.get(); },
   get route() { return routeStore.get(); },
   app: null,
   records,
   settings,
+  periods,
   // quiet: guarda o que a pessoa digita sem redesenhar a tela.
   ui: { get state() { return uiStore.get(); }, set: (patch) => uiStore.set(patch), quiet: (patch) => Object.assign(uiStore.get(), patch) },
   theme: createTheme({
@@ -62,6 +67,7 @@ routeStore.subscribe(draw);
 routeStore.subscribe(() => window.scrollTo(0, 0));
 recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 settingsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
+periodStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash, { wide: wide() })));
 draw();
 
@@ -80,13 +86,18 @@ async function start() {
     settings.controller = createSettings({
       auth, sheets: createSheets({ request }), store: settingsStore, records: records.controller, sheetId: () => store.get().sheet.id,
     });
+    periods.controller = createPeriods({
+      auth, sheets: createSheets({ request }), store: periodStore, data: () => recordsStore.get(),
+      reload: () => records.controller.load(), sheetId: () => store.get().sheet.id, newId: () => crypto.randomUUID(),
+    });
     ctx.app = createApp({
       auth, drive, store,
       // A cada planilha aberta, descarta rascunhos e a lista de outras planilhas da anterior.
       onReady: (sheet) => {
-        uiStore.set({ conversionDraft: null });
+        uiStore.set({ conversionDraft: null, periodDraft: null });
         store.set({ others: null, othersError: null });
         settings.controller.open();
+        periods.controller.open();
         return records.controller.open(sheet.id);
       },
     });

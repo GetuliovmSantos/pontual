@@ -2,10 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hrefFor, parseRoute } from '../src/ui/route.js';
 
-test('endereço vazio ou desconhecido cai em Hoje', () => {
-  assert.deepEqual(parseRoute(''), { tab: 'hoje', sub: null });
-  assert.deepEqual(parseRoute('#/nada'), { tab: 'hoje', sub: null });
-  assert.deepEqual(parseRoute(undefined), { tab: 'hoje', sub: null });
+test('endereço vazio ou desconhecido cai em Hoje, na sub-aba Turno', () => {
+  assert.deepEqual(parseRoute(''), { tab: 'hoje', sub: 'turno' });
+  assert.deepEqual(parseRoute('#/nada'), { tab: 'hoje', sub: 'turno' });
+  assert.deepEqual(parseRoute(undefined), { tab: 'hoje', sub: 'turno' });
+  assert.deepEqual(parseRoute('#/hoje/periodo'), { tab: 'hoje', sub: 'periodo' });
 });
 
 test('abas e sub-abas válidas são respeitadas', () => {

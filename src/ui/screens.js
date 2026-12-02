@@ -4,13 +4,24 @@ import { el } from './dom.js';
 import { monthView } from './month.js';
 import { bottomNav } from './nav.js';
 import { notice } from './notice.js';
+import { periodView } from './period.js';
 import { todayView } from './records.js';
 import { TABS } from './route.js';
 import { settingsView } from './settings.js';
-import { takePendingFocus } from './tabs.js';
+import { subTabs, takePendingFocus } from './tabs.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
 const text = (content) => el('p', {}, content);
+
+// Hoje: o turno de um dia ou um período inteiro.
+const hojeView = (ctx) => subTabs({
+  id: 'hoje',
+  label: 'Lançar',
+  tabs: [{ id: 'turno', label: 'Turno' }, { id: 'periodo', label: 'Período' }],
+  active: ctx.route.sub,
+  onSelect: (sub) => ctx.navigate('hoje', sub),
+  content: ctx.route.sub === 'periodo' ? periodView(ctx) : todayView(ctx),
+});
 
 const TRASH_URL = 'https://drive.google.com/drive/trash';
 
@@ -38,7 +49,7 @@ const screens = {
 
   ready: (ctx) => {
     const { route } = ctx;
-    const view = { hoje: todayView, mes: monthView, ajustes: settingsView }[route.tab](ctx);
+    const view = { hoje: hojeView, mes: monthView, ajustes: settingsView }[route.tab](ctx);
     return [
       el('section', { class: `page page-${route.tab}` }, el('h2', {}, TABS[route.tab].label), ...view),
       bottomNav(route),

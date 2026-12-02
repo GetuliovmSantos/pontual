@@ -1,13 +1,21 @@
 // Configuração pública do app. O CLIENT_ID do OAuth não é segredo.
 export const APP_NAME = 'Pontual';
+export const APP_ID = 'pontual';
 export const APP_VERSION = '0.1.0';
 export const SCHEMA_VERSION = 1;
 
-export const CLIENT_ID = '';
+export const CLIENT_ID = '854316851759-7psh252kgamp9k4rjfun18bt7pg3d9vc.apps.googleusercontent.com';
 export const OAUTH_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 
 export const SPREADSHEET_TITLE = 'Pontual — Registro de Horas';
 export const TIME_ZONE = 'America/Sao_Paulo';
+export const SHEET_LOCALE = 'pt_BR';
 
-// Os nomes das abas serão definidos após a confirmação das regras de cálculo.
-export const SHEET_NAMES = Object.freeze({});
+export const SHEET_NAMES = Object.freeze({
+  records: 'Lançamentos',
+  activities: 'Atividades',
+  params: 'Parâmetros',
+  conversion: 'Conversão de aula',
+});
+
+export const STORAGE_KEY_SPREADSHEET = 'pontual.spreadsheetId';

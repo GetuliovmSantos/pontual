@@ -1,0 +1,52 @@
+// Fluxo de acesso: entrar, localizar ou criar a planilha. Sem DOM e sem fetch direto.
+import { ReauthRequiredError } from './auth.js';
+
+export function createApp({ auth, drive, store }) {
+  let lastAction = null;
+
+  const toState = (sheet) => (sheet?.ready ? { screen: 'ready', sheet } : { screen: 'setup' });
+
+  // "gate" é a autorização já disparada pelo clique; as repetições não a reutilizam.
+  async function run(message, action, gate) {
+    lastAction = () => run(message, action);
+    store.set({ screen: 'busy', message, error: null });
+    try {
+      await gate;
+      store.set(toState(await action()));
+    } catch (error) {
+      const reauth = error instanceof ReauthRequiredError;
+      store.set({ screen: reauth ? 'reconnect' : 'error', error: error.message });
+    }
+  }
+
+  const locate = (gate) => run('Procurando sua planilha…', () => drive.locate(), gate);
+
+  // auth.signIn e auth.ensureFresh são chamados antes de qualquer espera, para o popup abrir.
+  async function authorize(next, failureScreen) {
+    const signingIn = auth.signIn();
+    store.set({ screen: 'busy', message: 'Conectando à sua conta Google…', error: null });
+    try {
+      await signingIn;
+    } catch (error) {
+      store.set({ screen: failureScreen, error: error.message });
+      return;
+    }
+    await next();
+  }
+
+  return {
+    signIn: () => authorize(() => locate(), 'login'),
+    reconnect() {
+      const retry = lastAction;
+      return authorize(() => (retry ? retry() : locate()), 'reconnect');
+    },
+    createSpreadsheet(presetId) {
+      const gate = auth.ensureFresh();
+      return run('Criando sua planilha no Google Drive…', () => drive.create(presetId), gate);
+    },
+    retry() {
+      if (!auth.hasToken()) return this.reconnect();
+      return lastAction ? lastAction() : locate();
+    },
+  };
+}

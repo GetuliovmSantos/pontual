@@ -140,17 +140,53 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .summary dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .hint { font-size: 0.875rem; color: var(--text-soft); }
 
+/* Faixa de resumo do mês. */
+.strip { padding: 0.75rem 1rem; }
+.big-numbers { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
+.big-numbers > div { display: flex; flex-direction: column; }
+.big { font-size: 1.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.strip-line { margin: 0.25rem 0 0.5rem; }
+.strip details { margin-top: 0.5rem; }
+.strip summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; color: var(--primary); font-weight: 600; }
+.strip details .card { border: 0; padding: 0; margin: 0; }
+
 .day-list { list-style: none; margin: 0; padding: 0; }
-.day { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.5rem; align-items: center; padding: 0.5rem; border-bottom: 1px solid var(--border-soft); }
-.day.weekend { background: var(--weekend-bg); }
-.day.today { background: var(--today-bg); }
-.day > * { min-width: 0; }
-.day .shifts { font-size: 0.9rem; overflow-wrap: anywhere; }
-.day .none { color: var(--text-soft); }
-.day .total { font-variant-numeric: tabular-nums; text-align: right; }
+.day-card {
+  width: 100%; display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.5rem; align-items: start;
+  padding: 0.75rem 0.5rem; text-align: left; border: 0; border-bottom: 1px solid var(--border-soft); border-radius: 0; background: transparent;
+}
+.day-card.today { background: var(--today-bg); }
+.day-card > * { min-width: 0; }
+.day-card .shifts { display: grid; gap: 0.25rem; font-size: 0.9rem; overflow-wrap: anywhere; }
+.day-card .total { display: grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.empty-run { padding: 0.25rem 0.5rem; font-size: 0.875rem; }
 .vale { color: var(--success-fg); font-weight: 600; white-space: nowrap; }
 
-.week-total { padding: 0.5rem; font-weight: 600; text-align: right; border-bottom: 2px solid var(--border-soft); font-variant-numeric: tabular-nums; }
+.week-total { display: flex; justify-content: space-between; padding: 0.5rem; margin-top: 0.5rem; font-weight: 600; background: var(--surface); border-bottom: 2px solid var(--border-soft); font-variant-numeric: tabular-nums; }
+
+/* Calendário do mês: ocupa a largura toda da tela para os dias terem área de toque confortável. */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.cal-wrap { margin: 0 -0.5rem var(--gap); }
+.cal { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.cal th { padding: 0.25rem 0; font-size: 0.75rem; font-weight: 600; color: var(--text-soft); text-align: center; }
+.cal .week-col, .cal .week-sum { width: 3.25rem; }
+.cal td { padding: 2px; }
+.cal-day {
+  width: 100%; min-height: 3.25rem; padding: 0.25rem 0; gap: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+  line-height: 1.2; background: transparent; border: 2px solid transparent; border-radius: var(--radius);
+}
+.cal-day .num { font-weight: 600; }
+.cal-day .hrs, .cal-day .vale-mark { font-size: 0.7rem; }
+.cal-day .hrs { color: var(--text-soft); }
+.cal-day .vale-mark { color: var(--success-fg); font-weight: 700; }
+.cal-day.weekend { background: var(--weekend-bg); }
+.cal-day.today { border-color: var(--primary); }
+.cal-day[aria-pressed="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.cal-day[aria-pressed="true"] .hrs, .cal-day[aria-pressed="true"] .vale-mark { color: inherit; }
+.cal .week-sum { text-align: center; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.day-panel { margin-bottom: var(--gap); }
+.day-panel h3 { margin: 0.5rem 0 0.25rem; font-size: 1.1rem; }
 
 .grid-wrap { overflow-x: auto; }
 .grid { width: 100%; border-collapse: collapse; font-size: 0.9rem; }

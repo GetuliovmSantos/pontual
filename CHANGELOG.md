@@ -54,3 +54,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - "Repetir último turno" copia também a observação.
 - Total da semana (segunda a domingo) na aba Um dia e a soma de cada semana na lista do Mês.
 - "Turma ou local" no lugar de "Observação": aparece em cada dia do Mês e pode ser informado em Vários dias.
+- Mês no celular: calendário compacto (segunda a domingo) com as horas de cada dia, "✓" nos dias com vale e o total de cada
+  semana. Tocar num dia mostra os turnos dele logo abaixo, com "Editar" e "+ Lançar neste dia". Setas, Home e End movem o dia.
+- Faixa de resumo no topo do mês: total de horas, valor bruto estimado (com o valor da hora), turnos, dias trabalhados e dias
+  com vale, com "Ver detalhes" para o resumo completo.
+- A lista do mês mostra só os dias com turno, agrupados por semana; os dias vazios viram uma linha só. A grade passa a
+  aparecer como opção apenas em tela larga.

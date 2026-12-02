@@ -14,10 +14,11 @@ test('abas e sub-abas válidas são respeitadas', () => {
   assert.deepEqual(parseRoute('#/ajustes/aparencia'), { tab: 'ajustes', sub: 'aparencia' });
 });
 
-test('sub-aba ausente ou inválida usa o padrão; no Mês, a grade em tela larga', () => {
-  assert.deepEqual(parseRoute('#/mes'), { tab: 'mes', sub: 'lista' });
-  assert.deepEqual(parseRoute('#/mes', { wide: true }), { tab: 'mes', sub: 'grade' });
-  assert.deepEqual(parseRoute('#/mes/xyz', { wide: true }), { tab: 'mes', sub: 'grade' });
+test('sub-aba ausente ou inválida usa o padrão; no Mês, o calendário', () => {
+  assert.deepEqual(parseRoute('#/mes'), { tab: 'mes', sub: 'calendario' });
+  assert.deepEqual(parseRoute('#/mes/xyz'), { tab: 'mes', sub: 'calendario' });
+  assert.deepEqual(parseRoute('#/mes/grade'), { tab: 'mes', sub: 'grade' }); // a rota da grade continua válida
+  assert.deepEqual(parseRoute('#/mes/lista'), { tab: 'mes', sub: 'lista' });
   assert.deepEqual(parseRoute('#/ajustes'), { tab: 'ajustes', sub: 'planilha' });
 });
 

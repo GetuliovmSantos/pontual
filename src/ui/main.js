@@ -27,10 +27,10 @@ const settingsStore = createStore({ status: 'idle', errors: [], message: '', fai
 const periodStore = createStore({ status: 'idle', preview: null, errors: [], message: '', failure: null, confirmingBatch: null });
 const uiStore = createStore({
   restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
-  periodDraft: null,
+  periodDraft: null, monthDay: null, summaryOpen: false,
 });
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
-const routeStore = createStore(parseRoute(window.location.hash, { wide: wide() }));
+const routeStore = createStore(parseRoute(window.location.hash));
 
 // Hoje no fuso do app, no formato aaaa-mm-dd.
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date());
@@ -53,6 +53,13 @@ const ctx = {
   }),
   today,
   navigate: (tab, sub) => { window.location.hash = hrefFor(tab, sub); },
+  wide,
+  // Do Mês: abre o turno na aba Um dia, já em edição.
+  editRecord(id, date) {
+    records.controller.setDate(date);
+    records.controller.edit(id);
+    ctx.navigate('hoje', 'turno');
+  },
   openDay(date) {
     records.controller.setDate(date);
     ctx.navigate('hoje');
@@ -68,7 +75,7 @@ routeStore.subscribe(() => window.scrollTo(0, 0));
 recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 settingsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 periodStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
-window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash, { wide: wide() })));
+window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash)));
 draw();
 
 async function start() {

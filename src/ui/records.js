@@ -1,5 +1,5 @@
 // Aba Hoje: formulário do turno e turnos do dia.
-import { dayTotals, withPaidMinutes } from '../calc.js';
+import { dayTotals, weekTotals, withPaidMinutes } from '../calc.js';
 import { SHIFTS, formatDate, formatTime } from '../validate.js';
 import { el } from './dom.js';
 import { formatHours, paidText, typeLabel } from './format.js';
@@ -40,14 +40,16 @@ function form(state, controller) {
   return el('form', { novalidate: true, onSubmit: (e) => { e.preventDefault(); controller.save(); } },
     el('fieldset', { disabled: state.status !== 'idle' },
       el('legend', {}, state.editingId ? 'Editar turno' : 'Novo turno'),
-      text('f-date', 'Data deste registro', 'date', 'date'),
+      field('f-date', 'Data', el('input', {
+        id: 'f-date', type: 'date', value: draft.date, onChange: (e) => controller.changeDate(e.target.value),
+      })),
       start,
       text('f-end', 'Saída', 'time', 'end'),
       shiftChoice(draft, controller),
       field('f-activity', 'Atividade', el('select', {
         id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value),
       }, ...names.map((name) => option(name, draft.activity)))),
-      text('f-note', 'Observação (opcional)', 'text', 'note', { maxlength: 500 }),
+      text('f-note', 'Turma ou local (opcional)', 'text', 'note', { maxlength: 500 }),
       el('div', { class: 'row' },
         el('button', { type: 'submit', id: 'f-save' }, state.status === 'saving' ? 'Salvando…' : 'Salvar'),
         state.editingId
@@ -76,6 +78,9 @@ function item(record, state, controller) {
     el('div', { class: 'actions' }, ...actions));
 }
 
+// "8 h" quando contam como foram trabalhadas; "6 h (5 h 20 min trabalhadas)" quando diferem.
+const countedText = (counted, worked) => (Math.round(counted) === worked ? formatHours(counted) : `${formatHours(counted)} (${formatHours(worked)} trabalhadas)`);
+
 export function todayView(ctx) {
   const state = ctx.records.state;
   const controller = ctx.records.controller;
@@ -90,12 +95,9 @@ export function todayView(ctx) {
   const day = withPaidMinutes(state.records.filter((r) => r.date === state.date), state.params, state.conversion)
     .sort((a, b) => a.start - b.start);
   const total = dayTotals(state.records, state.params, state.conversion, state.date);
+  const week = weekTotals(state.records, state.params, state.conversion, state.date);
 
   return [
-    field('f-day', 'Ver o dia', el('input', {
-      id: 'f-day', type: 'date', value: state.date, disabled: state.status !== 'idle',
-      onChange: (e) => controller.setDate(e.target.value),
-    })),
     state.problems.length > 0
       && notice('warning', `Há linhas na aba Lançamentos que o app não consegue ler (linhas ${state.problems.join(', ')}). Veja as Conferências.`),
     !state.activities.some((a) => a.active)
@@ -113,7 +115,8 @@ export function todayView(ctx) {
     day.length
       ? el('ul', { class: 'records' }, ...day.map((record) => item(record, state, controller)))
       : el('p', {}, 'Nenhum turno neste dia.'),
-    day.length > 0 && el('p', {}, `Total do dia: ${formatHours(total.paidMinutes)}${total.paidMinutes === day.reduce((sum, r) => sum + (r.end - r.start), 0) ? '' : ` (${formatHours(day.reduce((sum, r) => sum + (r.end - r.start), 0))} trabalhadas)`}${total.vale ? ', com vale' : ''}.`),
+    day.length > 0 && el('p', {}, `Total do dia: ${countedText(total.paidMinutes, day.reduce((sum, r) => sum + (r.end - r.start), 0))}${total.vale ? ', com vale' : ''}.`),
+    week.shifts > 0 && el('p', {}, `Semana de ${formatDate(week.from).slice(0, 5)} a ${formatDate(week.to).slice(0, 5)}: ${countedText(week.paidMinutes, week.workedMinutes)}.`),
     el('div', { class: 'row' },
       button('Atualizar da planilha', () => controller.load(), { disabled: state.status !== 'idle' }),
       el('a', { href: hrefFor('mes') }, 'Ver o mês')),

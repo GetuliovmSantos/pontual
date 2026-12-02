@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  conversionAt, dayTotals, monthTotals, paidMinutes, paidReason, paramsAt, paymentDate, valeDays, withPaidMinutes,
+  addDays, conversionAt, dayTotals, monthTotals, paidMinutes, paidReason, paramsAt, paymentDate, valeDays, weekOf, weekTotals,
+  weekdayOf, withPaidMinutes,
 } from '../src/calc.js';
 
 // Datas das vigências em número de série da planilha.
@@ -179,4 +180,24 @@ test('motivo de as horas contadas serem diferentes das trabalhadas', () => {
   assert.equal(reason({ type: 'Sala', shift: 'Manhã', start: 480, end: 720 }), null); // fora da tabela
   assert.equal(reason({ type: 'Extra', shift: 'Manhã', start: 430, end: 750 }), null);
   assert.equal(withPaidMinutes([{ date: '2026-10-01', type: 'Sala', shift: 'Manhã', start: 430, end: 750 }], paramRows, conversionRows)[0].reason, 'conversao');
+});
+
+test('a semana vai de segunda a domingo', () => {
+  assert.deepEqual(weekOf('2026-12-07'), { from: '2026-12-07', to: '2026-12-13' }); // segunda
+  assert.deepEqual(weekOf('2026-12-13'), { from: '2026-12-07', to: '2026-12-13' }); // domingo
+  assert.deepEqual(weekOf('2027-01-01'), { from: '2026-12-28', to: '2027-01-03' }); // vira o ano
+  assert.equal(weekdayOf('2026-12-07'), 1);
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+});
+
+test('total da semana soma só os turnos daquela semana, com horas contadas e trabalhadas', () => {
+  const records = [
+    shift('2026-12-06', 'Manhã', '08:00', '12:00', 'Extra'), // domingo anterior: fora
+    shift('2026-12-07', 'Manhã', '07:10', '12:30', 'Sala'), // 5h20 contam 6h
+    shift('2026-12-09', 'Tarde', '13:00', '17:00', 'Extra'),
+    shift('2026-12-14', 'Manhã', '08:00', '12:00', 'Extra'), // segunda seguinte: fora
+  ];
+  const total = weekTotals(records, paramRows, conversionRows, '2026-12-10');
+  assert.deepEqual([total.from, total.to, total.shifts], ['2026-12-07', '2026-12-13', 2]);
+  assert.deepEqual([total.paidMinutes, total.workedMinutes], [360 + 240, 320 + 240]);
 });

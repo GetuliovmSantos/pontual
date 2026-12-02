@@ -48,6 +48,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   não lê. No primeiro acesso, dois cartões lado a lado ("Anotar horas de trabalho" e "Docente") com uma linha cada.
 - Quando a planilha some, a tela vira "Não encontramos a sua planilha", com "Procurar de novo" em destaque e a opção de
   começar uma nova logo abaixo.
+- A confirmação mostra o que foi salvo ("Salvo na planilha: 07/12/2026, 10:00 a 18:20"). O dia continua o mesmo depois de
+  salvar, para lançar vários turnos no mesmo dia; quem troca de dia é a pessoa.
+- Um só campo de data na aba Um dia (saiu o "Ver o dia").
+- "Repetir último turno" copia também a observação.
+- Total da semana (segunda a domingo) na aba Um dia e a soma de cada semana na lista do Mês.
+- "Turma ou local" no lugar de "Observação": aparece em cada dia do Mês e pode ser informado em Vários dias.
 
 ### Corrigido
 - Em Vários dias, o formulário volta ao começo depois de lançar o período (antes os campos continuavam preenchidos).

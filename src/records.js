@@ -1,6 +1,6 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { suggestShift, parseTime, formatTime, SHIFTS, validateRecord, isValidDate } from './validate.js';
+import { suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
   load: 'Não foi possível carregar os registros.',
@@ -86,6 +86,15 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return draft;
     },
 
+    // Campo "Data deste registro": fora da edição também escolhe o dia mostrado na lista.
+    changeDate(date) {
+      if (store.get().editingId) {
+        draft.date = date;
+        return;
+      }
+      controller.setDate(date);
+    },
+
     setDate(date) {
       if (isBusy() || !isValidDate(date) || date === store.get().date) return;
       if (store.get().editingId) return resetForm(date, { warnings: [], message: '' });
@@ -105,6 +114,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       draft = {
         ...draft, shift: last.shift, start: formatTime(last.start), end: formatTime(last.end),
         activity: known ? last.activity : draft.activity,
+        note: /^Período \d/.test(last.note) ? draft.note : last.note,
       };
       shiftChosen = true;
       store.set({ errors: [], warnings: [], message: '' });
@@ -143,7 +153,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         await sheets.save(spreadsheetId, saved, { isNew });
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
         store.set({ ...data, records });
-        resetForm(saved.date, { warnings, message: 'Salvo na planilha.', status: 'idle' });
+        // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia.
+        const when = `${formatDate(saved.date)}, ${formatTime(saved.start)} a ${formatTime(saved.end)}`;
+        resetForm(saved.date, { warnings, message: `Salvo na planilha: ${when}.`, status: 'idle' });
       });
     },
 

@@ -4,6 +4,8 @@ import { SHEET_NAMES } from './config.js';
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const RECORDS = `'${SHEET_NAMES.records}'`;
 const ACTIVITIES = `'${SHEET_NAMES.activities}'`;
+const PARAMS = `'${SHEET_NAMES.params}'`;
+const CONVERSION = `'${SHEET_NAMES.conversion}'`;
 // Dia zero das datas em número de série da planilha.
 const EPOCH = Date.UTC(1899, 11, 30);
 const DAY_MS = 86400000;
@@ -55,11 +57,13 @@ export function createSheets({ request }) {
       const query = new URLSearchParams([
         ['ranges', `${RECORDS}!A2:I`],
         ['ranges', `${ACTIVITIES}!A2:C`],
+        ['ranges', `${PARAMS}!A2:C`],
+        ['ranges', `${CONVERSION}!A2:C`],
         ['valueRenderOption', 'UNFORMATTED_VALUE'],
         ['dateTimeRenderOption', 'SERIAL_NUMBER'],
       ]);
       const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`);
-      const [recordRows, activityRows] = valueRanges.map((range) => range.values ?? []);
+      const [recordRows, activityRows, paramRows, conversionRows] = valueRanges.map((range) => range.values ?? []);
       const records = [];
       const problems = [];
       recordRows.forEach((row, index) => {
@@ -71,7 +75,12 @@ export function createSheets({ request }) {
       const activities = activityRows
         .filter(([name]) => name)
         .map(([name, type, active]) => ({ name: String(name), type: String(type ?? ''), active: active !== 'Não' }));
-      return { records, activities, problems };
+      // Linhas de parâmetros com vigência ou números ilegíveis são ignoradas.
+      const numeric = (cell) => typeof cell === 'number' && Number.isFinite(cell);
+      const params = paramRows.filter(([since, key, value]) => numeric(since) && key && numeric(value))
+        .map(([since, key, value]) => [since, String(key), value]);
+      const conversion = conversionRows.filter((row) => row.slice(0, 3).every(numeric));
+      return { records, activities, problems, params, conversion };
     },
 
     // Grava pelo ID: repetir uma gravação que ficou sem resposta não duplica o registro.

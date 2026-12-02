@@ -53,7 +53,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       spreadsheetId = id;
       draft = null;
       store.set({
-        status: 'loading', records: [], activities: [], problems: [], date: today(), loaded: false,
+        status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], date: today(), loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
       });
       return controller.load();

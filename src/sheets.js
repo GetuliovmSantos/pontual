@@ -96,6 +96,43 @@ export function createSheets({ request }) {
       }
     },
 
+    // Grava vários registros numa só chamada. Os que já estão na planilha (mesmo ID) são pulados,
+    // então repetir depois de uma falha de rede não duplica. Devolve quantos foram gravados.
+    async saveMany(spreadsheetId, records) {
+      if (records.length === 0) return 0;
+      const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const existing = new Set((data.values ?? []).map((row) => String(row[0])));
+      const fresh = records.filter((record) => !existing.has(record.id));
+      if (fresh.length === 0) return 0;
+      await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW`, {
+        method: 'POST',
+        body: { values: fresh.map(recordToRow) },
+      });
+      return fresh.length;
+    },
+
+    // Apaga vários registros de uma vez, do fim para o começo, para os números das linhas não mudarem
+    // no meio da operação. ID que não está mais na planilha é ignorado. Devolve quantos foram apagados.
+    async removeMany(spreadsheetId, ids) {
+      const meta = await request(`${base(spreadsheetId)}?fields=sheets.properties(sheetId,title)`);
+      const sheet = meta.sheets.find((s) => s.properties.title === SHEET_NAMES.records);
+      if (!sheet) throw new Error(`A aba "${SHEET_NAMES.records}" não foi encontrada na planilha.`);
+      const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const wanted = new Set(ids);
+      const rows = [];
+      (data.values ?? []).forEach((row, index) => { if (wanted.has(String(row[0]))) rows.push(index + 2); });
+      if (rows.length === 0) return 0;
+      await request(`${base(spreadsheetId)}:batchUpdate`, {
+        method: 'POST',
+        body: {
+          requests: rows.sort((a, b) => b - a).map((row) => ({
+            deleteDimension: { range: { sheetId: sheet.properties.sheetId, dimension: 'ROWS', startIndex: row - 1, endIndex: row } },
+          })),
+        },
+      });
+      return rows.length;
+    },
+
     // Lê a aba de configuração agora, aplica "transform" (função pura: linhas -> linhas) e grava tudo
     // numa só chamada, para não deixar a aba pela metade. Se "transform" lançar erro, nada é gravado.
     async updateConfig(spreadsheetId, key, transform) {

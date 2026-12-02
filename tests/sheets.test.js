@@ -101,3 +101,37 @@ test('updateConfig não grava se a transformação falhar e não mexe nos lança
   assert.ok(calls.every((c) => c.method === 'GET'));
   await assert.rejects(sheets.updateConfig('x', 'records', (r) => r), /não pode/);
 });
+
+const rec = (id) => ({ ...record, id });
+
+test('saveMany grava todos numa só chamada de gravação', async () => {
+  const { sheets, calls } = setup(['z']);
+  assert.equal(await sheets.saveMany('x', [rec('a'), rec('b'), rec('c')]), 3);
+  const writes = calls.filter((c) => c.method !== 'GET');
+  assert.equal(writes.length, 1);
+  assert.match(writes[0].url, /:append\?valueInputOption=RAW$/);
+  assert.equal(writes[0].body.values.length, 3);
+});
+
+test('saveMany pula os IDs que já estão na planilha, então repetir não duplica', async () => {
+  const { sheets, calls } = setup(['a', 'b']);
+  assert.equal(await sheets.saveMany('x', [rec('a'), rec('b'), rec('c')]), 1);
+  assert.equal(calls.at(-1).body.values.length, 1);
+  const again = setup(['a', 'b', 'c']);
+  assert.equal(await again.sheets.saveMany('x', [rec('a'), rec('b'), rec('c')]), 0);
+  assert.ok(again.calls.every((c) => c.method === 'GET'));
+});
+
+test('removeMany apaga as linhas do fim para o começo, numa só chamada', async () => {
+  const { sheets, calls } = setup(['a', 'z', 'b', 'c']);
+  assert.equal(await sheets.removeMany('x', ['a', 'c', 'b']), 3);
+  const batch = calls.at(-1);
+  assert.deepEqual(batch.body.requests.map((r) => r.deleteDimension.range.startIndex), [4, 3, 1]);
+  assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
+});
+
+test('removeMany ignora IDs ausentes e não altera a planilha se não achar nenhum', async () => {
+  const { sheets, calls } = setup(['z']);
+  assert.equal(await sheets.removeMany('x', ['a', 'b']), 0);
+  assert.ok(calls.every((c) => c.method === 'GET'));
+});

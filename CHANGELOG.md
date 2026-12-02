@@ -29,4 +29,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Ajustes: ver outras planilhas do Pontual no Drive, escolher qual usar (vale em todos os aparelhos),
   arquivar e restaurar.
 - Ao trocar de aba ou sub-aba, a página volta ao topo.
+- Lançar por período: em Hoje > Período, escolha a atividade, as datas, os dias da semana e um ou mais
+  horários; o app mostra a prévia dia a dia (feriados nacionais já vêm desmarcados), lança tudo de uma vez
+  e permite excluir o período inteiro depois.
 - Revisão dos textos da interface: horários escritos como "07:10 a 12:30" e frases mais diretas.

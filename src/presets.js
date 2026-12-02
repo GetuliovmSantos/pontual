@@ -15,7 +15,6 @@ const generic = {
     valeMinimoMinutos: 360,
     noiteMinutosHoraAula: 0, // 0 = sem regra de hora-aula noturna
     noiteArredonda: 0,
-    foraDaTabelaPagaReal: 1,
   },
   activities: [['Trabalho', 'Extra', 'Sim']],
   conversion: [],

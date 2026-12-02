@@ -14,7 +14,9 @@ function setup() {
     }),
     save: async (id, record) => {
       if (fail.save) throw fail.save;
-      saved.push(record);
+      const index = saved.findIndex((r) => r.id === record.id); // grava por ID, como a planilha
+      if (index >= 0) saved[index] = record;
+      else saved.push(record);
     },
     remove: async (id, recordId) => { saved.splice(saved.findIndex((r) => r.id === recordId), 1); },
   };
@@ -36,7 +38,7 @@ test('salva o registro, sugere o turno e limpa o formulário', async () => {
   fill();
   await records.save();
   assert.equal(saved[0].shift, 'Tarde');
-  assert.equal(store.get().message, 'Salvo na planilha.');
+  assert.equal(store.get().message, 'Salvo na planilha: 01/10/2026, 13:10 a 18:30.');
   assert.equal(records.getDraft().start, '');
 });
 
@@ -118,4 +120,61 @@ test('repetir usa o último turno até o dia exibido, não de dias futuros', asy
   await records.load();
   records.repeatLast();
   assert.equal(records.getDraft().start, '');
+});
+
+test('depois de salvar, o dia continua o mesmo: vários turnos no mesmo dia são comuns', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  assert.equal(records.getDraft().date, '2026-10-01');
+  assert.equal(store.get().date, '2026-10-01');
+  records.change('shift', 'Noite');
+  records.change('start', '19:00');
+  records.change('end', '21:00');
+  await records.save();
+  assert.deepEqual(saved.map((r) => [r.date, r.shift]), [['2026-10-01', 'Tarde'], ['2026-10-01', 'Noite']]);
+});
+
+test('ao salvar uma edição, a data não muda', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.setDate('2026-10-01');
+  records.edit(saved[0].id);
+  records.change('end', '18:45');
+  await records.save();
+  assert.equal(saved[0].end, 18 * 60 + 45);
+  assert.equal(store.get().date, '2026-10-01');
+  assert.equal(records.getDraft().date, '2026-10-01');
+});
+
+test('campo de data: fora da edição escolhe o dia da lista; na edição só muda o registro', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  records.changeDate('2026-10-05');
+  assert.deepEqual([store.get().date, records.getDraft().date], ['2026-10-05', '2026-10-05']);
+  fill();
+  await records.save();
+  records.setDate('2026-10-05');
+  records.edit(saved[0].id);
+  records.changeDate('2026-10-09');
+  assert.equal(store.get().date, '2026-10-05');
+  assert.equal(records.getDraft().date, '2026-10-09');
+});
+
+test('repetir copia a observação, menos a que o lançamento por período preenche', async () => {
+  const { records, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  records.change('note', 'Turma A');
+  await records.save();
+  records.repeatLast();
+  assert.equal(records.getDraft().note, 'Turma A');
+  saved[0].note = 'Período 01/10/2026 a 05/10/2026';
+  await records.load();
+  records.change('note', '');
+  records.repeatLast();
+  assert.equal(records.getDraft().note, '');
 });

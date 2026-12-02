@@ -1,7 +1,9 @@
 // Lançar uma atividade por período (funções puras, sem rede e sem DOM).
 // Datas são "aaaa-mm-dd"; horários são minutos desde a meia-noite.
-import { valeDays, withPaidMinutes } from './calc.js';
+import { addDays, valeDays, weekdayOf, withPaidMinutes } from './calc.js';
 import { SHIFTS, formatDate, formatTime, isValidDate, parseTime, validateRecord } from './validate.js';
+
+export { addDays, weekdayOf };
 
 export const MAX_DAYS = 366;
 export const MAX_RECORDS = 500;
@@ -9,15 +11,6 @@ export const BATCH_PREFIX = 'per-';
 export const WEEKDAY_LABELS = Object.freeze(['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']);
 
 const pad = (n) => String(n).padStart(2, '0');
-const DAY_MS = 86400000;
-
-export function addDays(date, days) {
-  return new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
-}
-
-export function weekdayOf(date) {
-  return new Date(`${date}T00:00:00Z`).getUTCDay();
-}
 
 // Todos os dias de "from" a "to", inclusive.
 export function eachDay(from, to) {
@@ -95,7 +88,8 @@ export function planPeriod({ form, overrides = {}, records, activities, batchId 
 
   const years = new Set(eachDay(form.from, form.to).map((d) => Number(d.slice(0, 4))));
   const holidays = new Map([...years].flatMap((year) => [...nationalHolidays(year)]));
-  const note = `Período ${formatDate(form.from)} a ${formatDate(form.to)}`;
+  const label = String(form.label ?? '').trim();
+  const note = label || `Período ${formatDate(form.from)} a ${formatDate(form.to)}`;
   const current = [...records];
   const created = [];
   const warnings = new Set();

@@ -150,6 +150,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .day .total { font-variant-numeric: tabular-nums; text-align: right; }
 .vale { color: var(--success-fg); font-weight: 600; white-space: nowrap; }
 
+.week-total { padding: 0.5rem; font-weight: 600; text-align: right; border-bottom: 2px solid var(--border-soft); font-variant-numeric: tabular-nums; }
+
 .grid-wrap { overflow-x: auto; }
 .grid { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .grid th, .grid td { padding: 0.5rem; border-bottom: 1px solid var(--border-soft); text-align: left; vertical-align: top; }

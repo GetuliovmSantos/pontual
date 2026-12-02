@@ -78,3 +78,26 @@ test('remover registro inexistente não altera a planilha', async () => {
   await sheets.remove('x', 'a');
   assert.ok(calls.every((c) => c.method === 'GET'));
 });
+
+test('updateConfig lê a aba agora e grava tudo numa só chamada, com o transformado', async () => {
+  const { sheets, calls } = setup(['unused']);
+  // o fake devolve [[id]...] para leituras simples: aqui só importa a chamada de gravação
+  await sheets.updateConfig('x', 'activities', (rows) => [...rows, ['Nova', 'Extra', 'Sim']]);
+  const put = calls.at(-1);
+  assert.equal(put.method, 'PUT');
+  assert.match(put.url, /Atividades'!A2:C3\?valueInputOption=RAW$/);
+  assert.deepEqual(put.body.values, [['unused', '', ''], ['Nova', 'Extra', 'Sim']]);
+});
+
+test('updateConfig limpa as linhas que sobram quando o resultado é menor', async () => {
+  const { sheets, calls } = setup(['a', 'b', 'c']);
+  await sheets.updateConfig('x', 'conversion', () => [['a', 1, 2]]);
+  assert.deepEqual(calls.at(-1).body.values, [['a', 1, 2], ['', '', ''], ['', '', '']]);
+});
+
+test('updateConfig não grava se a transformação falhar e não mexe nos lançamentos', async () => {
+  const { sheets, calls } = setup(['a']);
+  await assert.rejects(sheets.updateConfig('x', 'params', () => { throw new Error('inválido'); }), /inválido/);
+  assert.ok(calls.every((c) => c.method === 'GET'));
+  await assert.rejects(sheets.updateConfig('x', 'records', (r) => r), /não pode/);
+});

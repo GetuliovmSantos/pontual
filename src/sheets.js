@@ -1,5 +1,6 @@
 // Leitura e gravação de registros na planilha.
 import { SHEET_NAMES } from './config.js';
+import { SHEETS } from './schema.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const RECORDS = `'${SHEET_NAMES.records}'`;
@@ -93,6 +94,28 @@ export function createSheets({ request }) {
       } else {
         await request(`${values(spreadsheetId, `${RECORDS}!A${row}:I${row}`)}?valueInputOption=RAW`, { method: 'PUT', body });
       }
+    },
+
+    // Lê a aba de configuração agora, aplica "transform" (função pura: linhas -> linhas) e grava tudo
+    // numa só chamada, para não deixar a aba pela metade. Se "transform" lançar erro, nada é gravado.
+    async updateConfig(spreadsheetId, key, transform) {
+      const sheet = SHEETS.find((s) => s.key === key);
+      if (!sheet || key === 'records') throw new Error('Esta aba não pode ser alterada por aqui.');
+      const title = `'${sheet.title}'`;
+      const data = await request(`${values(spreadsheetId, `${title}!A2:C`)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const current = data.values ?? [];
+      const next = transform(current);
+      const total = Math.max(current.length, next.length);
+      if (total === 0) return;
+      // Linhas que sobraram da leitura antiga são limpas com células vazias.
+      const rows = Array.from({ length: total }, (_, i) => {
+        const row = next[i] ?? [];
+        return [row[0] ?? '', row[1] ?? '', row[2] ?? ''];
+      });
+      await request(`${values(spreadsheetId, `${title}!A2:C${total + 1}`)}?valueInputOption=RAW`, {
+        method: 'PUT',
+        body: { values: rows },
+      });
     },
 
     // Remover o que já não existe é considerado sucesso.

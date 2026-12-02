@@ -3,6 +3,14 @@
 import { dateToSerial, serialToDate } from './sheets.js';
 import { formatTime, isValidDate, parseTime } from './validate.js';
 
+// Erro de validação (esperado), diferente de uma falha de rede.
+export class SettingsError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'SettingsError';
+  }
+}
+
 export const ACTIVITY_TYPES = Object.freeze(['Sala', 'Extra']);
 export const MAX_ACTIVITY_NAME = 60;
 
@@ -92,8 +100,8 @@ export function paramHistory(rows, key) {
 
 // Linhas da aba Parâmetros com o novo valor vigente a partir de "date". Mesma data e parâmetro: corrige a linha.
 export function setParam(rows, { date, key, value }) {
-  if (!isValidDate(date)) throw new Error('Informe a data em que o valor passa a valer.');
-  if (!PARAM_FIELDS.some((f) => f.key === key)) throw new Error('Parâmetro desconhecido.');
+  if (!isValidDate(date)) throw new SettingsError('Informe a data em que o valor passa a valer.');
+  if (!PARAM_FIELDS.some((f) => f.key === key)) throw new SettingsError('Parâmetro desconhecido.');
   const since = dateToSerial(date);
   const next = rows.map((row) => [...row]);
   const existing = next.find((r) => r[0] === since && r[1] === key);
@@ -117,12 +125,12 @@ export function validateActivity({ name, type }, rows) {
 
 export function addActivity(rows, { name, type }) {
   const errors = validateActivity({ name, type }, rows);
-  if (errors.length) throw new Error(errors[0]);
+  if (errors.length) throw new SettingsError(errors[0]);
   return [...rows.map((row) => [...row]), [clean(name), type, 'Sim']];
 }
 
 export function setActivityActive(rows, name, active) {
-  if (!rows.some((r) => r[0] === name)) throw new Error('A atividade não está mais na planilha.');
+  if (!rows.some((r) => r[0] === name)) throw new SettingsError('A atividade não está mais na planilha.');
   return rows.map((row) => (row[0] === name ? [row[0], row[1], active ? 'Sim' : 'Não'] : [...row]));
 }
 
@@ -144,7 +152,7 @@ export function parseConversionPairs(pairs) {
 
 // Vigência existente na mesma data é substituída; as demais ficam como estão.
 export function setConversion(rows, { date, pairs }) {
-  if (!isValidDate(date)) throw new Error('Informe a data em que a tabela passa a valer.');
+  if (!isValidDate(date)) throw new SettingsError('Informe a data em que a tabela passa a valer.');
   const since = dateToSerial(date);
   return [...rows.filter((r) => r[0] !== since).map((row) => [...row]), ...pairs.map(([real, paid]) => [since, real, paid])];
 }

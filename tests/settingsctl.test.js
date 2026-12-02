@@ -1,0 +1,88 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ReauthRequiredError } from '../src/auth.js';
+import { createSettings } from '../src/settingsctl.js';
+import { createStore } from '../src/state.js';
+
+function setup() {
+  const tabs = {
+    activities: [['Aula', 'Sala', 'Sim']],
+    params: [[36526, 'valorHora', 25]],
+    conversion: [[36526, 320, 360]],
+  };
+  const fail = { next: null };
+  const reloads = [];
+  const sheets = {
+    updateConfig: async (id, key, transform) => {
+      if (fail.next) { const error = fail.next; fail.next = null; throw error; }
+      tabs[key] = transform(tabs[key]);
+    },
+  };
+  const auth = { ensureFresh: async () => {}, signIn: async () => {} };
+  const store = createStore({});
+  const settings = createSettings({
+    auth, sheets, store, sheetId: () => 'x', records: { load: async () => { reloads.push(1); } },
+  });
+  return { settings, store, tabs, fail, reloads };
+}
+
+test('adicionar atividade grava, recarrega e confirma', async () => {
+  const { settings, store, tabs, reloads } = setup();
+  await settings.addActivity({ name: 'Evento', type: 'Extra' });
+  assert.deepEqual(tabs.activities[1], ['Evento', 'Extra', 'Sim']);
+  assert.equal(reloads.length, 1);
+  assert.match(store.get().message, /adicionada/);
+});
+
+test('atividade duplicada é erro de validação, não falha de rede', async () => {
+  const { settings, store } = setup();
+  await settings.addActivity({ name: 'aula', type: 'Sala' });
+  assert.match(store.get().errors[0], /Já existe/);
+  assert.equal(store.get().failure, null);
+  assert.equal(store.get().status, 'idle');
+});
+
+test('desativar atividade mantém a linha', async () => {
+  const { settings, tabs } = setup();
+  await settings.setActivityActive({ name: 'Aula', active: false });
+  assert.deepEqual(tabs.activities, [['Aula', 'Sala', 'Não']]);
+});
+
+test('salvar parâmetro cria vigência nova e mantém a antiga', async () => {
+  const { settings, tabs, store } = setup();
+  await settings.saveParam({ key: 'valorHora', text: 'R$ 30,00', date: '2026-01-01' });
+  assert.deepEqual(tabs.params, [[36526, 'valorHora', 25], [46023, 'valorHora', 30]]);
+  assert.match(store.get().message, /Valor-hora salvo, valendo a partir de 01\/01\/2026/);
+});
+
+test('valor inválido não chega à planilha', async () => {
+  const { settings, tabs, store } = setup();
+  await settings.saveParam({ key: 'valorHora', text: 'abc', date: '2026-01-01' });
+  assert.match(store.get().errors[0], /Valor-hora/);
+  assert.equal(tabs.params.length, 1);
+});
+
+test('salvar conversão cria nova tabela com vigência', async () => {
+  const { settings, tabs } = setup();
+  await settings.saveConversion({ date: '2026-01-01', pairs: [{ real: '5:20', paid: '5:30' }] });
+  assert.deepEqual(tabs.conversion, [[36526, 320, 360], [46023, 320, 330]]);
+});
+
+test('conversão com linha inválida não grava', async () => {
+  const { settings, tabs, store } = setup();
+  await settings.saveConversion({ date: '2026-01-01', pairs: [{ real: 'x', paid: '6:00' }] });
+  assert.ok(store.get().errors.length > 0);
+  assert.equal(tabs.conversion.length, 1);
+});
+
+test('falha de rede mantém o digitado em "failure" e permite repetir após reconectar', async () => {
+  const { settings, store, tabs, fail } = setup();
+  fail.next = new ReauthRequiredError('popup');
+  await settings.saveParam({ key: 'valorHora', text: '30', date: '2026-01-01' });
+  assert.equal(store.get().failure.reauth, true);
+  assert.equal(store.get().message, '');
+  assert.equal(tabs.params.length, 1);
+  await settings.retry();
+  assert.equal(store.get().failure, null);
+  assert.equal(tabs.params.length, 2);
+});

@@ -1,6 +1,8 @@
 // Configuração pública do app. O CLIENT_ID do OAuth não é segredo.
 export const APP_NAME = 'Pontual';
 export const APP_ID = 'pontual';
+// Marca das planilhas que o usuário tirou de uso: o app não as procura mais.
+export const ARCHIVED_APP_ID = 'pontual-arquivada';
 export const APP_VERSION = '0.1.0';
 export const SCHEMA_VERSION = 1;
 

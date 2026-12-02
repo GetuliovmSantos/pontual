@@ -4,7 +4,9 @@ import { ReauthRequiredError } from './auth.js';
 export function createApp({ auth, drive, store, onReady = () => {} }) {
   let lastAction = null;
 
-  const toState = (sheet) => (sheet?.ready ? { screen: 'ready', sheet } : { screen: 'setup' });
+  const toState = (sheet) => (sheet?.ready
+    ? { screen: 'ready', sheet, lost: false }
+    : { screen: 'setup', lost: Boolean(sheet?.lost) });
 
   // "gate" é a autorização já disparada pelo clique; as repetições não a reutilizam.
   async function run(message, action, gate) {

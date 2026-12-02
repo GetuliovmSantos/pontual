@@ -1,5 +1,6 @@
 // Montagem do app.
-import { APP_VERSION, CLIENT_ID, OAUTH_SCOPE, TIME_ZONE } from '../config.js';
+import { APP_UPDATED, APP_VERSION, CLIENT_ID, OAUTH_SCOPE, TIME_ZONE } from '../config.js';
+import { formatDate } from '../validate.js';
 import { createAuth, loadGis } from '../auth.js';
 import { createRequest } from '../http.js';
 import { createDrive } from '../drive.js';
@@ -13,7 +14,7 @@ import { hrefFor, parseRoute } from './route.js';
 import { render } from './screens.js';
 import { createTheme } from './theme.js';
 
-document.getElementById('app-version').textContent = `v${APP_VERSION}`;
+document.getElementById('app-version').textContent = `v${APP_VERSION} · atualizado em ${formatDate(APP_UPDATED)}`;
 
 // Acessar window.localStorage pode lançar erro com cookies bloqueados.
 function shortcutStorage() {

@@ -30,11 +30,14 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
 
 ## Versões e releases
 
+- Antes da primeira release, o app usa `0.1.0-beta.N`. **Todo PR que muda o app** (`src/`, `assets/`, `index.html`,
+  `privacy.html`) sobe a versão: `APP_VERSION` e `APP_UPDATED` em `src/config.js` e a `version` do `package.json`. O rodapé do
+  app mostra "vX · atualizado em dd/mm/aaaa", e o CI (`scripts/check-version.mjs`) reprova o PR que esquecer.
+  Mudança só em docs, testes ou CI não precisa.
 - `MAJOR.MINOR.PATCH`, começando em `0.1.0`. PATCH: correções. MINOR: funcionalidades compatíveis.
   MAJOR: mudança de esquema que exige migração da planilha do usuário.
-- A cada release: atualize `APP_VERSION` (`src/config.js`), a `version` do `package.json` e o `CHANGELOG.md`
-  (mova "Não lançado" para `## [X.Y.Z] - data`; `tests/release.test.js` confere), crie a tag anotada
-  `vX.Y.Z` na `main` e uma Release no GitHub com as notas.
+- A cada release: tire o sufixo `-beta.N` de `APP_VERSION` e do `package.json`, mova "Não lançado" do `CHANGELOG.md` para
+  `## [X.Y.Z] - data` (`tests/release.test.js` confere), crie a tag anotada `vX.Y.Z` na `main` e uma Release no GitHub com as notas.
 - `schemaVersion` é independente de `APP_VERSION`: só muda quando a estrutura da planilha muda, e
   toda mudança precisa de migração automática testada.
 

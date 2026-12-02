@@ -60,6 +60,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   com vale, com "Ver detalhes" para o resumo completo.
 - A lista do mês mostra só os dias com turno, agrupados por semana; os dias vazios viram uma linha só. A grade passa a
   aparecer como opção apenas em tela larga.
+- O rodapé mostra a versão e a data da última mudança (por exemplo, "v0.1.0-beta.1 · atualizado em 02/12/2026"), para saber
+  se a tela é a mais nova. O CI reprova o PR que muda o app sem subir a versão.
 
 ### Corrigido
 - Em Vários dias, o formulário volta ao começo depois de lançar o período (antes os campos continuavam preenchidos).

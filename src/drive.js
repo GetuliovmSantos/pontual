@@ -107,8 +107,11 @@ export function createDrive({ request, storage, now = () => new Date() }) {
 
   async function search() {
     const files = await list(APP_ID);
-    // Havendo mais de uma, a mais antiga já completa: todos os aparelhos escolhem a mesma.
-    return files.find((f) => f.appProperties?.schemaVersion) ?? files[0] ?? null;
+    // Havendo mais de uma: a que o usuário escolheu por último ("preferred") e, sem escolha, a mais
+    // antiga já completa. Assim todos os aparelhos escolhem a mesma.
+    const complete = files.filter((f) => f.appProperties?.schemaVersion)
+      .sort((a, b) => Number(b.appProperties.preferred ?? 0) - Number(a.appProperties.preferred ?? 0));
+    return complete[0] ?? files[0] ?? null;
   }
 
   // Cria o que falta (abas, formatos, idioma); nunca apaga nada. Devolve os títulos que já existiam.
@@ -185,6 +188,30 @@ export function createDrive({ request, storage, now = () => new Date() }) {
         },
       });
       forget(id);
+    },
+
+    // Todas as planilhas completas do Pontual, para o usuário escolher qual usar.
+    async listActive() {
+      return (await list(APP_ID)).filter((f) => f.appProperties?.schemaVersion).map((f) => ({
+        id: f.id, url: f.webViewLink, name: f.name, createdTime: f.createdTime,
+      }));
+    },
+
+    // Passa a usar esta planilha neste e nos outros aparelhos (a escolha fica na própria planilha).
+    async use(id) {
+      await request(fileUrl(id), {
+        method: 'PATCH',
+        body: { appProperties: { preferred: String(now().getTime()) } },
+      });
+      remember(id);
+    },
+
+    // Desfaz o arquivamento: devolve o nome e a marca do Pontual à planilha.
+    async restore(id) {
+      await request(fileUrl(id), {
+        method: 'PATCH',
+        body: { name: SPREADSHEET_TITLE, appProperties: { app: APP_ID } },
+      });
     },
 
     async listArchived() {

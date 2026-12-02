@@ -131,3 +131,29 @@ test('reparar recria só a aba que falta, sem limpar dados', async () => {
   assert.equal(batch.find((d) => d.range.includes('Parâmetros')).values.length, 1); // só o cabeçalho
   assert.ok(!calls.some((c) => c.method === 'PATCH'));
 });
+
+test('com várias planilhas, vale a escolhida por último; sem escolha, a mais antiga completa', async () => {
+  const withPref = (id, preferred) => ({ ...file(id, '1'), appProperties: { app: 'pontual', schemaVersion: '1', ...(preferred && { preferred }) } });
+  assert.equal((await setup({ files: [file('a', '1'), file('b', '1')] }).drive.locate()).id, 'a');
+  assert.equal((await setup({ files: [withPref('a'), withPref('b', '200'), withPref('c', '100')] }).drive.locate()).id, 'b');
+});
+
+test('use marca a planilha como escolhida e guarda o atalho', async () => {
+  const { drive, calls, memory } = setup();
+  await drive.use('b');
+  const patch = calls.find((c) => c.method === 'PATCH');
+  assert.equal(patch.body.appProperties.preferred, String(new Date('2026-12-02T15:00:00Z').getTime()));
+  assert.equal(memory.get('pontual.spreadsheetId'), 'b');
+});
+
+test('listActive devolve só as completas', async () => {
+  const { drive } = setup({ files: [{ ...file('a', '1'), name: 'A' }, file('meio')] });
+  assert.deepEqual((await drive.listActive()).map((f) => f.id), ['a']);
+});
+
+test('restore devolve o nome e a marca do Pontual', async () => {
+  const { drive, calls } = setup();
+  await drive.restore('z');
+  const patch = calls.find((c) => c.method === 'PATCH');
+  assert.deepEqual([patch.body.appProperties.app, patch.body.name], ['pontual', 'Pontual — Registro de Horas']);
+});

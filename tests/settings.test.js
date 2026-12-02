@@ -1,0 +1,123 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addActivity, formatParam, paramHistory, parseConversionPairs, parseParam, setActivityActive, setConversion,
+  setParam, validateActivity,
+} from '../src/settings.js';
+
+const value = (kind, text) => parseParam(kind, text).value;
+const error = (kind, text) => parseParam(kind, text).error;
+
+test('dinheiro aceita formatos brasileiros', () => {
+  assert.equal(value('money', '30'), 30);
+  assert.equal(value('money', 'R$ 30,50'), 30.5);
+  assert.equal(value('money', '1.234,56'), 1234.56);
+  assert.equal(value('money', '30.5'), 30.5);
+  assert.equal(value('money', '1.234'), 1234);
+  assert.ok(error('money', 'abc'));
+  assert.ok(error('money', '-3'));
+  assert.ok(error('money', ''));
+});
+
+test('percentual: o número digitado é sempre em %', () => {
+  assert.equal(value('percent', '10'), 0.1);
+  assert.equal(value('percent', '10%'), 0.1);
+  assert.equal(value('percent', '12,5%'), 0.125);
+  assert.ok(error('percent', '150'));
+});
+
+test('fração do DSR aceita 1/6, decimal e percentual', () => {
+  assert.equal(value('fraction', '1/6'), 1 / 6);
+  assert.equal(value('fraction', '0,1667'), 0.1667);
+  assert.equal(value('fraction', '16,67%'), 0.1667);
+  assert.ok(error('fraction', '1/0'));
+  assert.ok(error('fraction', '2'));
+});
+
+test('duração em H:MM ou horas decimais', () => {
+  assert.equal(value('duration', '6:00'), 360);
+  assert.equal(value('duration', '5:50'), 350);
+  assert.equal(value('duration', '6h'), 360);
+  assert.equal(value('duration', '5,5'), 330);
+  assert.ok(error('duration', '25:00'));
+  assert.ok(error('duration', 'x'));
+});
+
+test('inteiro e Sim/Não', () => {
+  assert.equal(value('integer', '45'), 45);
+  assert.ok(error('integer', '4,5'));
+  assert.equal(value('boolean', 'Sim'), 1);
+  assert.equal(value('boolean', 'Não'), 0);
+  assert.equal(value('boolean', 'nao'), 0);
+  assert.ok(error('boolean', 'talvez'));
+});
+
+test('formatar e interpretar de volta dá o mesmo valor', () => {
+  const cases = [['money', 30.5], ['percent', 0.1], ['percent', 0.125], ['fraction', 1 / 6], ['fraction', 0.2],
+    ['duration', 360], ['integer', 45], ['boolean', 1]];
+  for (const [kind, original] of cases) {
+    assert.ok(Math.abs(value(kind, formatParam(kind, original)) - original) < 1e-4, `${kind} ${original}`);
+  }
+  assert.equal(formatParam('percent', 0.07), '7%');
+  assert.equal(formatParam('fraction', 1 / 6), '1/6');
+});
+
+const Y2026 = 46023; // 01/01/2026
+
+test('novo valor cria uma linha com vigência e não mexe no histórico', () => {
+  const rows = [[36526, 'valorHora', 25]];
+  const next = setParam(rows, { date: '2026-01-01', key: 'valorHora', value: 30 });
+  assert.deepEqual(next, [[36526, 'valorHora', 25], [Y2026, 'valorHora', 30]]);
+  assert.deepEqual(rows, [[36526, 'valorHora', 25]]); // a entrada não é alterada
+});
+
+test('mesma data e parâmetro corrige a linha em vez de duplicar', () => {
+  const rows = [[Y2026, 'valorHora', 30]];
+  assert.deepEqual(setParam(rows, { date: '2026-01-01', key: 'valorHora', value: 32 }), [[Y2026, 'valorHora', 32]]);
+});
+
+test('data ou parâmetro inválidos são recusados', () => {
+  assert.throws(() => setParam([], { date: '2026-02-30', key: 'valorHora', value: 1 }), /data/);
+  assert.throws(() => setParam([], { date: '2026-01-01', key: 'xyz', value: 1 }), /desconhecido/);
+});
+
+test('histórico do parâmetro em ordem decrescente', () => {
+  const rows = [[36526, 'valorHora', 25], [Y2026, 'valorHora', 30], [Y2026, 'dsrFator', 0.1]];
+  assert.deepEqual(paramHistory(rows, 'valorHora'), [{ date: '2026-01-01', value: 30 }, { date: '2000-01-01', value: 25 }]);
+});
+
+test('atividades: validação de nome, tipo e duplicidade', () => {
+  const rows = [['Aula', 'Sala', 'Sim']];
+  assert.deepEqual(validateActivity({ name: 'Evento', type: 'Extra' }, rows), []);
+  assert.ok(validateActivity({ name: '  ', type: 'Extra' }, rows).length > 0);
+  assert.ok(validateActivity({ name: 'aula', type: 'Extra' }, rows).some((e) => /Já existe/.test(e)));
+  assert.ok(validateActivity({ name: 'X', type: 'Outro' }, rows).length > 0);
+  assert.ok(validateActivity({ name: 'a'.repeat(61), type: 'Sala' }, rows).length > 0);
+});
+
+test('adicionar atividade entra ativa; ativar e desativar mudam só a linha escolhida', () => {
+  const rows = [['Aula', 'Sala', 'Sim']];
+  const added = addActivity(rows, { name: ' Evento ', type: 'Extra' });
+  assert.deepEqual(added, [['Aula', 'Sala', 'Sim'], ['Evento', 'Extra', 'Sim']]);
+  assert.deepEqual(setActivityActive(added, 'Evento', false)[1], ['Evento', 'Extra', 'Não']);
+  assert.deepEqual(setActivityActive(added, 'Evento', false)[0], ['Aula', 'Sala', 'Sim']);
+  assert.throws(() => setActivityActive(added, 'Nada', true), /não está mais/);
+  assert.throws(() => addActivity(rows, { name: 'Aula', type: 'Sala' }), /Já existe/);
+});
+
+test('conversão: lê pares H:MM, ignora linhas vazias e recusa erros', () => {
+  const ok = parseConversionPairs([{ real: '5:20', paid: '6:00' }, { real: '', paid: '' }, { real: '2:25', paid: '2:30' }]);
+  assert.deepEqual(ok, { errors: [], pairs: [[320, 360], [145, 150]] });
+  assert.ok(parseConversionPairs([{ real: '5:20', paid: '' }]).errors.length > 0);
+  assert.ok(parseConversionPairs([]).errors.length > 0);
+  assert.ok(parseConversionPairs([{ real: '5:20', paid: '6:00' }, { real: '5:20', paid: '5:30' }]).errors.some((e) => /mesma duração/.test(e)));
+});
+
+test('conversão: nova vigência soma linhas; mesma data substitui só aquele conjunto', () => {
+  const rows = [[36526, 320, 360], [36526, 220, 240]];
+  const next = setConversion(rows, { date: '2026-01-01', pairs: [[320, 330]] });
+  assert.deepEqual(next, [[36526, 320, 360], [36526, 220, 240], [Y2026, 320, 330]]);
+  const corrected = setConversion(next, { date: '2026-01-01', pairs: [[300, 330]] });
+  assert.deepEqual(corrected, [[36526, 320, 360], [36526, 220, 240], [Y2026, 300, 330]]);
+  assert.throws(() => setConversion(rows, { date: 'x', pairs: [] }), /data/);
+});

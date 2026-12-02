@@ -19,11 +19,11 @@ const monthLabel = (competence) => {
 };
 
 const dayLabel = (day) => `${WEEKDAYS[day.weekday]} ${formatDate(day.date).slice(0, 5)}`;
-const shiftText = (r) => `${r.shift} ${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${paidText(r)}`;
+const shiftText = (r) => `${r.shift} ${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity}${r.note ? ` (${r.note})` : ''} · ${paidText(r)}`;
 const valeMark = () => el('span', { class: 'vale' }, '✓ vale');
 
-function listView(days, ctx) {
-  return [el('ul', { class: 'day-list' }, ...days.map((day) => el('li', {
+function dayRow(day, ctx) {
+  return el('li', {
     class: ['day', day.weekend && 'weekend', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
   },
   el('strong', {}, dayLabel(day)),
@@ -33,12 +33,35 @@ function listView(days, ctx) {
   el('div', { class: 'total' },
     day.shifts.length ? el('div', {}, formatHours(day.paidMinutes)) : null,
     day.vale ? valeMark() : null,
-    button('Abrir dia', () => ctx.openDay(day.date), { 'aria-label': `Abrir ${dayLabel(day)}` })))))];
+    button('Abrir dia', () => ctx.openDay(day.date), { 'aria-label': `Abrir ${dayLabel(day)}` })));
+}
+
+// Soma de cada semana (segunda a domingo), só com os dias deste mês.
+function weekRow(group) {
+  const short = (day) => formatDate(day.date).slice(0, 5);
+  const total = group.reduce((sum, day) => sum + day.paidMinutes, 0);
+  return el('li', { class: 'week-total' }, `Semana de ${short(group[0])} a ${short(group.at(-1))}: ${formatHours(total)}`);
+}
+
+function listView(days, ctx) {
+  const items = [];
+  let group = [];
+  const closeWeek = () => {
+    if (group.some((day) => day.shifts.length)) items.push(weekRow(group));
+    group = [];
+  };
+  for (const day of days) {
+    items.push(dayRow(day, ctx));
+    group.push(day);
+    if (day.weekday === 0) closeWeek();
+  }
+  closeWeek();
+  return [el('ul', { class: 'day-list' }, ...items)];
 }
 
 function gridView(days, ctx) {
   const cell = (day, name) => el('td', {}, ...day.byShift[name].map((r) => el('div', {},
-    `${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${paidText(r)}`)));
+    `${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity}${r.note ? ` (${r.note})` : ''} · ${paidText(r)}`)));
   return [el('div', { class: 'grid-wrap' }, el('table', { class: 'grid' },
     el('caption', { class: 'soft' }, 'Turnos de cada dia, por período.'),
     el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total', ...(days.some((d) => d.vale) ? ['Vale'] : []), 'Ações'].map((h) => el('th', { scope: 'col' }, h)))),

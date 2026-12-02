@@ -16,7 +16,7 @@ function newDraft(ctx) {
   const first = ctx.records.state.activities.find((a) => a.active);
   return {
     activity: first?.name ?? '', from: ctx.today(), to: ctx.today(), weekdays: [1, 2, 3, 4, 5],
-    slots: [{ shift: SHIFTS[0], start: '', end: '' }],
+    slots: [{ shift: SHIFTS[0], start: '', end: '' }], label: '',
   };
 }
 
@@ -43,6 +43,9 @@ function form(ctx, draft) {
         id: 'pe-activity', onChange: (e) => { draft.activity = e.target.value; },
       }, ...names.map((name) => el('option', { value: name, selected: name === draft.activity }, name))),
       'Só aparecem as atividades ativas. Para criar uma nova, use Ajustes.'),
+      field('pe-label', 'Turma ou local (opcional)', el('input', {
+        id: 'pe-label', type: 'text', value: draft.label ?? '', maxlength: 500, onInput: (e) => { draft.label = e.target.value; },
+      }), 'Aparece em cada turno criado, no Mês. Se deixar em branco, vai a referência do período.'),
       el('div', { class: 'row' },
         field('pe-from', 'De', el('input', { id: 'pe-from', type: 'date', value: draft.from, onInput: (e) => { draft.from = e.target.value; } })),
         field('pe-to', 'Até', el('input', { id: 'pe-to', type: 'date', value: draft.to, onInput: (e) => { draft.to = e.target.value; } }))),

@@ -12,3 +12,6 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Login com Google (escopo `drive.file`), token somente em memória e tela de reconexão.
 - Criação e localização da planilha "Pontual — Registro de Horas" no Drive do usuário.
 - Perfis iniciais "Genérico" e "SENAI (docente)", com parâmetros com vigência.
+- Registro de turnos: lançar, editar e excluir, com data, turno, entrada, saída, atividade e
+  observação.
+- Validação de data, horários, sobreposição e turno repetido no dia; aviso para turno com mais de 6h.

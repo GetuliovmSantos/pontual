@@ -2,7 +2,7 @@
 import { dayTotals, withPaidMinutes } from '../calc.js';
 import { SHIFTS, formatDate, formatTime } from '../validate.js';
 import { el } from './dom.js';
-import { formatHours } from './format.js';
+import { formatHours, paidText, typeLabel } from './format.js';
 import { hrefFor } from './route.js';
 import { notice } from './notice.js';
 
@@ -40,7 +40,7 @@ function form(state, controller) {
   return el('form', { novalidate: true, onSubmit: (e) => { e.preventDefault(); controller.save(); } },
     el('fieldset', { disabled: state.status !== 'idle' },
       el('legend', {}, state.editingId ? 'Editar turno' : 'Novo turno'),
-      text('f-date', 'Data', 'date', 'date'),
+      text('f-date', 'Data deste registro', 'date', 'date'),
       start,
       text('f-end', 'Saída', 'time', 'end'),
       shiftChoice(draft, controller),
@@ -60,7 +60,7 @@ function item(record, state, controller) {
   const label = `${record.shift}, ${formatTime(record.start)} a ${formatTime(record.end)}`;
   const actions = state.confirmingId === record.id
     ? [
-      el('span', {}, 'Excluir este turno?'),
+      el('span', {}, `Excluir o registro de ${formatTime(record.start)} a ${formatTime(record.end)} (${record.activity})?`),
       button('Sim, excluir', () => controller.remove(record.id), { disabled: busy, class: 'btn-danger' }),
       button('Não', () => controller.askRemove(null), { disabled: busy }),
     ]
@@ -70,7 +70,8 @@ function item(record, state, controller) {
     ];
   return el('li', { class: 'record' },
     el('strong', {}, label),
-    el('div', {}, `${record.activity} · ${record.type || 'sem tipo'} · pagas: ${formatHours(record.paid)}`),
+    // O tipo (aula em sala ou outra atividade) só importa para quem tem atividades de aula.
+    el('div', {}, [record.activity, state.activities.some((a) => a.type === 'Sala') ? typeLabel(record.type) : null, paidText(record)].filter(Boolean).join(' · ')),
     record.note && el('div', { class: 'soft' }, record.note),
     el('div', { class: 'actions' }, ...actions));
 }
@@ -91,14 +92,14 @@ export function todayView(ctx) {
   const total = dayTotals(state.records, state.params, state.conversion, state.date);
 
   return [
-    field('f-day', 'Dia exibido', el('input', {
+    field('f-day', 'Ver o dia', el('input', {
       id: 'f-day', type: 'date', value: state.date, disabled: state.status !== 'idle',
       onChange: (e) => controller.setDate(e.target.value),
     })),
     state.problems.length > 0
       && notice('warning', `Há linhas na aba Lançamentos que o app não consegue ler (linhas ${state.problems.join(', ')}). Veja as Conferências.`),
     !state.activities.some((a) => a.active)
-      && notice('warning', 'Nenhuma atividade ativa: cadastre uma na aba Atividades da planilha e atualize.'),
+      && notice('warning', 'Nenhuma atividade ativa. Cadastre uma em Ajustes > Atividades e volte aqui.'),
     form(state, controller),
     state.errors.length > 0
       && notice('error', 'Corrija antes de salvar:', el('ul', {}, ...state.errors.map((text) => el('li', {}, text)))),
@@ -112,7 +113,7 @@ export function todayView(ctx) {
     day.length
       ? el('ul', { class: 'records' }, ...day.map((record) => item(record, state, controller)))
       : el('p', {}, 'Nenhum turno neste dia.'),
-    day.length > 0 && el('p', {}, `Total do dia: ${formatHours(total.paidMinutes)} pagas${total.vale ? ', com vale' : ''}.`),
+    day.length > 0 && el('p', {}, `Total do dia: ${formatHours(total.paidMinutes)}${total.paidMinutes === day.reduce((sum, r) => sum + (r.end - r.start), 0) ? '' : ` (${formatHours(day.reduce((sum, r) => sum + (r.end - r.start), 0))} trabalhadas)`}${total.vale ? ', com vale' : ''}.`),
     el('div', { class: 'row' },
       button('Atualizar da planilha', () => controller.load(), { disabled: state.status !== 'idle' }),
       el('a', { href: hrefFor('mes') }, 'Ver o mês')),

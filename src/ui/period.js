@@ -96,7 +96,7 @@ function previewPanel(ctx) {
   return [el('div', { class: 'card' },
     el('h3', {}, 'Prévia do período'),
     el('p', { role: 'status' },
-      `Serão criados ${totals.shifts} turnos, com ${formatHours(totals.paidMinutes)} pagas e ${totals.valeDays} dias a mais com vale.`),
+      `Serão criados ${totals.shifts} turnos, somando ${formatHours(totals.paidMinutes)}.${totals.valeDays > 0 ? ` Em ${totals.valeDays} desses dias você terá vale.` : ''}`),
     plan.conflicts > 0 ? notice('warning', `${plan.conflicts} horários já têm turno e serão ignorados.`) : null,
     ...plan.warnings.map((text) => notice('warning', text)),
     el('p', { class: 'hint' }, 'Feriados nacionais já vêm desmarcados. Feriados do estado e do município não são conhecidos: desmarque os dias sem aula.'),

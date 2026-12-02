@@ -3,6 +3,7 @@ import { conversionAt, paramsAt } from '../calc.js';
 import { PRESETS } from '../presets.js';
 import { ACTIVITY_TYPES, PARAM_FIELDS, formatParam, paramHistory } from '../settings.js';
 import { formatDate, formatTime } from '../validate.js';
+import { typeLabel } from './format.js';
 import { el } from './dom.js';
 import { notice } from './notice.js';
 import { subTabs } from './tabs.js';
@@ -39,7 +40,7 @@ function restartPanel(ctx, turnCount) {
     el('h3', {}, 'Começar de novo'),
     notice('warning',
       `A planilha atual será arquivada: ela continua no seu Google Drive, mas o Pontual deixa de usá-la. Hoje ela tem ${turnCount} turnos.`),
-    el('fieldset', {}, el('legend', {}, 'Perfil da nova planilha'),
+    el('fieldset', {}, el('legend', {}, 'Modelo da nova planilha'),
       ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'check' },
         el('input', {
           type: 'radio', name: 'restart-preset', id: `rp-${id}`, value: id, checked: restartPreset === id,
@@ -58,7 +59,10 @@ function restartPanel(ctx, turnCount) {
       button('Cancelar', () => ui.set({ restartOpen: false, restartAck: false }))));
 }
 
-const sheetLabel = (sheet) => `${sheet.name ?? 'Planilha'} (criada em ${formatDate((sheet.createdTime ?? '').slice(0, 10) || '2000-01-01')})`;
+const sheetLabel = (sheet) => {
+  const created = (sheet.createdTime ?? '').slice(0, 10);
+  return `${sheet.name ?? 'Planilha'}${created ? ` (criada em ${formatDate(created)})` : ''}`;
+};
 
 function othersPanel(ctx) {
   const { state, app } = ctx;
@@ -122,11 +126,11 @@ function activitiesTab(ctx) {
   const activities = ctx.records.state.activities;
   return [
     ...feedback(ctx),
-    el('p', { class: 'soft' }, 'Sala: aulas (usam a conversão de aula e o planejamento). Extra: demais atividades pagas pelo tempo real.'),
+    el('p', { class: 'soft' }, 'Aula em sala usa a conversão de aula e o planejamento. Outra atividade conta pelo tempo trabalhado.'),
     activities.length === 0 ? el('p', {}, 'Nenhuma atividade cadastrada.') : el('ul', { class: 'records' },
       ...activities.map((activity) => el('li', { class: 'record' },
         el('strong', {}, activity.name),
-        el('div', {}, `${activity.type || 'sem tipo'} · ${activity.active ? 'ativa' : 'inativa'}`),
+        el('div', {}, `${typeLabel(activity.type)} · ${activity.active ? 'ativa' : 'inativa'}`),
         el('div', { class: 'actions' },
           button(activity.active ? 'Desativar' : 'Ativar',
             () => controller.setActivityActive({ name: activity.name, active: !activity.active }),
@@ -141,7 +145,7 @@ function activitiesTab(ctx) {
     }, el('fieldset', { disabled: busy },
       el('legend', {}, 'Nova atividade'),
       field('a-name', 'Nome', el('input', { id: 'a-name', name: 'name', type: 'text', maxlength: 60 })),
-      field('a-type', 'Tipo', el('select', { id: 'a-type', name: 'type' }, ...ACTIVITY_TYPES.map((type) => el('option', { value: type }, type)))),
+      field('a-type', 'Tipo', el('select', { id: 'a-type', name: 'type' }, ...ACTIVITY_TYPES.map((type) => el('option', { value: type }, typeLabel(type))))),
       el('button', { type: 'submit' }, 'Adicionar'))),
     el('p', { class: 'hint' }, 'O nome não pode ser trocado depois, porque os turnos já lançados usam o nome. Para "trocar", desative a atividade e crie outra.'),
   ];
@@ -170,7 +174,7 @@ function paramCard(ctx, fieldDef, rows, today) {
     el('legend', {}, fieldDef.label),
     el('p', { class: 'soft' }, since ? `Hoje vale ${formatParam(fieldDef.kind, since.value)}, desde ${formatDate(since.date)}.` : 'Ainda sem valor definido (vale zero).'),
     field(`p-${fieldDef.key}`, 'Novo valor', control, fieldDef.help),
-    field(`pd-${fieldDef.key}`, 'Vale a partir de', el('input', { id: `pd-${fieldDef.key}`, name: 'date', type: 'date', value: today })),
+    field(`pd-${fieldDef.key}`, 'Começa a valer em', el('input', { id: `pd-${fieldDef.key}`, name: 'date', type: 'date', value: `${today.slice(0, 8)}01` }), 'Para valer o mês inteiro, deixe o dia 1.'),
     el('button', { type: 'submit' }, 'Salvar'),
     history.length > 0 ? el('details', {}, el('summary', {}, 'Histórico'),
       el('ul', {}, ...history.map((h) => el('li', {}, `${formatDate(h.date)}: ${formatParam(fieldDef.kind, h.value)}`)))) : null));

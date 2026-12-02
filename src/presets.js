@@ -31,7 +31,7 @@ const senai = {
     noiteMinutosHoraAula: 45,
     noiteArredonda: 1,
   },
-  activities: [['Aula', 'Sala', 'Sim'], ['Atividade extra', 'Extra', 'Sim']],
+  activities: [['Aula', 'Sala', 'Sim'], ['Reunião ou evento', 'Extra', 'Sim']],
   conversion: [[145, 150], [150, 180], [170, 180], [220, 240], [285, 300], [320, 360]],
 };
 

@@ -33,3 +33,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   horários; o app mostra a prévia dia a dia (feriados nacionais já vêm desmarcados), lança tudo de uma vez
   e permite excluir o período inteiro depois.
 - Revisão dos textos da interface: horários escritos como "07:10 a 12:30" e frases mais diretas.
+- Primeiro acesso em um botão ("Começar a anotar minhas horas"), com "Sou docente" para ligar hora-aula, planejamento,
+  DSR e vale. O modelo simples não mostra vale, pagamento nem separação entre aula e outras atividades.
+
+### Alterado
+- O aviso de turno longo só aparece acima de 12 h e mostra a duração; turnos normais não geram aviso.
+- Horas aparecem como "8 h 20 min". Quando as horas contadas diferem das trabalhadas, o app mostra as duas e o motivo
+  ("5 h 20 min trabalhadas, contam como 6 h (tabela de conversão de aula)").
+- Resumo do mês mostra só as linhas das regras ligadas; a mensagem do valor da hora leva direto a Ajustes > Parâmetros.
+- Parâmetros novos passam a valer a partir do dia 1 do mês por padrão. Nomes mais simples ("Valor da hora", "Aula em sala",
+  "Outra atividade", "Ver o dia", "Um dia" e "Vários dias").
+- "Excluir" diz qual registro será excluído. A tela Conferências explica o que é conferido.

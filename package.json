@@ -1,0 +1,13 @@
+{
+  "name": "pontual",
+  "private": true,
+  "type": "module",
+  "description": "Controle de horas web estático: seus dados ficam no seu Google Drive.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

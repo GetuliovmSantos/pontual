@@ -1,0 +1,17 @@
+# Anotações locais (o repositório é público)
+_local/
+
+# Dependências e ambiente
+node_modules/
+.env*
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+
+# Planilhas reais nunca entram no repositório
+*.xlsx
+*.xlsm
+*.xls
+*.ods
+*.csv

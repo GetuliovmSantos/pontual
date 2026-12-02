@@ -76,3 +76,47 @@ test('reparar chama o reparo e recarrega a planilha', async () => {
   assert.deepEqual(calls, [['repair', 'antiga']]);
   assert.equal(store.get().screen, 'ready');
 });
+
+function sheetsSetup() {
+  const calls = [];
+  const auth = { ensureFresh: async () => {}, signIn: async () => {}, hasToken: () => true };
+  const drive = {
+    listActive: async () => [{ id: 'a' }, { id: 'b' }],
+    listArchived: async () => [{ id: 'z' }],
+    archive: async (id) => { calls.push(['archive', id]); },
+    restore: async (id) => { calls.push(['restore', id]); },
+    use: async (id) => { calls.push(['use', id]); },
+    locate: async () => ({ id: 'novo', ready: true }),
+  };
+  const store = createStore({ screen: 'ready', sheet: { id: 'a', ready: true } });
+  return { app: createApp({ auth, drive, store }), store, calls };
+}
+
+test('listar planilhas guarda as ativas e as arquivadas sem trocar de tela', async () => {
+  const { app, store } = sheetsSetup();
+  await app.listSheets();
+  assert.equal(store.get().screen, 'ready');
+  assert.deepEqual([store.get().others.active.length, store.get().others.archived.length], [2, 1]);
+});
+
+test('arquivar outra planilha atualiza a lista; erro vira mensagem, não troca de tela', async () => {
+  const { app, store, calls } = sheetsSetup();
+  await app.archiveSheet('b');
+  assert.deepEqual(calls, [['archive', 'b']]);
+  const failing = createApp({
+    auth: { ensureFresh: async () => {} },
+    drive: { archive: async () => { throw new Error('sem acesso'); } },
+    store,
+  });
+  await failing.archiveSheet('b');
+  assert.equal(store.get().othersError, 'sem acesso');
+  assert.equal(store.get().screen, 'ready');
+});
+
+test('usar e restaurar planilha reabrem o app na planilha escolhida', async () => {
+  const { app, store, calls } = sheetsSetup();
+  await app.useSheet('b');
+  await app.restoreSheet('z');
+  assert.deepEqual(calls, [['use', 'b'], ['restore', 'z'], ['use', 'z']]);
+  assert.equal(store.get().sheet.id, 'novo');
+});

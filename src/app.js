@@ -39,6 +39,19 @@ export function createApp({ auth, drive, store, onReady = () => {} }) {
     await next();
   }
 
+  // Lista de outras planilhas na aba Ajustes: não troca a tela, só atualiza "others".
+  async function manageSheets(gate, work) {
+    store.set({ othersStatus: 'loading', othersError: null });
+    try {
+      await gate;
+      if (work) await work();
+      const [active, archived] = await Promise.all([drive.listActive(), drive.listArchived()]);
+      store.set({ others: { active, archived }, othersStatus: 'idle' });
+    } catch (error) {
+      store.set({ othersStatus: 'idle', othersError: error.message });
+    }
+  }
+
   return {
     signIn: () => authorize(() => locate(), 'login'),
     reconnect() {
@@ -48,6 +61,28 @@ export function createApp({ auth, drive, store, onReady = () => {} }) {
     createSpreadsheet(presetId) {
       const gate = auth.ensureFresh();
       return run('Criando sua planilha no Google Drive…', () => drive.create(presetId), gate);
+    },
+    listSheets() {
+      return manageSheets(auth.ensureFresh());
+    },
+    archiveSheet(id) {
+      return manageSheets(auth.ensureFresh(), () => drive.archive(id));
+    },
+    // Desfaz o arquivamento e passa a usar a planilha.
+    restoreSheet(id) {
+      const gate = auth.ensureFresh();
+      return run('Restaurando a planilha…', async () => {
+        await drive.restore(id);
+        await drive.use(id);
+        return drive.locate();
+      }, gate);
+    },
+    useSheet(id) {
+      const gate = auth.ensureFresh();
+      return run('Trocando de planilha…', async () => {
+        await drive.use(id);
+        return drive.locate();
+      }, gate);
     },
     // Procura de novo (por exemplo, depois de restaurar a planilha da lixeira do Drive).
     findAgain() {

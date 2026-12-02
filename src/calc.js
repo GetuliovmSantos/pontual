@@ -1,3 +1,132 @@
 // Regras de cálculo (funções puras, sem rede e sem DOM).
-// Implementação prevista na etapa feat/calculos.
-export {};
+// Datas são textos "aaaa-mm-dd"; durações e horários são minutos; competência é "aaaa-mm".
+// Dinheiro e horas não são arredondados no meio do caminho: só a tela arredonda.
+
+export const DEFAULT_PARAMS = Object.freeze({
+  valorHora: 0,
+  planejamentoPercentual: 0,
+  dsrFator: 0,
+  valeValorDia: 0,
+  valeMinimoMinutos: 360,
+  noiteMinutosHoraAula: 0,
+  noiteArredonda: 0,
+});
+
+const SERIAL_EPOCH = Date.UTC(1899, 11, 30);
+const DAY_MS = 86400000;
+const serialToDate = (serial) => new Date(SERIAL_EPOCH + Math.floor(serial) * DAY_MS).toISOString().slice(0, 10);
+
+// Linhas da aba Parâmetros: [vigência (número de série), nome, valor]. Vale o valor da vigência
+// mais recente que não seja posterior à data.
+export function paramsAt(paramRows, date) {
+  const result = { ...DEFAULT_PARAMS };
+  const latest = {};
+  for (const [since, key, value] of paramRows) {
+    const from = serialToDate(since);
+    if (from <= date && key in result && (!(key in latest) || from >= latest[key])) {
+      latest[key] = from;
+      result[key] = Number(value);
+    }
+  }
+  return result;
+}
+
+// Linhas da aba Conversão de aula: [vigência, minutos reais, minutos pagos]. A tabela vigente é o
+// conjunto de linhas da vigência mais recente que não seja posterior à data.
+export function conversionAt(conversionRows, date) {
+  const valid = conversionRows.filter(([since]) => serialToDate(since) <= date);
+  const newest = Math.max(...valid.map(([since]) => since));
+  return new Map(valid.filter(([since]) => since === newest).map(([, real, paid]) => [real, paid]));
+}
+
+export const durationMinutes = (record) => record.end - record.start;
+
+// Minutos pagos de um turno. "Extra" paga o tempo real; "Sala" usa a hora-aula noturna ou a
+// tabela de conversão e, fora dela, paga o tempo real.
+export function paidMinutes(record, params, conversion) {
+  const duration = durationMinutes(record);
+  if (record.type !== 'Sala') return duration;
+  if (record.shift === 'Noite' && params.noiteMinutosHoraAula > 0) {
+    const hours = duration / params.noiteMinutosHoraAula;
+    return (params.noiteArredonda ? Math.round(hours) : hours) * 60;
+  }
+  return conversion.get(duration) ?? duration;
+}
+
+// Cada turno é calculado com os parâmetros vigentes na data dele.
+export function withPaidMinutes(records, paramRows, conversionRows) {
+  return records.map((record) => {
+    const params = paramsAt(paramRows, record.date);
+    const conversion = conversionAt(conversionRows, record.date);
+    return { ...record, paid: paidMinutes(record, params, conversion) };
+  });
+}
+
+// Dias com direito a vale: soma de minutos pagos no dia a partir do mínimo configurado.
+export function valeDays(paidRecords, paramRows) {
+  const perDay = new Map();
+  for (const record of paidRecords) perDay.set(record.date, (perDay.get(record.date) ?? 0) + record.paid);
+  return [...perDay].filter(([date, minutes]) => {
+    const { valeMinimoMinutos } = paramsAt(paramRows, date);
+    return minutes >= valeMinimoMinutos;
+  }).map(([date]) => date).sort();
+}
+
+const lastDayOfMonth = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+// Dia 30 do mês seguinte (ou o último dia, se o mês for menor), recuado para sexta se cair no fim
+// de semana. Feriados não são considerados.
+export function paymentDate(competence) {
+  const [year, month] = competence.split('-').map(Number);
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  const day = Math.min(30, lastDayOfMonth(nextYear, nextMonth));
+  const date = new Date(Date.UTC(nextYear, nextMonth - 1, day));
+  const weekday = date.getUTCDay();
+  if (weekday === 6) date.setUTCDate(date.getUTCDate() - 1);
+  if (weekday === 0) date.setUTCDate(date.getUTCDate() - 2);
+  return date.toISOString().slice(0, 10);
+}
+
+export const competenceOf = (date) => date.slice(0, 7);
+
+// Totais de uma competência. O valor-hora é o vigente no primeiro dia do mês.
+export function monthTotals(records, paramRows, conversionRows, competence) {
+  const paid = withPaidMinutes(records.filter((r) => competenceOf(r.date) === competence), paramRows, conversionRows);
+  const params = paramsAt(paramRows, `${competence}-01`);
+  const sumOf = (type) => paid.filter((r) => r.type === type).reduce((total, r) => total + r.paid, 0);
+
+  const salaMinutes = sumOf('Sala');
+  const extraMinutes = sumOf('Extra');
+  const planejamentoMinutes = salaMinutes * params.planejamentoPercentual;
+  const totalMinutes = salaMinutes + extraMinutes + planejamentoMinutes;
+  const base = (totalMinutes / 60) * params.valorHora;
+  const dsr = base * params.dsrFator;
+  const days = valeDays(paid, paramRows);
+
+  return {
+    competence,
+    shifts: paid.length,
+    salaMinutes,
+    extraMinutes,
+    planejamentoMinutes,
+    totalMinutes,
+    valorHora: params.valorHora,
+    base,
+    dsr,
+    bruto: base + dsr,
+    valeDays: days.length,
+    vale: days.length * params.valeValorDia,
+    paymentDate: paymentDate(competence),
+  };
+}
+
+// Totais de um dia, para conferência rápida na tela.
+export function dayTotals(records, paramRows, conversionRows, date) {
+  const paid = withPaidMinutes(records.filter((r) => r.date === date), paramRows, conversionRows);
+  return {
+    shifts: paid.length,
+    paidMinutes: paid.reduce((total, r) => total + r.paid, 0),
+    vale: valeDays(paid, paramRows).length === 1,
+  };
+}

@@ -1,6 +1,9 @@
 // Tela do dia: formulário e lista de turnos.
 import { SHIFTS, formatDate, formatTime } from '../validate.js';
+import { dayTotals, withPaidMinutes } from '../calc.js';
 import { el } from './dom.js';
+import { formatHours } from './format.js';
+import { summaryView } from './summary.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
 const field = (id, label, control) => el('div', { class: 'field' }, el('label', { for: id }, label), control);
@@ -56,7 +59,7 @@ function item(record, state, records) {
     ];
   return el('li', { class: 'record' },
     el('strong', {}, label),
-    el('div', {}, record.activity),
+    el('div', {}, `${record.activity} · ${record.type || 'sem tipo'} · pagas: ${formatHours(record.paid)}`),
     record.note && el('div', {}, record.note),
     el('div', { class: 'actions' }, ...actions));
 }
@@ -70,7 +73,9 @@ export function recordsView(state, records) {
     return [failure || el('p', { role: 'status' }, 'Carregando seus registros…')];
   }
 
-  const day = state.records.filter((r) => r.date === state.date).sort((a, b) => a.start - b.start);
+  const day = withPaidMinutes(state.records.filter((r) => r.date === state.date), state.params, state.conversion)
+    .sort((a, b) => a.start - b.start);
+  const dayTotal = dayTotals(state.records, state.params, state.conversion, state.date);
 
   return [
     field('f-day', 'Dia exibido', el('input', {
@@ -91,6 +96,8 @@ export function recordsView(state, records) {
     day.length
       ? el('ul', { class: 'records' }, ...day.map((record) => item(record, state, records)))
       : el('p', {}, 'Nenhum turno neste dia.'),
+    day.length > 0 && el('p', {}, `Total do dia: ${formatHours(dayTotal.paidMinutes)} pagas${dayTotal.vale ? ', com vale' : ''}.`),
+    ...summaryView(state),
     button('Atualizar da planilha', () => records.load(), { disabled: state.status !== 'idle' }),
   ];
 }

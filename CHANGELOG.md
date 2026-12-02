@@ -54,3 +54,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - "Repetir último turno" copia também a observação.
 - Total da semana (segunda a domingo) na aba Um dia e a soma de cada semana na lista do Mês.
 - "Turma ou local" no lugar de "Observação": aparece em cada dia do Mês e pode ser informado em Vários dias.
+
+### Corrigido
+- Em Vários dias, o formulário volta ao começo depois de lançar o período (antes os campos continuavam preenchidos).
+- A mensagem de período lançado conta os turnos mostrados na prévia e usa singular e plural ("1 turno lançado").

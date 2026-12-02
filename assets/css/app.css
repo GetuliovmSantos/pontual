@@ -66,3 +66,19 @@ a {
   display: inline-block;
   margin-bottom: 1rem;
 }
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.25rem 1rem;
+}
+
+.summary dd {
+  margin: 0;
+  text-align: right;
+}
+
+.hint {
+  font-size: 0.875rem;
+  opacity: 0.8;
+}

@@ -1,3 +1,100 @@
-// Google Identity Services: login, token em memória e renovação.
-// Implementação prevista na etapa feat/auth-e-planilha.
-export {};
+// Google Identity Services (token client): login, token somente em memória e renovação.
+
+const GIS_SRC = 'https://accounts.google.com/gsi/client';
+const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
+
+export class ReauthRequiredError extends Error {
+  constructor(reason) {
+    super('É preciso reconectar à conta Google. Se uma janela foi bloqueada, permita popups.');
+    this.name = 'ReauthRequiredError';
+    this.reason = reason;
+  }
+}
+
+export class ScopeDeniedError extends Error {
+  constructor() {
+    super('A permissão para criar a planilha no seu Drive não foi concedida.');
+    this.name = 'ScopeDeniedError';
+  }
+}
+
+export function loadGis(doc = document) {
+  return new Promise((resolve, reject) => {
+    const script = doc.createElement('script');
+    script.src = GIS_SRC;
+    script.onload = () => resolve(globalThis.google.accounts.oauth2);
+    script.onerror = () => {
+      script.remove();
+      reject(new Error('Não foi possível carregar o login do Google. Verifique a conexão.'));
+    };
+    doc.head.append(script);
+  });
+}
+
+export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(...a), now = Date.now }) {
+  let token = null;
+  let expiresAt = 0;
+  let pending = null;
+  let settle = null;
+
+  const finish = (error) => {
+    const current = settle;
+    settle = null;
+    pending = null;
+    if (!current) return;
+    if (error) current.reject(error);
+    else current.resolve();
+  };
+
+  const client = oauth2.initTokenClient({
+    client_id: clientId,
+    scope,
+    callback: (response) => {
+      if (response.error) return finish(new ReauthRequiredError(response.error));
+      if (!String(response.scope).split(' ').includes(scope)) return finish(new ScopeDeniedError());
+      token = response.access_token;
+      expiresAt = now() + Number(response.expires_in) * 1000;
+      return finish();
+    },
+    error_callback: (error) => finish(new ReauthRequiredError(error.type)),
+  });
+
+  // O popup só abre se esta chamada vier de um clique: não coloque "await" antes dela.
+  function requestToken(overrides) {
+    if (pending) return pending;
+    const result = new Promise((resolve, reject) => {
+      settle = { resolve, reject };
+    });
+    pending = result;
+    client.requestAccessToken(overrides);
+    return result;
+  }
+
+  const isFresh = () => token !== null && now() < expiresAt - EXPIRY_MARGIN_MS;
+
+  async function authorizedFetch(url, options = {}) {
+    if (token === null) throw new ReauthRequiredError('no_token');
+    const send = () => fetchFn(url, {
+      ...options,
+      headers: { ...options.headers, Authorization: `Bearer ${token}` },
+    });
+    let response = await send();
+    if (response.status !== 401) return response;
+    token = null;
+    await requestToken({ prompt: '' });
+    response = await send();
+    if (response.status === 401) {
+      token = null;
+      throw new ReauthRequiredError('unauthorized');
+    }
+    return response;
+  }
+
+  return {
+    signIn: () => requestToken(),
+    // Chame no início de um clique (ex.: "Salvar") para renovar antes de expirar.
+    ensureFresh: () => (isFresh() ? Promise.resolve() : requestToken({ prompt: '' })),
+    hasToken: () => token !== null,
+    fetch: authorizedFetch,
+  };
+}

@@ -24,3 +24,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - "Repetir último turno" e última atividade usada já selecionada.
 - Começar de novo: arquiva a planilha atual (sem apagar) e cria outra; reparar planilha; aviso quando a
   planilha some do Drive.
+- Ajustes: cadastrar e ativar/desativar atividades; editar parâmetros (valor-hora, planejamento, DSR, vale,
+  hora-aula noturna) e a tabela de conversão de aula, sempre com data de vigência e sem apagar o histórico.
+- Ajustes: ver outras planilhas do Pontual no Drive, escolher qual usar (vale em todos os aparelhos),
+  arquivar e restaurar.
+- Ao trocar de aba ou sub-aba, a página volta ao topo.

@@ -54,7 +54,7 @@ const screens = {
     el('div', { class: 'choices' }, ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'card choice' },
       el('h3', {}, preset.label),
       el('p', {}, preset.description),
-      button(`Começar: ${preset.label.toLowerCase()}`, () => app.createSpreadsheet(id), { class: id === 'generic' ? 'btn-primary' : null })))),
+      button(`Começar: ${preset.short}`, () => app.createSpreadsheet(id), { class: id === 'generic' ? 'btn-primary' : null })))),
     el('p', { class: 'hint' }, 'Dá para mudar essas regras depois, em Ajustes.'),
   ],
 

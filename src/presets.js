@@ -6,6 +6,7 @@ export const INITIAL_EFFECTIVE_DATE = 36526;
 
 const generic = {
   label: 'Anotar horas de trabalho',
+  short: 'anotar horas',
   description: 'Para registrar as horas que você trabalhou, sem cálculo de pagamento.',
   params: {
     valorHora: 0,
@@ -22,6 +23,7 @@ const generic = {
 
 const senai = {
   label: 'Docente',
+  short: 'docente',
   description: 'Para quem recebe por hora-aula: conta o planejamento de 10%, o DSR e o vale a partir de 6 h no dia.',
   params: {
     ...generic.params,

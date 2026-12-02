@@ -18,3 +18,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Cálculo de horas pagas por turno (conversão de aula e hora-aula noturna), vale por dia, planejamento,
   DSR, bruto e data de pagamento, com parâmetros que respeitam a data de vigência.
 - Resumo do dia e do mês na tela, a partir dos parâmetros da planilha.
+- Interface em abas: Hoje, Mês e Ajustes, com sub-abas e endereço próprio em cada uma.
+- Visão mensal em lista (celular) e grade (tela larga), com conferências do mês.
+- Tema claro, escuro ou automático, com paleta do azul-marinho da planilha e contraste conferido por teste.
+- "Repetir último turno" e última atividade usada já selecionada.
+- Começar de novo: arquiva a planilha atual (sem apagar) e cria outra; reparar planilha; aviso quando a
+  planilha some do Drive.

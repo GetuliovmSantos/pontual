@@ -7,6 +7,7 @@ import { createStore } from '../state.js';
 import { createApp } from '../app.js';
 import { createSheets } from '../sheets.js';
 import { createRecords } from '../records.js';
+import { createSettings } from '../settingsctl.js';
 import { hrefFor, parseRoute } from './route.js';
 import { render } from './screens.js';
 import { createTheme } from './theme.js';
@@ -21,7 +22,10 @@ function shortcutStorage() {
 const root = document.getElementById('app');
 const store = createStore({ screen: 'busy', message: 'Carregando…', error: null });
 const recordsStore = createStore({ loaded: false, failure: null });
-const uiStore = createStore({ restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false });
+const settingsStore = createStore({ status: 'idle', errors: [], message: '', failure: null });
+const uiStore = createStore({
+  restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
+});
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
 const routeStore = createStore(parseRoute(window.location.hash, { wide: wide() }));
 
@@ -29,12 +33,15 @@ const routeStore = createStore(parseRoute(window.location.hash, { wide: wide() }
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date());
 
 const records = { controller: null, get state() { return recordsStore.get(); } };
+const settings = { controller: null, get state() { return settingsStore.get(); } };
 const ctx = {
   get state() { return store.get(); },
   get route() { return routeStore.get(); },
   app: null,
   records,
-  ui: { get state() { return uiStore.get(); }, set: (patch) => uiStore.set(patch) },
+  settings,
+  // quiet: guarda o que a pessoa digita sem redesenhar a tela.
+  ui: { get state() { return uiStore.get(); }, set: (patch) => uiStore.set(patch), quiet: (patch) => Object.assign(uiStore.get(), patch) },
   theme: createTheme({
     storage: shortcutStorage() ?? { getItem: () => null, setItem() {}, removeItem() {} },
     root: document.documentElement,
@@ -52,6 +59,7 @@ store.subscribe(draw);
 uiStore.subscribe(draw);
 routeStore.subscribe(draw);
 recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
+settingsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash, { wide: wide() })));
 draw();
 
@@ -67,7 +75,19 @@ async function start() {
     records.controller = createRecords({
       auth, sheets: createSheets({ request }), store: recordsStore, today, newId: () => crypto.randomUUID(),
     });
-    ctx.app = createApp({ auth, drive, store, onReady: (sheet) => records.controller.open(sheet.id) });
+    settings.controller = createSettings({
+      auth, sheets: createSheets({ request }), store: settingsStore, records: records.controller, sheetId: () => store.get().sheet.id,
+    });
+    ctx.app = createApp({
+      auth, drive, store,
+      // A cada planilha aberta, descarta rascunhos e a lista de outras planilhas da anterior.
+      onReady: (sheet) => {
+        uiStore.set({ conversionDraft: null });
+        store.set({ others: null, othersError: null });
+        settings.controller.open();
+        return records.controller.open(sheet.id);
+      },
+    });
     store.set({ screen: 'login' });
   } catch (error) {
     store.set({ screen: 'unavailable', error: error.message });

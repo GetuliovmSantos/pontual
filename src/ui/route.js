@@ -2,7 +2,7 @@
 export const TABS = Object.freeze({
   hoje: { label: 'Hoje', subs: [] },
   mes: { label: 'Mês', subs: ['lista', 'grade', 'conferencias'] },
-  ajustes: { label: 'Ajustes', subs: ['planilha', 'aparencia'] },
+  ajustes: { label: 'Ajustes', subs: ['planilha', 'atividades', 'parametros', 'conversao', 'aparencia'] },
 });
 
 // "wide": tela larga, onde a grade é a visão padrão do mês.

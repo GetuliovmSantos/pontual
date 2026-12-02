@@ -1,0 +1,39 @@
+/* Tokens de cor do Pontual. Formato "--nome: light-dark(claro, escuro)".
+   Os pares usados são conferidos em tests/contrast.test.js (WCAG AA). */
+:root {
+  color-scheme: light dark;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --bg: light-dark(#f7f8fb, #121826);
+  --surface: light-dark(#ffffff, #1b2333);
+  --text: light-dark(#1b1f29, #e8ecf4);
+  --text-soft: light-dark(#4a5163, #a9b2c3);
+  --border: light-dark(#6b7385, #7a8499);
+  --border-soft: light-dark(#d5d9e3, #2c3650);
+
+  --primary: light-dark(#1f3864, #9db4e8);
+  --on-primary: light-dark(#ffffff, #0f1730);
+
+  --success-fg: light-dark(#1e6b2e, #7fd18b);
+  --success-bg: light-dark(#d9ead3, #14301b);
+  --danger-fg: light-dark(#8f1d1d, #ff9a9a);
+  --danger-bg: light-dark(#f4cccc, #3b1a1a);
+  --warning-fg: light-dark(#6b4e00, #f2c94c);
+  --warning-bg: light-dark(#fff2b2, #3a3012);
+
+  --today-bg: light-dark(#fff2b2, #3a3012);
+  --weekend-bg: light-dark(#ededed, #1f2738);
+
+  /* Acentos de cada seção (as cores das abas da planilha, escurecidas para o contraste). */
+  --accent-hoje: light-dark(#1e6b2e, #7fd18b);
+  --accent-mes: light-dark(#1f3864, #9db4e8);
+  --accent-ajustes: light-dark(#6b4e00, #f2c94c);
+  --accent-conferencias: light-dark(#8f1d1d, #ff9a9a);
+
+  --radius: 0.5rem;
+  --gap: 0.75rem;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

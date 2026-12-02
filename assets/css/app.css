@@ -20,3 +20,49 @@ button {
   border-left: 4px solid #d33;
   padding-left: 0.75rem;
 }
+
+fieldset {
+  border: 1px solid #8886;
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.75rem;
+}
+
+input,
+select {
+  font: inherit;
+  padding: 0.5rem;
+}
+
+.warning {
+  border-left: 4px solid #c80;
+  padding-left: 0.75rem;
+}
+
+.records {
+  list-style: none;
+  padding: 0;
+}
+
+.record {
+  border-bottom: 1px solid #8886;
+  padding: 0.75rem 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+a {
+  display: inline-block;
+  margin-bottom: 1rem;
+}

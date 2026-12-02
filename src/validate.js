@@ -3,7 +3,15 @@
 
 export const SHIFTS = Object.freeze(['Manhã', 'Tarde', 'Noite']);
 export const MAX_NOTE_LENGTH = 500;
-const LONG_SHIFT_MINUTES = 6 * 60;
+// Acima disto o turno provavelmente tem erro de digitação (turnos normais não geram aviso).
+export const LONG_SHIFT_MINUTES = 12 * 60;
+
+export function formatDuration(minutes) {
+  const rounded = Math.round(minutes);
+  const [hours, rest] = [Math.floor(rounded / 60), rounded % 60];
+  if (rest === 0) return `${hours} h`;
+  return hours === 0 ? `${rest} min` : `${hours} h ${rest} min`;
+}
 
 export function isValidDate(text) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text ?? '')) return false;
@@ -66,7 +74,7 @@ export function validateRecord(input, { records, activities }) {
     if (clash) {
       errors.push(`O horário se sobrepõe ao registro de ${formatTime(clash.start)} a ${formatTime(clash.end)}.`);
     }
-    if (end - start > LONG_SHIFT_MINUTES) warnings.push('Turno com mais de 6h: confira os horários.');
+    if (end - start > LONG_SHIFT_MINUTES) warnings.push(`Este turno tem ${formatDuration(end - start)}. Confira os horários.`);
   }
 
   const record = errors.length ? null : {
@@ -113,8 +121,8 @@ export function monthChecks({ records, problems = [], activities = [] }) {
     if (record.activity && !names.has(record.activity)) {
       items.push({ level: 'aviso', text: `${when(record)}: a atividade "${record.activity}" não está no catálogo.` });
     }
-    if ((record.paid ?? record.end - record.start) > LONG_SHIFT_MINUTES) {
-      items.push({ level: 'aviso', text: `${when(record)}: turno com mais de 6h pagas, confira os horários.` });
+    if (record.end - record.start > LONG_SHIFT_MINUTES) {
+      items.push({ level: 'aviso', text: `${when(record)}: turno de ${formatDuration(record.end - record.start)}. Confira os horários.` });
     }
   }
 

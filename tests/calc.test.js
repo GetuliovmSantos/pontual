@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  conversionAt, dayTotals, monthTotals, paidMinutes, paramsAt, paymentDate, valeDays, withPaidMinutes,
+  conversionAt, dayTotals, monthTotals, paidMinutes, paidReason, paramsAt, paymentDate, valeDays, withPaidMinutes,
 } from '../src/calc.js';
 
 // Datas das vigências em número de série da planilha.
@@ -159,4 +159,24 @@ test('dia do pagamento antecipa fim de semana e respeita meses curtos', () => {
 test('totais do dia', () => {
   const t = dayTotals(all, paramRows, conversionRows, '2026-12-01');
   assert.deepEqual(t, { shifts: 3, paidMinutes: 720, vale: true });
+});
+
+test('vale desligado (mínimo 0, ou sem parâmetro): nenhum dia dá vale', () => {
+  const records = [shift('2026-10-01', 'Manhã', '08:00', '18:00', 'Extra')];
+  const off = [[Y2000, 'valeMinimoMinutos', 0]];
+  assert.deepEqual(valeDays(withPaidMinutes(records, off, []), off), []);
+  assert.deepEqual(valeDays(withPaidMinutes(records, [], []), []), []);
+  assert.equal(monthTotals(records, off, [], '2026-10').valeDays, 0);
+  assert.equal(dayTotals(records, off, [], '2026-10-01').vale, false);
+});
+
+test('motivo de as horas contadas serem diferentes das trabalhadas', () => {
+  const params = paramsAt(paramRows, '2026-10-01');
+  const conv = conversionAt(conversionRows, '2026-10-01');
+  const reason = (record) => paidReason(record, params, conv);
+  assert.equal(reason({ type: 'Sala', shift: 'Manhã', start: 430, end: 750 }), 'conversao'); // 5h20 -> 6h
+  assert.equal(reason({ type: 'Sala', shift: 'Noite', start: 1080, end: 1260 }), 'noite'); // 3h -> 4h
+  assert.equal(reason({ type: 'Sala', shift: 'Manhã', start: 480, end: 720 }), null); // fora da tabela
+  assert.equal(reason({ type: 'Extra', shift: 'Manhã', start: 430, end: 750 }), null);
+  assert.equal(withPaidMinutes([{ date: '2026-10-01', type: 'Sala', shift: 'Manhã', start: 430, end: 750 }], paramRows, conversionRows)[0].reason, 'conversao');
 });

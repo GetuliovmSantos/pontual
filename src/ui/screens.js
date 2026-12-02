@@ -17,7 +17,7 @@ const text = (content) => el('p', {}, content);
 const hojeView = (ctx) => subTabs({
   id: 'hoje',
   label: 'Lançar',
-  tabs: [{ id: 'turno', label: 'Turno' }, { id: 'periodo', label: 'Período' }],
+  tabs: [{ id: 'turno', label: 'Um dia' }, { id: 'periodo', label: 'Vários dias' }],
   active: ctx.route.sub,
   onSelect: (sub) => ctx.navigate('hoje', sub),
   content: ctx.route.sub === 'periodo' ? periodView(ctx) : todayView(ctx),
@@ -41,10 +41,13 @@ const screens = {
       el('div', { class: 'row' },
         el('a', { href: TRASH_URL, target: '_blank', rel: 'noopener' }, 'Abrir a lixeira do Drive'),
         button('Procurar de novo', () => app.findAgain()))),
-    text('Escolha um perfil para criar sua planilha. Os parâmetros podem ser ajustados depois.'),
-    ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'card' },
-      el('p', {}, el('strong', {}, preset.label), `: ${preset.description}`),
-      button(`Criar com o perfil ${preset.label}`, () => app.createSpreadsheet(id), { class: 'btn-primary' }))),
+    text('O Pontual vai criar uma planilha no seu Google Drive para guardar as suas horas.'),
+    button('Começar a anotar minhas horas', () => app.createSpreadsheet('generic'), { class: 'btn-primary' }),
+    el('div', { class: 'card' },
+      el('p', {}, el('strong', {}, 'É docente?')),
+      text(`${PRESETS.senai.description} Dá para escolher esse modelo agora.`),
+      button('Sou docente', () => app.createSpreadsheet('senai'))),
+    el('p', { class: 'hint' }, 'Dá para mudar essas regras depois, em Ajustes.'),
   ],
 
   ready: (ctx) => {

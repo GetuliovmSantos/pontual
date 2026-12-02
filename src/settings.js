@@ -16,11 +16,11 @@ export const MAX_ACTIVITY_NAME = 60;
 
 // "kind" define como o valor é digitado e mostrado (ver parseParam e formatParam).
 export const PARAM_FIELDS = Object.freeze([
-  { key: 'valorHora', label: 'Valor-hora', kind: 'money', help: 'Quanto vale cada hora, em reais. Ex.: 30,00' },
-  { key: 'planejamentoPercentual', label: 'Planejamento', kind: 'percent', help: 'Percentual das horas de sala. Ex.: 10%' },
-  { key: 'dsrFator', label: 'DSR', kind: 'fraction', help: 'Fração do total. Ex.: 1/6' },
+  { key: 'valorHora', label: 'Valor da hora', kind: 'money', help: 'Quanto vale cada hora, em reais. Ex.: 30,00' },
+  { key: 'planejamentoPercentual', label: 'Planejamento (sobre as horas de aula)', kind: 'percent', help: 'Percentual das horas de aula. Ex.: 10% (0 = sem planejamento)' },
+  { key: 'dsrFator', label: 'DSR (descanso semanal remunerado)', kind: 'fraction', help: 'Fração do valor das horas. Ex.: 1/6 (0 = sem DSR)' },
   { key: 'valeValorDia', label: 'Valor do vale por dia', kind: 'money', help: 'Em reais. Ex.: 30,00 (0 = sem vale)' },
-  { key: 'valeMinimoMinutos', label: 'Horas mínimas no dia para ter vale', kind: 'duration', help: 'Ex.: 6:00' },
+  { key: 'valeMinimoMinutos', label: 'Horas mínimas no dia para ter vale', kind: 'duration', help: 'Ex.: 6:00 (0 = sem vale)' },
   { key: 'noiteMinutosHoraAula', label: 'Minutos da hora-aula noturna', kind: 'integer', help: 'Ex.: 45 (0 = desligado)' },
   { key: 'noiteArredonda', label: 'Arredondar horas da aula noturna', kind: 'boolean', help: '"Sim" arredonda para hora inteira' },
 ]);

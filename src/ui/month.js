@@ -3,7 +3,7 @@ import { monthDays, shiftCompetence } from '../calc.js';
 import { SHIFTS, formatDate, formatTime } from '../validate.js';
 import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
-import { formatHours } from './format.js';
+import { formatHours, paidText } from './format.js';
 import { hrefFor } from './route.js';
 import { summaryView } from './summary.js';
 import { subTabs } from './tabs.js';
@@ -19,7 +19,7 @@ const monthLabel = (competence) => {
 };
 
 const dayLabel = (day) => `${WEEKDAYS[day.weekday]} ${formatDate(day.date).slice(0, 5)}`;
-const shiftText = (r) => `${r.shift} ${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${formatHours(r.paid)}`;
+const shiftText = (r) => `${r.shift} ${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${paidText(r)}`;
 const valeMark = () => el('span', { class: 'vale' }, '✓ vale');
 
 function listView(days, ctx) {
@@ -38,17 +38,17 @@ function listView(days, ctx) {
 
 function gridView(days, ctx) {
   const cell = (day, name) => el('td', {}, ...day.byShift[name].map((r) => el('div', {},
-    `${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${formatHours(r.paid)}`)));
+    `${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${paidText(r)}`)));
   return [el('div', { class: 'grid-wrap' }, el('table', { class: 'grid' },
-    el('caption', { class: 'soft' }, 'Turnos por dia, como na aba "Grade do mês" da planilha.'),
-    el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total', 'Vale', ''].map((h) => el('th', { scope: 'col' }, h)))),
+    el('caption', { class: 'soft' }, 'Turnos de cada dia, por período.'),
+    el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total', ...(days.some((d) => d.vale) ? ['Vale'] : []), 'Ações'].map((h) => el('th', { scope: 'col' }, h)))),
     el('tbody', {}, ...days.map((day) => el('tr', {
       class: [day.weekend && 'weekend', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
     },
     el('th', { scope: 'row' }, dayLabel(day)),
     ...SHIFTS.map((name) => cell(day, name)),
     el('td', { class: 'num' }, day.shifts.length ? formatHours(day.paidMinutes) : ''),
-    el('td', {}, day.vale ? valeMark() : ''),
+    ...(days.some((d) => d.vale) ? [el('td', {}, day.vale ? valeMark() : '')] : []),
     el('td', {}, button('Abrir', () => ctx.openDay(day.date), { 'aria-label': `Abrir ${dayLabel(day)}` })))))))];
 }
 

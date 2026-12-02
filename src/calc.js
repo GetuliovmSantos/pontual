@@ -9,7 +9,7 @@ export const DEFAULT_PARAMS = Object.freeze({
   planejamentoPercentual: 0,
   dsrFator: 0,
   valeValorDia: 0,
-  valeMinimoMinutos: 360,
+  valeMinimoMinutos: 0, // 0 = sem vale
   noiteMinutosHoraAula: 0,
   noiteArredonda: 0,
 });
@@ -55,12 +55,23 @@ export function paidMinutes(record, params, conversion) {
   return conversion.get(duration) ?? duration;
 }
 
+// Por que as horas contadas diferem das trabalhadas: "noite" (hora-aula noturna), "conversao" (tabela de
+// conversão de aula) ou null (contam como foram trabalhadas).
+export function paidReason(record, params, conversion) {
+  if (record.type !== 'Sala') return null;
+  const duration = durationMinutes(record);
+  if (record.shift === 'Noite' && params.noiteMinutosHoraAula > 0) {
+    return paidMinutes(record, params, conversion) === duration ? null : 'noite';
+  }
+  return conversion.has(duration) && conversion.get(duration) !== duration ? 'conversao' : null;
+}
+
 // Cada turno é calculado com os parâmetros vigentes na data dele.
 export function withPaidMinutes(records, paramRows, conversionRows) {
   return records.map((record) => {
     const params = paramsAt(paramRows, record.date);
     const conversion = conversionAt(conversionRows, record.date);
-    return { ...record, paid: paidMinutes(record, params, conversion) };
+    return { ...record, paid: paidMinutes(record, params, conversion), reason: paidReason(record, params, conversion) };
   });
 }
 
@@ -70,7 +81,7 @@ export function valeDays(paidRecords, paramRows) {
   for (const record of paidRecords) perDay.set(record.date, (perDay.get(record.date) ?? 0) + record.paid);
   return [...perDay].filter(([date, minutes]) => {
     const { valeMinimoMinutos } = paramsAt(paramRows, date);
-    return minutes >= valeMinimoMinutos;
+    return valeMinimoMinutos > 0 && minutes >= valeMinimoMinutos;
   }).map(([date]) => date).sort();
 }
 

@@ -10,7 +10,8 @@ const FAILURE_TEXT = {
 // Identifica o que a prévia vai criar: se mudar entre a prévia e a gravação, a pessoa confere de novo.
 const signature = (plan) => plan.records.map((r) => `${r.id}/${r.date}/${r.shift}/${r.start}/${r.end}`).join('|');
 
-export function createPeriods({ auth, sheets, store, data, reload, sheetId, newId }) {
+// onLaunched: chamado depois de lançar o período, para a tela limpar o formulário.
+export function createPeriods({ auth, sheets, store, data, reload, sheetId, newId, onLaunched = () => {} }) {
   const isBusy = () => store.get().status === 'working';
   const freshBatchId = () => newId().replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase();
 
@@ -87,9 +88,12 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
           });
           return;
         }
-        const saved = await sheets.saveMany(sheetId(), current.records);
+        await sheets.saveMany(sheetId(), current.records);
         await reload();
-        store.set({ preview: null, message: `${saved} turnos lançados.` });
+        // Conta o que a prévia mostrou, mesmo se uma repetição pulou turnos que já estavam gravados.
+        const count = current.records.length;
+        store.set({ preview: null, message: `${count} ${count === 1 ? 'turno lançado' : 'turnos lançados'}.` });
+        onLaunched();
       });
     },
 

@@ -11,6 +11,7 @@ const form = (over = {}) => ({
 });
 
 function setup() {
+  const launched = [];
   const sheet = { records: [] };
   const fail = { next: null };
   let reloads = 0;
@@ -35,8 +36,9 @@ function setup() {
     auth: { ensureFresh: async () => {}, signIn: async () => {} },
     sheets, store, data: () => ({ records: sheet.records, activities }),
     reload: async () => { reloads += 1; }, sheetId: () => 'x', newId: () => `ID-${(n += 1)}-abcdef`,
+    onLaunched: () => launched.push(1),
   });
-  return { periods, store, sheet, fail, reloads: () => reloads };
+  return { periods, store, sheet, fail, reloads: () => reloads, launched };
 }
 
 test('a prévia não grava nada e mostra o que seria criado', () => {
@@ -110,4 +112,31 @@ test('excluir o período apaga só os turnos do lote', async () => {
   await periods.removeBatch(batch.id);
   assert.deepEqual(sheet.records.map((r) => r.id), ['manual']);
   assert.match(store.get().message, /5 turnos apagados/);
+});
+
+test('depois de lançar, avisa a tela para limpar o formulário; erro, falha ou prévia mudada não limpam', async () => {
+  const { periods, sheet, fail, launched } = setup();
+  periods.preview(form({ weekdays: [] })); // formulário com erro
+  await periods.confirm();
+  assert.equal(launched.length, 0);
+  periods.preview(form());
+  fail.next = new ReauthRequiredError('popup');
+  await periods.confirm(); // falha de rede
+  assert.equal(launched.length, 0);
+  sheet.records.push({ id: 'outro', date: '2027-01-05', shift: 'Manhã', activity: 'Turma X', type: 'Sala', start: 430, end: 750 });
+  await periods.retry(); // a planilha mudou: pede nova confirmação
+  assert.equal(launched.length, 0);
+  await periods.confirm();
+  assert.equal(launched.length, 1);
+});
+
+test('mensagem usa o que a prévia mostrou, no singular e no plural', async () => {
+  const one = setup();
+  one.periods.preview(form({ to: '2027-01-04' }));
+  await one.periods.confirm();
+  assert.equal(one.store.get().message, '1 turno lançado.');
+  const again = setup();
+  again.periods.preview(form());
+  await again.periods.confirm();
+  assert.equal(again.store.get().message, '5 turnos lançados.');
 });

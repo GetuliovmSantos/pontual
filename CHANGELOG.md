@@ -48,3 +48,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   não lê. No primeiro acesso, dois cartões lado a lado ("Anotar horas de trabalho" e "Docente") com uma linha cada.
 - Quando a planilha some, a tela vira "Não encontramos a sua planilha", com "Procurar de novo" em destaque e a opção de
   começar uma nova logo abaixo.
+
+### Corrigido
+- Em Vários dias, o formulário volta ao começo depois de lançar o período (antes os campos continuavam preenchidos).
+- A mensagem de período lançado conta os turnos mostrados na prévia e usa singular e plural ("1 turno lançado").

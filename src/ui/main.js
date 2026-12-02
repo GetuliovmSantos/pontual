@@ -96,6 +96,8 @@ async function start() {
     periods.controller = createPeriods({
       auth, sheets: createSheets({ request }), store: periodStore, data: () => recordsStore.get(),
       reload: () => records.controller.load(), sheetId: () => store.get().sheet.id, newId: () => crypto.randomUUID(),
+      // Depois de lançar, o formulário volta ao começo (atividade, datas, dias, horários e turma).
+      onLaunched: () => uiStore.set({ periodDraft: null }),
     });
     ctx.app = createApp({
       auth, drive, store,

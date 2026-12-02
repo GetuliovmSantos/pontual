@@ -60,3 +60,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   com vale, com "Ver detalhes" para o resumo completo.
 - A lista do mês mostra só os dias com turno, agrupados por semana; os dias vazios viram uma linha só. A grade passa a
   aparecer como opção apenas em tela larga.
+
+### Corrigido
+- Em Vários dias, o formulário volta ao começo depois de lançar o período (antes os campos continuavam preenchidos).
+- A mensagem de período lançado conta os turnos mostrados na prévia e usa singular e plural ("1 turno lançado").

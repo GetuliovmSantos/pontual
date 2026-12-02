@@ -2,6 +2,8 @@
 // Datas são textos "aaaa-mm-dd"; durações e horários são minutos; competência é "aaaa-mm".
 // Dinheiro e horas não são arredondados no meio do caminho: só a tela arredonda.
 
+import { SHIFTS } from './validate.js';
+
 export const DEFAULT_PARAMS = Object.freeze({
   valorHora: 0,
   planejamentoPercentual: 0,
@@ -129,4 +131,34 @@ export function dayTotals(records, paramRows, conversionRows, date) {
     paidMinutes: paid.reduce((total, r) => total + r.paid, 0),
     vale: valeDays(paid, paramRows).length === 1,
   };
+}
+
+// Todos os dias da competência, com os turnos agrupados por período, como na "Grade do mês".
+export function monthDays(records, paramRows, conversionRows, competence) {
+  const [year, month] = competence.split('-').map(Number);
+  const paid = withPaidMinutes(records.filter((r) => competenceOf(r.date) === competence), paramRows, conversionRows);
+  const withVale = new Set(valeDays(paid, paramRows));
+  const lastDay = lastDayOfMonth(year, month);
+
+  return Array.from({ length: lastDay }, (_, index) => {
+    const date = `${competence}-${String(index + 1).padStart(2, '0')}`;
+    const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+    const shifts = paid.filter((r) => r.date === date).sort((a, b) => a.start - b.start);
+    return {
+      date,
+      weekday,
+      weekend: weekday === 0 || weekday === 6,
+      shifts,
+      byShift: Object.fromEntries(SHIFTS.map((name) => [name, shifts.filter((r) => r.shift === name)])),
+      paidMinutes: shifts.reduce((total, r) => total + r.paid, 0),
+      vale: withVale.has(date),
+    };
+  });
+}
+
+// Mês anterior ou seguinte de uma competência ("aaaa-mm"), com delta de -1 ou +1.
+export function shiftCompetence(competence, delta) {
+  const [year, month] = competence.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }

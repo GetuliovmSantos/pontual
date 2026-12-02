@@ -32,7 +32,8 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
 
 - `MAJOR.MINOR.PATCH`, começando em `0.1.0`. PATCH: correções. MINOR: funcionalidades compatíveis.
   MAJOR: mudança de esquema que exige migração da planilha do usuário.
-- A cada release: atualize `APP_VERSION` (`src/config.js`) e o `CHANGELOG.md`, crie a tag anotada
+- A cada release: atualize `APP_VERSION` (`src/config.js`), a `version` do `package.json` e o `CHANGELOG.md`
+  (mova "Não lançado" para `## [X.Y.Z] - data`; `tests/release.test.js` confere), crie a tag anotada
   `vX.Y.Z` na `main` e uma Release no GitHub com as notas.
 - `schemaVersion` é independente de `APP_VERSION`: só muda quando a estrutura da planilha muda, e
   toda mudança precisa de migração automática testada.

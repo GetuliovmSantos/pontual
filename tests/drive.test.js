@@ -10,10 +10,14 @@ const file = (id, schemaVersion) => ({
 });
 
 // Imita as respostas do Drive e do Sheets.
-function setup({ files = [], stored, failAt } = {}) {
+function setup({ files = [], stored, failAt, sheets } = {}) {
   const calls = [];
   const memory = new Map(stored ? [['pontual.spreadsheetId', stored]] : []);
-  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, v) };
+  const storage = {
+    getItem: (k) => memory.get(k) ?? null,
+    setItem: (k, v) => memory.set(k, v),
+    removeItem: (k) => memory.delete(k),
+  };
   const request = async (url, { method = 'GET', body } = {}) => {
     calls.push({ url, method, body });
     if (failAt && url.includes(failAt)) throw Object.assign(new Error('falha'), { status: 500 });
@@ -26,15 +30,17 @@ function setup({ files = [], stored, failAt } = {}) {
     if (method === 'POST' && url.includes('/drive/v3/files?')) return file('novo');
     if (method === 'PATCH') return file('novo', '1');
     if (url.includes('?fields=sheets.properties')) {
-      return { sheets: [{ properties: { sheetId: 0, title: 'Página1' } }] };
+      return { sheets: sheets ?? [{ properties: { sheetId: 0, title: 'Página1' } }] };
     }
     return {};
   };
-  return { drive: createDrive({ request, storage }), calls, memory };
+  const now = () => new Date('2026-12-02T15:00:00Z');
+  return { drive: createDrive({ request, storage, now }), calls, memory };
 }
 
-test('sem planilha, locate devolve null', async () => {
-  assert.equal(await setup().drive.locate(), null);
+test('sem planilha, locate avisa que não há; com atalho antigo, que ela sumiu', async () => {
+  assert.deepEqual(await setup().drive.locate(), { missing: true, lost: false });
+  assert.deepEqual(await setup({ stored: 'apagada' }).drive.locate(), { missing: true, lost: true });
 });
 
 test('acha a planilha pela busca e guarda o atalho', async () => {
@@ -87,4 +93,41 @@ test('perfil desconhecido não cria arquivo', async () => {
   const { drive, calls } = setup();
   await assert.rejects(drive.create('toString'));
   assert.equal(calls.length, 0);
+});
+
+test('arquivar renomeia, remarca, esquece o atalho e não apaga nada', async () => {
+  const { drive, calls, memory } = setup({ files: [file('a', '1')], stored: 'a' });
+  await drive.archive('a');
+  const patch = calls.find((c) => c.method === 'PATCH');
+  assert.equal(patch.body.appProperties.app, 'pontual-arquivada');
+  assert.match(patch.body.name, /\(arquivada em 02\/12\/2026\)$/);
+  assert.equal(patch.body.trashed, undefined);
+  assert.equal(memory.size, 0);
+  assert.ok(!calls.some((c) => c.method === 'DELETE'));
+});
+
+test('arquivar com lixeira pede trashed e depois uma nova criação não reaproveita a arquivada', async () => {
+  const { drive, calls } = setup();
+  await drive.archive('a', { trash: true });
+  assert.equal(calls.find((c) => c.method === 'PATCH').body.trashed, true);
+  await drive.create('generic');
+  assert.ok(calls.some((c) => c.method === 'POST' && c.url.includes('/drive/v3/files?')));
+});
+
+test('lista as planilhas arquivadas', async () => {
+  const { drive, calls } = setup({ files: [{ ...file('z', '1'), name: 'antiga', createdTime: '2026-01-01T00:00:00Z' }] });
+  assert.deepEqual(await drive.listArchived(), [{ id: 'z', url: 'link-z', name: 'antiga', createdTime: '2026-01-01T00:00:00Z' }]);
+  assert.match(decodeURIComponent(calls[0].url), /pontual-arquivada/);
+});
+
+test('reparar recria só a aba que falta, sem limpar dados', async () => {
+  const titles = ['Lançamentos', 'Parâmetros', 'Conversão de aula'];
+  const sheets = titles.map((title, sheetId) => ({ properties: { sheetId, title } }));
+  const { drive, calls } = setup({ sheets });
+  assert.deepEqual(await drive.repair('a', 'senai'), { added: ['Atividades'] });
+  assert.ok(!calls.some((c) => c.url.includes('batchClear')));
+  const batch = calls.find((c) => c.url.endsWith('values:batchUpdate')).body.data;
+  assert.equal(batch.find((d) => d.range.includes('Atividades')).values.length, 3); // cabeçalho + 2 atividades
+  assert.equal(batch.find((d) => d.range.includes('Parâmetros')).values.length, 1); // só o cabeçalho
+  assert.ok(!calls.some((c) => c.method === 'PATCH'));
 });

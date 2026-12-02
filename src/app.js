@@ -4,7 +4,9 @@ import { ReauthRequiredError } from './auth.js';
 export function createApp({ auth, drive, store, onReady = () => {} }) {
   let lastAction = null;
 
-  const toState = (sheet) => (sheet?.ready ? { screen: 'ready', sheet } : { screen: 'setup' });
+  const toState = (sheet) => (sheet?.ready
+    ? { screen: 'ready', sheet, lost: false }
+    : { screen: 'setup', lost: Boolean(sheet?.lost) });
 
   // "gate" é a autorização já disparada pelo clique; as repetições não a reutilizam.
   async function run(message, action, gate) {
@@ -46,6 +48,28 @@ export function createApp({ auth, drive, store, onReady = () => {} }) {
     createSpreadsheet(presetId) {
       const gate = auth.ensureFresh();
       return run('Criando sua planilha no Google Drive…', () => drive.create(presetId), gate);
+    },
+    // Procura de novo (por exemplo, depois de restaurar a planilha da lixeira do Drive).
+    findAgain() {
+      return locate(auth.ensureFresh());
+    },
+    // Tira a planilha atual de uso (arquivando; nunca apaga) e cria outra com o perfil escolhido.
+    restart(presetId, { trash = false } = {}) {
+      const { id } = store.get().sheet;
+      const gate = auth.ensureFresh();
+      return run('Arquivando a planilha atual e criando outra…', async () => {
+        await drive.archive(id, { trash });
+        return drive.create(presetId);
+      }, gate);
+    },
+    // Recria só as abas e cabeçalhos que faltam, sem limpar dados.
+    repair() {
+      const { id } = store.get().sheet;
+      const gate = auth.ensureFresh();
+      return run('Reparando a planilha…', async () => {
+        await drive.repair(id);
+        return drive.locate();
+      }, gate);
     },
     retry() {
       if (!auth.hasToken()) return this.reconnect();

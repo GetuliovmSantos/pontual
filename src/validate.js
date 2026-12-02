@@ -74,3 +74,49 @@ export function validateRecord(input, { records, activities }) {
   };
   return { errors, warnings, record };
 }
+
+// Conferências de registros já lidos da planilha (inclusive os editados à mão).
+// Cada registro pode trazer "paid" (minutos pagos); sem ele vale a duração.
+// Devolve itens { level: "erro" | "aviso", text }, erros primeiro.
+export function monthChecks({ records, problems = [], activities = [] }) {
+  const items = [];
+  const names = new Set(activities.map((a) => a.name));
+  const when = (r) => `${formatDate(r.date)}, ${formatTime(r.start)} a ${formatTime(r.end)}`;
+
+  if (problems.length > 0) {
+    items.push({ level: 'erro', text: `Linhas da aba Lançamentos que o app não consegue ler: ${problems.join(', ')}.` });
+  }
+
+  const byDay = new Map();
+  for (const record of records) byDay.set(record.date, [...(byDay.get(record.date) ?? []), record]);
+  for (const [date, day] of byDay) {
+    const sorted = [...day].sort((a, b) => a.start - b.start);
+    for (const name of SHIFTS) {
+      if (sorted.filter((r) => r.shift === name).length > 1) {
+        items.push({ level: 'erro', text: `${formatDate(date)}: mais de um registro no turno ${name}.` });
+      }
+    }
+    sorted.slice(0, -1).forEach((record, index) => {
+      const next = sorted[index + 1];
+      if (next.start < record.end) {
+        items.push({ level: 'erro', text: `${formatDate(date)}: horários sobrepostos (${formatTime(record.start)} a ${formatTime(record.end)} e ${formatTime(next.start)} a ${formatTime(next.end)}).` });
+      }
+    });
+  }
+
+  for (const record of records) {
+    if (!SHIFTS.includes(record.shift)) items.push({ level: 'erro', text: `${when(record)}: turno inválido.` });
+    if (record.end <= record.start) items.push({ level: 'erro', text: `${when(record)}: saída não é depois da entrada.` });
+    if (!['Sala', 'Extra'].includes(record.type)) {
+      items.push({ level: 'aviso', text: `${when(record)}: tipo "${record.type || 'vazio'}" não é Sala nem Extra.` });
+    }
+    if (record.activity && !names.has(record.activity)) {
+      items.push({ level: 'aviso', text: `${when(record)}: a atividade "${record.activity}" não está no catálogo.` });
+    }
+    if ((record.paid ?? record.end - record.start) > LONG_SHIFT_MINUTES) {
+      items.push({ level: 'aviso', text: `${when(record)}: turno com mais de 6h pagas, confira os horários.` });
+    }
+  }
+
+  return items.sort((a, b) => (a.level === b.level ? 0 : a.level === 'erro' ? -1 : 1));
+}

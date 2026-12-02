@@ -1,42 +1,66 @@
-// Telas de acesso. A interface final entra na etapa feat/interface.
+// Telas do app. Cada função recebe o contexto (estado, rotas, ações) e devolve elementos.
 import { PRESETS } from '../presets.js';
 import { el } from './dom.js';
-import { recordsView } from './records.js';
+import { monthView } from './month.js';
+import { bottomNav } from './nav.js';
+import { notice } from './notice.js';
+import { todayView } from './records.js';
+import { TABS } from './route.js';
+import { settingsView } from './settings.js';
+import { takePendingFocus } from './tabs.js';
 
-const button = (label, onClick) => el('button', { type: 'button', onClick }, label);
+const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
 const text = (content) => el('p', {}, content);
-const alert = (content) => content && el('p', { role: 'alert', class: 'error' }, content);
+
+const TRASH_URL = 'https://drive.google.com/drive/trash';
 
 const screens = {
-  login: (state, app) => [
+  login: ({ state, app }) => [
     text('Seus registros ficam numa planilha no seu próprio Google Drive.'),
-    alert(state.error),
-    button('Entrar com Google', () => app.signIn()),
+    state.error && notice('error', state.error),
+    button('Entrar com Google', () => app.signIn(), { class: 'btn-primary' }),
   ],
-  busy: (state) => [el('p', { role: 'status' }, state.message)],
-  setup: (state, app) => [
+
+  busy: ({ state }) => [el('p', { role: 'status' }, state.message)],
+
+  setup: ({ state, app }) => [
     el('h2', {}, 'Primeiro acesso'),
+    state.lost && notice('warning',
+      'Não encontramos a sua planilha do Pontual. Se você a apagou por engano, restaure-a na lixeira do Drive e procure de novo.',
+      el('div', { class: 'row' },
+        el('a', { href: TRASH_URL, target: '_blank', rel: 'noopener' }, 'Abrir a lixeira do Drive'),
+        button('Procurar de novo', () => app.findAgain()))),
     text('Escolha um perfil para criar sua planilha. Os parâmetros podem ser ajustados depois.'),
-    ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'preset' },
-      button(`Criar com o perfil ${preset.label}`, () => app.createSpreadsheet(id)),
-      text(preset.description))),
+    ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'card' },
+      el('p', {}, el('strong', {}, preset.label), ` — ${preset.description}`),
+      button(`Criar com o perfil ${preset.label}`, () => app.createSpreadsheet(id), { class: 'btn-primary' }))),
   ],
-  ready: (state, app, records) => [
-    el('a', { href: state.sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir minha planilha no Google'),
-    ...recordsView(records.state, records.controller),
-  ],
-  reconnect: (state, app) => [
-    alert(state.error),
+
+  ready: (ctx) => {
+    const { route } = ctx;
+    const view = { hoje: todayView, mes: monthView, ajustes: settingsView }[route.tab](ctx);
+    return [
+      el('section', { class: `page page-${route.tab}` }, el('h2', {}, TABS[route.tab].label), ...view),
+      bottomNav(route),
+    ];
+  },
+
+  reconnect: ({ state, app }) => [
+    state.error && notice('error', state.error),
     text('A última operação não foi concluída.'),
-    button('Reconectar', () => app.reconnect()),
+    button('Reconectar', () => app.reconnect(), { class: 'btn-primary' }),
   ],
-  error: (state, app) => [alert(state.error), button('Tentar de novo', () => app.retry())],
-  unavailable: (state) => [alert(state.error)],
+
+  error: ({ state, app }) => [
+    notice('error', state.error, el('div', { class: 'row' }, button('Tentar de novo', () => app.retry()))),
+  ],
+
+  unavailable: ({ state }) => [notice('error', state.error)],
 };
 
-export function render(root, state, app, records) {
+export function render(root, ctx) {
   // Redesenhar não pode tirar o foco de quem usa o teclado.
-  const focused = document.activeElement?.id;
-  root.replaceChildren(el('h1', {}, 'Pontual'), ...screens[state.screen](state, app, records).filter(Boolean));
+  const focused = takePendingFocus() ?? document.activeElement?.id;
+  root.replaceChildren(el('h1', {}, 'Pontual'), ...screens[ctx.state.screen](ctx).filter(Boolean));
   if (focused) document.getElementById(focused)?.focus();
 }

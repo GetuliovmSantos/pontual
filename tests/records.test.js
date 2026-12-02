@@ -82,3 +82,40 @@ test('quando a tela é avisada de que há dados, o rascunho já existe', async (
   await records.open('x');
   assert.ok(drafts.length > 0 && drafts.every(Boolean));
 });
+
+test('repetir último turno copia horários, turno e atividade', async () => {
+  const { records, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.repeatLast();
+  const draft = records.getDraft();
+  assert.deepEqual([draft.start, draft.end, draft.shift, draft.activity], ['13:10', '18:30', 'Tarde', 'Turma A']);
+  assert.notEqual(draft.id, saved[0].id);
+});
+
+test('sem lançamentos, repetir não faz nada', async () => {
+  const { records } = setup();
+  await records.open('x');
+  records.repeatLast();
+  assert.equal(records.getDraft().start, '');
+});
+
+test('mês exibido: começa no mês de hoje e só aceita aaaa-mm válido', async () => {
+  const { records, store } = setup();
+  await records.open('x');
+  assert.equal(store.get().month, '2026-10');
+  records.setMonth('2026-11');
+  records.setMonth('2026-13');
+  records.setMonth('lixo');
+  assert.equal(store.get().month, '2026-11');
+});
+
+test('repetir usa o último turno até o dia exibido, não de dias futuros', async () => {
+  const { records, saved } = setup();
+  await records.open('x');
+  saved.push({ id: 'f', date: '2026-10-09', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 400, end: 500, note: '' });
+  await records.load();
+  records.repeatLast();
+  assert.equal(records.getDraft().start, '');
+});

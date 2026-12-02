@@ -1,6 +1,6 @@
 // Criar e localizar a planilha do usuário (appProperties).
 import {
-  APP_ID, SCHEMA_VERSION, SHEET_LOCALE, SPREADSHEET_TITLE, STORAGE_KEY_SPREADSHEET, TIME_ZONE,
+  APP_ID, ARCHIVED_APP_ID, SCHEMA_VERSION, SHEET_LOCALE, SPREADSHEET_TITLE, STORAGE_KEY_SPREADSHEET, TIME_ZONE,
 } from './config.js';
 import { SHEETS } from './schema.js';
 import { presetRows } from './presets.js';
@@ -75,16 +75,20 @@ function structureRequests(sheets) {
   return requests;
 }
 
-export function createDrive({ request, storage }) {
+export function createDrive({ request, storage, now = () => new Date() }) {
   // O armazenamento local é só um atalho: falhas dele não impedem o uso.
   const remember = (id) => { try { storage.setItem(STORAGE_KEY_SPREADSHEET, id); } catch { /* atalho */ } };
   const recall = () => { try { return storage.getItem(STORAGE_KEY_SPREADSHEET); } catch { return null; } };
+  const forget = (id) => { try { if (storage.getItem(STORAGE_KEY_SPREADSHEET) === id) storage.removeItem(STORAGE_KEY_SPREADSHEET); } catch { /* atalho */ } };
+
+  const sheetsBase = (id) => `${SHEETS_API}/${encodeURIComponent(id)}`;
+  const fileUrl = (id) => `${DRIVE}/${encodeURIComponent(id)}?fields=${FIELDS}`;
 
   async function findByShortcut() {
     const id = recall();
     if (!id) return null;
     try {
-      const file = await request(`${DRIVE}/${encodeURIComponent(id)}?fields=${FIELDS}`);
+      const file = await request(fileUrl(id));
       return isOurs(file) ? file : null;
     } catch (error) {
       if (error.status === 404) return null;
@@ -92,42 +96,49 @@ export function createDrive({ request, storage }) {
     }
   }
 
-  async function search() {
+  async function list(appValue) {
     const query = new URLSearchParams({
-      q: `appProperties has { key='app' and value='${APP_ID}' } and mimeType='${SPREADSHEET_MIME}' and trashed=false`,
+      q: `appProperties has { key='app' and value='${appValue}' } and mimeType='${SPREADSHEET_MIME}' and trashed=false`,
       orderBy: 'createdTime',
-      fields: `files(${FIELDS})`,
+      fields: `files(${FIELDS},name,createdTime)`,
     });
-    const { files } = await request(`${DRIVE}?${query}`);
+    return (await request(`${DRIVE}?${query}`)).files;
+  }
+
+  async function search() {
+    const files = await list(APP_ID);
     // Havendo mais de uma, a mais antiga já completa: todos os aparelhos escolhem a mesma.
     return files.find((f) => f.appProperties?.schemaVersion) ?? files[0] ?? null;
   }
 
-  // Pode ser repetida com segurança se uma criação anterior parou no meio.
-  async function initialize(id, presetId) {
-    const base = `${SHEETS_API}/${encodeURIComponent(id)}`;
-    const meta = await request(`${base}?fields=sheets.properties(sheetId,title)`);
-    await request(`${base}:batchUpdate`, {
+  // Cria o que falta (abas, formatos, idioma); nunca apaga nada. Devolve os títulos que já existiam.
+  async function ensureStructure(id) {
+    const meta = await request(`${sheetsBase(id)}?fields=sheets.properties(sheetId,title)`);
+    await request(`${sheetsBase(id)}:batchUpdate`, {
       method: 'POST',
       body: { requests: structureRequests(meta.sheets) },
     });
+    return new Set(meta.sheets.map((s) => s.properties.title));
+  }
 
+  const writeValues = (id, data) => request(`${sheetsBase(id)}/values:batchUpdate`, {
+    method: 'POST',
+    body: { valueInputOption: 'RAW', data },
+  });
+
+  // Pode ser repetida com segurança se uma criação anterior parou no meio.
+  async function initialize(id, presetId) {
+    await ensureStructure(id);
     const rows = presetRows(presetId);
     // Só as abas de configuração são limpas; lançamentos nunca são apagados.
-    await request(`${base}/values:batchClear`, {
+    await request(`${sheetsBase(id)}/values:batchClear`, {
       method: 'POST',
       body: { ranges: SHEETS.filter((s) => s.key !== 'records').map((s) => `'${s.title}'`) },
     });
-    await request(`${base}/values:batchUpdate`, {
-      method: 'POST',
-      body: {
-        valueInputOption: 'RAW',
-        data: SHEETS.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers, ...rows[s.key]] })),
-      },
-    });
+    await writeValues(id, SHEETS.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers, ...rows[s.key]] })));
 
     // schemaVersion é gravada por último: sua presença indica planilha completa.
-    return request(`${DRIVE}/${encodeURIComponent(id)}?fields=${FIELDS}`, {
+    return request(fileUrl(id), {
       method: 'PATCH',
       body: { appProperties: { schemaVersion: String(SCHEMA_VERSION) } },
     });
@@ -141,10 +152,12 @@ export function createDrive({ request, storage }) {
   };
 
   return {
-    // Devolve null se não há planilha; ready: false se a criação ficou incompleta.
+    // Devolve { missing: true, lost } se não há planilha ("lost": havia atalho, ou seja, ela sumiu);
+    // ready: false se a criação ficou incompleta.
     async locate() {
+      const hadShortcut = Boolean(recall());
       const file = (await findByShortcut()) ?? (await search());
-      return file ? describe(file) : null;
+      return file ? describe(file) : { missing: true, lost: hadShortcut };
     },
 
     async create(presetId) {
@@ -157,6 +170,40 @@ export function createDrive({ request, storage }) {
         body: { name: SPREADSHEET_TITLE, mimeType: SPREADSHEET_MIME, appProperties: { app: APP_ID } },
       });
       return describe(await initialize(file.id, presetId));
+    },
+
+    // Tira a planilha de uso sem apagá-la: renomeia, remarca e, se pedido, move para a lixeira.
+    // Repetir é seguro.
+    async archive(id, { trash = false } = {}) {
+      const stamp = now().toLocaleDateString('pt-BR', { timeZone: TIME_ZONE });
+      await request(fileUrl(id), {
+        method: 'PATCH',
+        body: {
+          name: `${SPREADSHEET_TITLE} (arquivada em ${stamp})`,
+          appProperties: { app: ARCHIVED_APP_ID },
+          ...(trash && { trashed: true }),
+        },
+      });
+      forget(id);
+    },
+
+    async listArchived() {
+      return (await list(ARCHIVED_APP_ID)).map((f) => ({
+        id: f.id, url: f.webViewLink, name: f.name, createdTime: f.createdTime,
+      }));
+    },
+
+    // Recria só o que faltar (abas e cabeçalhos). Não limpa parâmetros nem lançamentos.
+    async repair(id, presetId = 'generic') {
+      const existing = await ensureStructure(id);
+      const rows = presetRows(presetId);
+      const added = SHEETS.filter((s) => !existing.has(s.title));
+      const data = SHEETS.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers] }));
+      for (const sheet of added.filter((s) => s.key !== 'records')) {
+        data.find((d) => d.range === `'${sheet.title}'!A1`).values.push(...rows[sheet.key]);
+      }
+      await writeValues(id, data);
+      return { added: added.map((s) => s.title) };
     },
   };
 }

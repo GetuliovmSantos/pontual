@@ -1,0 +1,26 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { hrefFor, parseRoute } from '../src/ui/route.js';
+
+test('endereço vazio ou desconhecido cai em Hoje', () => {
+  assert.deepEqual(parseRoute(''), { tab: 'hoje', sub: null });
+  assert.deepEqual(parseRoute('#/nada'), { tab: 'hoje', sub: null });
+  assert.deepEqual(parseRoute(undefined), { tab: 'hoje', sub: null });
+});
+
+test('abas e sub-abas válidas são respeitadas', () => {
+  assert.deepEqual(parseRoute('#/mes/conferencias'), { tab: 'mes', sub: 'conferencias' });
+  assert.deepEqual(parseRoute('#/ajustes/aparencia'), { tab: 'ajustes', sub: 'aparencia' });
+});
+
+test('sub-aba ausente ou inválida usa o padrão; no Mês, a grade em tela larga', () => {
+  assert.deepEqual(parseRoute('#/mes'), { tab: 'mes', sub: 'lista' });
+  assert.deepEqual(parseRoute('#/mes', { wide: true }), { tab: 'mes', sub: 'grade' });
+  assert.deepEqual(parseRoute('#/mes/xyz', { wide: true }), { tab: 'mes', sub: 'grade' });
+  assert.deepEqual(parseRoute('#/ajustes'), { tab: 'ajustes', sub: 'planilha' });
+});
+
+test('hrefFor monta o endereço', () => {
+  assert.equal(hrefFor('hoje'), '#/hoje');
+  assert.equal(hrefFor('mes', 'grade'), '#/mes/grade');
+});

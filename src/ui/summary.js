@@ -6,8 +6,12 @@ import { el } from './dom.js';
 import { hrefFor } from './route.js';
 
 const row = (label, value) => [el('dt', {}, label), el('dd', {}, value)];
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const moneyPrompt = () => el('p', {}, 'Quer ver quanto vai receber? Informe o valor da sua hora em ',
+  el('a', { href: hrefFor('ajustes', 'parametros') }, 'Ajustes > Parâmetros'), '.');
 
-export function summaryView(state) {
+// prompt: mostra a frase "Quer ver quanto vai receber?" (a faixa do topo já traz essa frase, então os detalhes não).
+export function summaryView(state, { prompt = true } = {}) {
   const totals = monthTotals(state.records, state.params, state.conversion, state.month);
   if (totals.shifts === 0) return [el('div', { class: 'card' }, el('p', {}, 'Nenhum turno neste mês.'))];
 
@@ -38,11 +42,34 @@ export function summaryView(state) {
         : row('Dias com vale', String(totals.valeDays))) : []),
       ...(hasMoney ? row('Pagamento estimado', formatDate(totals.paymentDate)) : [])),
     hasVale ? el('p', { class: 'hint' }, `Vale nos dias com pelo menos ${formatHours(params.valeMinimoMinutos)} contadas.`) : null,
-    wantsMoney && !hasMoney
-      ? el('p', {}, 'Quer ver quanto vai receber? Informe o valor da sua hora em ',
-        el('a', { href: hrefFor('ajustes', 'parametros') }, 'Ajustes > Parâmetros'), '.')
-      : null,
+    prompt && wantsMoney && !hasMoney ? moneyPrompt() : null,
     hasMoney
       ? el('p', { class: 'hint' }, 'Valores antes de INSS e IR. O pagamento é estimado para o dia 30 do mês seguinte (antecipa se cair em fim de semana) e não considera feriados.')
       : null)];
+}
+
+// Faixa compacta do topo do mês: o essencial em poucos números e o resto em "Ver detalhes".
+// stats: resultado de monthStats; open e onToggle guardam se os detalhes estão abertos.
+export function summaryStrip(state, { stats, open = false, onToggle = () => {} }) {
+  const totals = monthTotals(state.records, state.params, state.conversion, state.month);
+  if (totals.shifts === 0) return [el('div', { class: 'card' }, el('p', {}, 'Nenhum turno neste mês.'))];
+
+  const params = paramsAt(state.params, `${state.month}-01`);
+  const hasVale = params.valeMinimoMinutos > 0;
+  const hasMoney = params.valorHora > 0;
+  const wantsMoney = params.planejamentoPercentual > 0 || hasVale || params.dsrFator > 0;
+  const facts = [plural(stats.shifts, 'turno', 'turnos'), `em ${plural(stats.workedDays, 'dia', 'dias')}`];
+  const line = `${facts.join(' ')}${hasVale ? ` · ${plural(stats.valeDays, 'dia com vale', 'dias com vale')}` : ''}`;
+
+  return [el('div', { class: 'card strip' },
+    el('div', { class: 'big-numbers' },
+      el('div', {}, el('strong', { class: 'big' }, formatHours(totals.totalMinutes)), el('span', { class: 'soft' }, 'total de horas')),
+      hasMoney
+        ? el('div', {}, el('strong', { class: 'big' }, formatMoney(totals.bruto)), el('span', { class: 'soft' }, 'bruto estimado'))
+        : null),
+    el('p', { class: 'strip-line' }, line),
+    wantsMoney && !hasMoney ? moneyPrompt() : null,
+    el('details', { open, onToggle: (event) => onToggle(event.target.open) },
+      el('summary', {}, 'Ver detalhes'),
+      ...summaryView(state, { prompt: false })))];
 }

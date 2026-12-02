@@ -3,6 +3,9 @@ import { el } from './dom.js';
 
 let pendingFocus = null;
 // Depois de redesenhar a tela, devolve o foco para a aba escolhida pelo teclado.
+// Qualquer tela pode pedir que o foco volte a um elemento (por id) depois de redesenhar.
+export const requestFocus = (id) => { pendingFocus = id; };
+
 export const takePendingFocus = () => {
   const id = pendingFocus;
   pendingFocus = null;

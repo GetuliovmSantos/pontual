@@ -198,3 +198,29 @@ export function shiftCompetence(competence, delta) {
   const date = new Date(Date.UTC(year, month - 1 + delta, 1));
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
+
+// Calendário do mês em semanas de segunda a domingo. Cada semana tem 7 células (null fora do mês) e o total dela
+// só com os dias do mês.
+export function monthCalendar(days) {
+  const lead = (days[0].weekday + 6) % 7;
+  const cells = [...Array(lead).fill(null), ...days];
+  while (cells.length % 7 !== 0) cells.push(null);
+  return Array.from({ length: cells.length / 7 }, (_, index) => {
+    const week = cells.slice(index * 7, index * 7 + 7);
+    const real = week.filter(Boolean);
+    return {
+      cells: week,
+      paidMinutes: real.reduce((total, day) => total + day.paidMinutes, 0),
+      shifts: real.reduce((total, day) => total + day.shifts.length, 0),
+    };
+  });
+}
+
+// Quantos dias do mês têm turno, quantos turnos e quantos dias dão vale.
+export function monthStats(days) {
+  return {
+    workedDays: days.filter((day) => day.shifts.length > 0).length,
+    shifts: days.reduce((total, day) => total + day.shifts.length, 0),
+    valeDays: days.filter((day) => day.vale).length,
+  };
+}

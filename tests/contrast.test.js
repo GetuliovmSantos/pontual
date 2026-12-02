@@ -25,6 +25,8 @@ const pairs = [
   ['on-primary', 'primary', 4.5], ['primary', 'bg', 4.5], ['primary', 'surface', 4.5],
   ['success-fg', 'success-bg', 4.5], ['danger-fg', 'danger-bg', 4.5], ['warning-fg', 'warning-bg', 4.5],
   ['success-fg', 'surface', 4.5], ['danger-fg', 'surface', 4.5], ['warning-fg', 'surface', 4.5],
+  ['success-fg', 'weekend-bg', 4.5], ['success-fg', 'bg', 4.5], ['on-primary', 'primary', 4.5], ['text-soft', 'today-bg', 4.5],
+  ['primary', 'weekend-bg', 3], ['primary', 'bg', 3],
   ['text', 'today-bg', 4.5], ['text', 'weekend-bg', 4.5], ['text-soft', 'weekend-bg', 4.5],
   ['accent-hoje', 'bg', 4.5], ['accent-mes', 'bg', 4.5], ['accent-ajustes', 'bg', 4.5],
   ['accent-conferencias', 'bg', 4.5],

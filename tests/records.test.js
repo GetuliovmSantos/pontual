@@ -122,16 +122,21 @@ test('repetir usa o último turno até o dia exibido, não de dias futuros', asy
   assert.equal(records.getDraft().start, '');
 });
 
-test('depois de salvar um registro novo, a data do formulário avança um dia (e a lista acompanha)', async () => {
-  const { records, store, fill } = setup();
+test('depois de salvar, o dia continua o mesmo: vários turnos no mesmo dia são comuns', async () => {
+  const { records, store, saved, fill } = setup();
   await records.open('x');
   fill();
   await records.save();
-  assert.equal(records.getDraft().date, '2026-10-02');
-  assert.equal(store.get().date, '2026-10-02');
+  assert.equal(records.getDraft().date, '2026-10-01');
+  assert.equal(store.get().date, '2026-10-01');
+  records.change('shift', 'Noite');
+  records.change('start', '19:00');
+  records.change('end', '21:00');
+  await records.save();
+  assert.deepEqual(saved.map((r) => [r.date, r.shift]), [['2026-10-01', 'Tarde'], ['2026-10-01', 'Noite']]);
 });
 
-test('ao salvar uma edição, a data não avança', async () => {
+test('ao salvar uma edição, a data não muda', async () => {
   const { records, store, saved, fill } = setup();
   await records.open('x');
   fill();

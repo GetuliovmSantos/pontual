@@ -1,6 +1,5 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { addDays } from './calc.js';
 import { suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
@@ -154,9 +153,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         await sheets.save(spreadsheetId, saved, { isNew });
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
         store.set({ ...data, records });
-        const next = isNew ? addDays(saved.date, 1) : saved.date;
+        // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia.
         const when = `${formatDate(saved.date)}, ${formatTime(saved.start)} a ${formatTime(saved.end)}`;
-        resetForm(next, { warnings, message: `Salvo na planilha: ${when}.`, status: 'idle' });
+        resetForm(saved.date, { warnings, message: `Salvo na planilha: ${when}.`, status: 'idle' });
       });
     },
 

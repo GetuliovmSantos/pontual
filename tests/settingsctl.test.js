@@ -52,13 +52,13 @@ test('salvar parâmetro cria vigência nova e mantém a antiga', async () => {
   const { settings, tabs, store } = setup();
   await settings.saveParam({ key: 'valorHora', text: 'R$ 30,00', date: '2026-01-01' });
   assert.deepEqual(tabs.params, [[36526, 'valorHora', 25], [46023, 'valorHora', 30]]);
-  assert.match(store.get().message, /Valor-hora salvo, valendo a partir de 01\/01\/2026/);
+  assert.match(store.get().message, /Valor da hora salvo, valendo a partir de 01\/01\/2026/);
 });
 
 test('valor inválido não chega à planilha', async () => {
   const { settings, tabs, store } = setup();
   await settings.saveParam({ key: 'valorHora', text: 'abc', date: '2026-01-01' });
-  assert.match(store.get().errors[0], /Valor-hora/);
+  assert.match(store.get().errors[0], /Valor da hora/);
   assert.equal(tabs.params.length, 1);
 });
 

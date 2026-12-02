@@ -5,14 +5,14 @@
 export const INITIAL_EFFECTIVE_DATE = 36526;
 
 const generic = {
-  label: 'Genérico',
-  description: 'Registro de turnos e horas, sem regras especiais.',
+  label: 'Anotar horas de trabalho',
+  description: 'Registro simples das horas que você trabalhou, sem cálculo de pagamento.',
   params: {
     valorHora: 0,
     planejamentoPercentual: 0,
     dsrFator: 0,
     valeValorDia: 0,
-    valeMinimoMinutos: 360,
+    valeMinimoMinutos: 0, // 0 = sem vale
     noiteMinutosHoraAula: 0, // 0 = sem regra de hora-aula noturna
     noiteArredonda: 0,
   },
@@ -21,12 +21,13 @@ const generic = {
 };
 
 const senai = {
-  label: 'SENAI (docente)',
-  description: 'Conversão de aula, planejamento de 10%, DSR de 1/6 e vale a partir de 6h no dia.',
+  label: 'Docente',
+  description: 'Hora-aula com conversão, planejamento de 10%, DSR de 1/6 e vale a partir de 6h no dia.',
   params: {
     ...generic.params,
     planejamentoPercentual: 0.1,
     dsrFator: 1 / 6,
+    valeMinimoMinutos: 360,
     noiteMinutosHoraAula: 45,
     noiteArredonda: 1,
   },

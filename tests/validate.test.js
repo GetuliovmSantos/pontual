@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  formatTime, isValidDate, parseTime, suggestShift, validateRecord,
+  formatDuration, formatTime, isValidDate, parseTime, suggestShift, validateRecord,
 } from '../src/validate.js';
 
 const activities = [
@@ -57,10 +57,19 @@ test('atividade inativa não vale para registro novo', () => {
   assert.match(check({ activity: 'Antiga' }).errors[0], /atividade/);
 });
 
-test('turno com mais de 6h gera aviso, não erro', () => {
-  const result = check({ date: '2026-10-02', start: '08:00', end: '14:01' });
+test('turno normal, mesmo de 8h ou 12h, não gera aviso', () => {
+  assert.deepEqual(check({ date: '2026-10-02', start: '10:00', end: '18:20' }).warnings, []);
+  assert.deepEqual(check({ date: '2026-10-02', start: '08:00', end: '20:00' }).warnings, []);
+});
+
+test('turno acima de 12h gera aviso com a duração, não erro', () => {
+  const result = check({ date: '2026-10-02', start: '08:00', end: '22:30' });
   assert.equal(result.errors.length, 0);
-  assert.equal(result.warnings.length, 1);
+  assert.deepEqual(result.warnings, ['Este turno tem 14 h 30 min. Confira os horários.']);
+});
+
+test('formatDuration mostra horas e minutos', () => {
+  assert.deepEqual([480, 500, 45, 0].map(formatDuration), ['8 h', '8 h 20 min', '45 min', '0 h']);
 });
 
 test('conversões de data e hora', () => {

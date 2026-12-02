@@ -95,7 +95,7 @@ test('limites: no máximo 366 dias e 500 turnos', () => {
 });
 
 test('turno longo gera aviso, sem bloquear', () => {
-  const result = plan({ from: '2027-01-04', to: '2027-01-04', slots: [{ shift: 'Manhã', start: '06:00', end: '13:00' }] });
+  const result = plan({ from: '2027-01-04', to: '2027-01-04', slots: [{ shift: 'Manhã', start: '06:00', end: '19:00' }] });
   assert.equal(result.records.length, 1);
   assert.equal(result.warnings.length, 1);
 });

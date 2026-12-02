@@ -25,14 +25,16 @@ test('linhas ilegíveis, saída antes da entrada e tipo inválido', () => {
   assert.ok(items.some((i) => i.level === 'aviso' && /não é Sala nem Extra/.test(i.text)));
 });
 
-test('atividade fora do catálogo e turno longo viram avisos', () => {
-  const items = monthChecks({ records: [rec({ activity: 'Outra', end: 900, paid: 421 })], activities });
+test('atividade fora do catálogo e turno acima de 12h viram avisos', () => {
+  const items = monthChecks({ records: [rec({ activity: 'Outra', start: 480, end: 1260 })], activities });
   assert.deepEqual(items.map((i) => i.level), ['aviso', 'aviso']);
+  assert.ok(items.some((i) => /turno de 13 h\. Confira/.test(i.text)));
 });
 
-test('usa os minutos pagos, não a duração real, no limite de 6h', () => {
-  const sala = rec({ start: 430, end: 750, paid: 360 }); // 5h20 pagas como 6h
-  assert.deepEqual(monthChecks({ records: [sala], activities }), []);
+test('turnos normais de 6h a 12h não geram conferência', () => {
+  for (const end of [840, 960, 1200]) {
+    assert.deepEqual(monthChecks({ records: [rec({ start: 480, end })], activities }), []);
+  }
 });
 
 test('erros aparecem antes dos avisos', () => {

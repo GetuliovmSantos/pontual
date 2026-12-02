@@ -58,6 +58,8 @@ const draw = () => render(root, ctx);
 store.subscribe(draw);
 uiStore.subscribe(draw);
 routeStore.subscribe(draw);
+// Trocar de aba começa a nova tela no topo, não na altura em que a anterior estava rolada.
+routeStore.subscribe(() => window.scrollTo(0, 0));
 recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 settingsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash, { wide: wide() })));

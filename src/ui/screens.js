@@ -62,5 +62,6 @@ export function render(root, ctx) {
   // Redesenhar não pode tirar o foco de quem usa o teclado.
   const focused = takePendingFocus() ?? document.activeElement?.id;
   root.replaceChildren(el('h1', {}, 'Pontual'), ...screens[ctx.state.screen](ctx).filter(Boolean));
-  if (focused) document.getElementById(focused)?.focus();
+  // preventScroll: devolver o foco depois de redesenhar não pode mover a rolagem da página.
+  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
 }

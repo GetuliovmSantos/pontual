@@ -23,7 +23,7 @@ não há servidor nem banco de dados, e o desenvolvedor não tem acesso a eles.
 Na pasta do projeto (requer Python), execute o comando abaixo e abra <http://localhost:5500>:
 
 ```bash
-python -m http.server 5500
+python -m http.server 5500 --bind 127.0.0.1
 ```
 
 ## Testes

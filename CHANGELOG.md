@@ -15,3 +15,6 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Registro de turnos: lançar, editar e excluir, com data, turno, entrada, saída, atividade e
   observação.
 - Validação de data, horários, sobreposição e turno repetido no dia; aviso para turno com mais de 6h.
+- Cálculo de horas pagas por turno (conversão de aula e hora-aula noturna), vale por dia, planejamento,
+  DSR, bruto e data de pagamento, com parâmetros que respeitam a data de vigência.
+- Resumo do dia e do mês na tela, a partir dos parâmetros da planilha.

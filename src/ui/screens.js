@@ -27,26 +27,34 @@ const TRASH_URL = 'https://drive.google.com/drive/trash';
 
 const screens = {
   login: ({ state, app }) => [
-    text('Seus registros ficam numa planilha no seu próprio Google Drive.'),
+    el('p', { class: 'lead' }, 'Anote as suas horas de trabalho.'),
+    el('ul', { class: 'promises' },
+      el('li', {}, '✓ As horas ficam numa planilha no seu próprio Google Drive.'),
+      el('li', {}, '✓ Só você vê, a menos que compartilhe a planilha. Quem faz o Pontual não tem acesso.'),
+      el('li', {}, '✓ O Pontual só mexe na planilha que ele mesmo cria. Não lê e-mails, fotos nem outros arquivos.')),
     state.error && notice('error', state.error),
-    button('Entrar com Google', () => app.signIn(), { class: 'btn-primary' }),
+    button('Entrar com Google', () => app.signIn(), { class: 'btn-primary btn-wide' }),
+    el('p', { class: 'hint' }, 'O Google vai pedir a sua permissão para o Pontual criar essa planilha. ',
+      el('a', { href: 'privacy.html' }, 'Política de privacidade'), '.'),
   ],
 
   busy: ({ state }) => [el('p', { role: 'status' }, state.message)],
 
   setup: ({ state, app }) => [
-    el('h2', {}, 'Primeiro acesso'),
-    state.lost && notice('warning',
-      'Não encontramos a sua planilha do Pontual. Se você a apagou por engano, restaure-a na lixeira do Drive e procure de novo.',
-      el('div', { class: 'row' },
-        el('a', { href: TRASH_URL, target: '_blank', rel: 'noopener' }, 'Abrir a lixeira do Drive'),
-        button('Procurar de novo', () => app.findAgain()))),
-    text('O Pontual vai criar uma planilha no seu Google Drive para guardar as suas horas.'),
-    button('Começar a anotar minhas horas', () => app.createSpreadsheet('generic'), { class: 'btn-primary' }),
-    el('div', { class: 'card' },
-      el('p', {}, el('strong', {}, 'É docente?')),
-      text(`${PRESETS.senai.description} Dá para escolher esse modelo agora.`),
-      button('Sou docente', () => app.createSpreadsheet('senai'))),
+    state.lost
+      ? el('div', { class: 'entry-lost' },
+        el('h2', {}, 'Não encontramos a sua planilha'),
+        text('Se você a apagou por engano, restaure-a na lixeira do Drive e procure de novo. Se entrou com outra conta Google, ela pode estar na outra conta.'),
+        el('div', { class: 'row' },
+          button('Procurar de novo', () => app.findAgain(), { class: 'btn-primary' }),
+          el('a', { href: TRASH_URL, target: '_blank', rel: 'noopener' }, 'Abrir a lixeira do Drive (abre em nova aba)')),
+        el('h3', {}, 'Ou comece uma planilha nova'))
+      : el('h2', {}, 'Como você vai usar o Pontual?'),
+    text('O Pontual vai criar uma planilha no seu Google Drive para guardar as suas horas. Escolha como começar:'),
+    el('div', { class: 'choices' }, ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'card choice' },
+      el('h3', {}, preset.label),
+      el('p', {}, preset.description),
+      button(`Começar: ${preset.label.toLowerCase()}`, () => app.createSpreadsheet(id), { class: id === 'generic' ? 'btn-primary' : null })))),
     el('p', { class: 'hint' }, 'Dá para mudar essas regras depois, em Ajustes.'),
   ],
 
@@ -75,6 +83,8 @@ const screens = {
 export function render(root, ctx) {
   // Redesenhar não pode tirar o foco de quem usa o teclado.
   const focused = takePendingFocus() ?? document.activeElement?.id;
+  // As telas de entrada ficam numa coluna estreita; as demais usam a largura toda.
+  root.dataset.screen = ctx.state.screen;
   root.replaceChildren(el('h1', {}, 'Pontual'), ...screens[ctx.state.screen](ctx).filter(Boolean));
   // preventScroll: devolver o foco depois de redesenhar não pode mover a rolagem da página.
   if (focused) document.getElementById(focused)?.focus({ preventScroll: true });

@@ -44,3 +44,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Parâmetros novos passam a valer a partir do dia 1 do mês por padrão. Nomes mais simples ("Valor da hora", "Aula em sala",
   "Outra atividade", "Ver o dia", "Um dia" e "Vários dias").
 - "Excluir" diz qual registro será excluído. A tela Conferências explica o que é conferido.
+- Telas de entrada em coluna estreita e centralizada. O login diz, em três linhas, onde as horas ficam, quem vê e o que o app
+  não lê. No primeiro acesso, dois cartões lado a lado ("Anotar horas de trabalho" e "Docente") com uma linha cada.
+- Quando a planilha some, a tela vira "Não encontramos a sua planilha", com "Procurar de novo" em destaque e a opção de
+  começar uma nova logo abaixo.

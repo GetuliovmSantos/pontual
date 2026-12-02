@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  formatTime, isValidDate, parseTime, suggestShift, validateRecord,
+} from '../src/validate.js';
+
+const activities = [
+  { name: 'Turma A', type: 'Sala', active: true },
+  { name: 'Evento', type: 'Extra', active: true },
+  { name: 'Antiga', type: 'Extra', active: false },
+];
+// Dia com o formato dos lançamentos da planilha de referência (nomes fictícios).
+const records = [
+  { id: 'm', date: '2026-10-01', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 430, end: 750 },
+  { id: 't', date: '2026-10-01', shift: 'Tarde', activity: 'Antiga', type: 'Extra', start: 900, end: 1020 },
+];
+const input = {
+  id: 'n', date: '2026-10-01', shift: 'Noite', activity: 'Turma A', start: '18:00', end: '21:00', note: '',
+};
+const check = (changes) => validateRecord({ ...input, ...changes }, { records, activities });
+
+test('aceita um turno válido e grava o tipo da atividade', () => {
+  const { errors, warnings, record } = check({});
+  assert.deepEqual([errors, warnings], [[], []]);
+  assert.deepEqual([record.start, record.end, record.type], [1080, 1260, 'Sala']);
+});
+
+test('recusa saída igual ou anterior à entrada', () => {
+  assert.match(check({ end: '18:00' }).errors[0], /depois da entrada/);
+  assert.match(check({ end: '08:00' }).errors[0], /depois da entrada/);
+});
+
+test('recusa horários e datas inválidos', () => {
+  assert.equal(check({ start: '', end: '25:00' }).errors.length, 2);
+  assert.equal(check({ date: '2026-02-30' }).errors.length, 1);
+});
+
+test('recusa mesmo dia e turno duas vezes', () => {
+  assert.match(check({ shift: 'Tarde' }).errors[0], /Já existe/);
+});
+
+test('recusa horários sobrepostos', () => {
+  assert.match(check({ start: '16:59' }).errors[0], /sobrepõe/);
+});
+
+test('horários encostados não se sobrepõem', () => {
+  assert.deepEqual(check({ start: '17:00' }).errors, []);
+});
+
+test('editar um registro não conflita com ele mesmo e preserva o tipo gravado', () => {
+  const result = check({ id: 't', shift: 'Tarde', activity: 'Antiga', start: '15:00', end: '17:30' });
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.record.type, 'Extra');
+});
+
+test('atividade inativa não vale para registro novo', () => {
+  assert.match(check({ activity: 'Antiga' }).errors[0], /atividade/);
+});
+
+test('turno com mais de 6h gera aviso, não erro', () => {
+  const result = check({ date: '2026-10-02', start: '08:00', end: '14:01' });
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.warnings.length, 1);
+});
+
+test('conversões de data e hora', () => {
+  assert.equal(parseTime('07:10'), 430);
+  assert.equal(formatTime(430), '07:10');
+  assert.equal(isValidDate('2028-02-29'), true);
+  assert.equal(isValidDate('0202-01-01'), false);
+  assert.deepEqual([430, 780, 1080].map(suggestShift), ['Manhã', 'Tarde', 'Noite']);
+});

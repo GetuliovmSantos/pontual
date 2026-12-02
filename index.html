@@ -6,12 +6,15 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src 'self' https://www.googleapis.com https://sheets.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; manifest-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Pontual</title>
+  <meta name="color-scheme" content="light dark">
+  <script src="src/ui/theme-boot.js"></script>
+  <link rel="stylesheet" href="assets/css/tokens.css">
   <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-  <main id="app" aria-live="polite">
+  <main id="app">
     <h1>Pontual</h1>
-    <p>Em construção.</p>
+    <p role="status">Carregando…</p>
   </main>
   <footer>
     <a href="privacy.html">Privacidade</a> · <span id="app-version"></span>

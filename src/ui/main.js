@@ -7,27 +7,53 @@ import { createStore } from '../state.js';
 import { createApp } from '../app.js';
 import { createSheets } from '../sheets.js';
 import { createRecords } from '../records.js';
+import { hrefFor, parseRoute } from './route.js';
 import { render } from './screens.js';
+import { createTheme } from './theme.js';
 
 document.getElementById('app-version').textContent = `v${APP_VERSION}`;
-
-const root = document.getElementById('app');
-const store = createStore({ screen: 'busy', message: 'Carregando…', error: null });
-const recordsStore = createStore({ loaded: false, failure: null });
-let app = null;
-const records = { controller: null, get state() { return recordsStore.get(); } };
-const draw = () => render(root, store.get(), app, records);
-store.subscribe(draw);
-recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
-draw();
-
-// Hoje no fuso do app, no formato aaaa-mm-dd.
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date());
 
 // Acessar window.localStorage pode lançar erro com cookies bloqueados.
 function shortcutStorage() {
   try { return window.localStorage; } catch { return null; }
 }
+
+const root = document.getElementById('app');
+const store = createStore({ screen: 'busy', message: 'Carregando…', error: null });
+const recordsStore = createStore({ loaded: false, failure: null });
+const uiStore = createStore({ restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false });
+const wide = () => window.matchMedia('(min-width: 900px)').matches;
+const routeStore = createStore(parseRoute(window.location.hash, { wide: wide() }));
+
+// Hoje no fuso do app, no formato aaaa-mm-dd.
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE }).format(new Date());
+
+const records = { controller: null, get state() { return recordsStore.get(); } };
+const ctx = {
+  get state() { return store.get(); },
+  get route() { return routeStore.get(); },
+  app: null,
+  records,
+  ui: { get state() { return uiStore.get(); }, set: (patch) => uiStore.set(patch) },
+  theme: createTheme({
+    storage: shortcutStorage() ?? { getItem: () => null, setItem() {}, removeItem() {} },
+    root: document.documentElement,
+  }),
+  today,
+  navigate: (tab, sub) => { window.location.hash = hrefFor(tab, sub); },
+  openDay(date) {
+    records.controller.setDate(date);
+    ctx.navigate('hoje');
+  },
+};
+
+const draw = () => render(root, ctx);
+store.subscribe(draw);
+uiStore.subscribe(draw);
+routeStore.subscribe(draw);
+recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
+window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash, { wide: wide() })));
+draw();
 
 async function start() {
   if (!CLIENT_ID) {
@@ -37,11 +63,11 @@ async function start() {
   try {
     const auth = createAuth({ oauth2: await loadGis(), clientId: CLIENT_ID, scope: OAUTH_SCOPE });
     const request = createRequest(auth.fetch);
-    const drive = createDrive({ request, storage: shortcutStorage() });
+    const drive = createDrive({ request, storage: shortcutStorage() ?? { getItem: () => null, setItem() {}, removeItem() {} } });
     records.controller = createRecords({
       auth, sheets: createSheets({ request }), store: recordsStore, today, newId: () => crypto.randomUUID(),
     });
-    app = createApp({ auth, drive, store, onReady: (sheet) => records.controller.open(sheet.id) });
+    ctx.app = createApp({ auth, drive, store, onReady: (sheet) => records.controller.open(sheet.id) });
     store.set({ screen: 'login' });
   } catch (error) {
     store.set({ screen: 'unavailable', error: error.message });

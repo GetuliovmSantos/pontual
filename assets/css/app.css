@@ -134,7 +134,7 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 
 /* Mês. */
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: var(--gap); }
-.month-nav strong { text-align: center; flex: 1; text-transform: capitalize; }
+.month-nav strong { text-align: center; flex: 1; }
 
 .summary { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin: 0; }
 .summary dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -144,7 +144,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .day { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 0.5rem; align-items: center; padding: 0.5rem; border-bottom: 1px solid var(--border-soft); }
 .day.weekend { background: var(--weekend-bg); }
 .day.today { background: var(--today-bg); }
-.day .shifts { font-size: 0.9rem; }
+.day > * { min-width: 0; }
+.day .shifts { font-size: 0.9rem; overflow-wrap: anywhere; }
 .day .none { color: var(--text-soft); }
 .day .total { font-variant-numeric: tabular-nums; text-align: right; }
 .vale { color: var(--success-fg); font-weight: 600; white-space: nowrap; }
@@ -152,7 +153,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .grid-wrap { overflow-x: auto; }
 .grid { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
 .grid th, .grid td { padding: 0.5rem; border-bottom: 1px solid var(--border-soft); text-align: left; vertical-align: top; }
-.grid th { background: var(--primary); color: var(--on-primary); position: sticky; top: 0; }
+.grid thead th { background: var(--primary); color: var(--on-primary); position: sticky; top: 0; }
+.grid tbody th { font-weight: 600; white-space: nowrap; }
 .grid tr.weekend td { background: var(--weekend-bg); }
 .grid tr.today td { background: var(--today-bg); }
 .grid td.num { text-align: right; font-variant-numeric: tabular-nums; }

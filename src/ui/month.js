@@ -19,7 +19,7 @@ const monthLabel = (competence) => {
 };
 
 const dayLabel = (day) => `${WEEKDAYS[day.weekday]} ${formatDate(day.date).slice(0, 5)}`;
-const shiftText = (r) => `${r.shift} ${formatTime(r.start)}–${formatTime(r.end)} · ${r.activity} · ${formatHours(r.paid)}`;
+const shiftText = (r) => `${r.shift} ${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${formatHours(r.paid)}`;
 const valeMark = () => el('span', { class: 'vale' }, '✓ vale');
 
 function listView(days, ctx) {
@@ -38,7 +38,7 @@ function listView(days, ctx) {
 
 function gridView(days, ctx) {
   const cell = (day, name) => el('td', {}, ...day.byShift[name].map((r) => el('div', {},
-    `${formatTime(r.start)}–${formatTime(r.end)} · ${r.activity} · ${formatHours(r.paid)}`)));
+    `${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity} · ${formatHours(r.paid)}`)));
   return [el('div', { class: 'grid-wrap' }, el('table', { class: 'grid' },
     el('caption', { class: 'soft' }, 'Turnos por dia, como na aba "Grade do mês" da planilha.'),
     el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total', 'Vale', ''].map((h) => el('th', { scope: 'col' }, h)))),

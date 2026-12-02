@@ -15,7 +15,7 @@ export function summaryView(state) {
     el('dl', { class: 'summary' },
       ...row('Turnos', String(totals.shifts)),
       ...row('Horas de sala', formatHours(totals.salaMinutes)),
-      ...row('Horas extras (atividades extras)', formatHours(totals.extraMinutes)),
+      ...row('Horas de atividades extras', formatHours(totals.extraMinutes)),
       ...(params.planejamentoPercentual > 0 ? row('Planejamento', formatHours(totals.planejamentoMinutes)) : []),
       ...row('Total de horas', formatHours(totals.totalMinutes)),
       ...(params.valorHora > 0 ? [
@@ -28,5 +28,5 @@ export function summaryView(state) {
         : row('Dias com vale', String(totals.valeDays))),
       ...row('Pagamento previsto', formatDate(totals.paymentDate))),
     params.valorHora > 0 ? null : el('p', { class: 'hint' }, 'Informe o valor-hora na aba Parâmetros da planilha para ver valores em reais.'),
-    el('p', { class: 'hint' }, 'Estimativa antes de INSS e IR. Feriados não são considerados na data de pagamento.'))];
+    el('p', { class: 'hint' }, 'Valores antes de INSS e IR. A data de pagamento não considera feriados.'))];
 }

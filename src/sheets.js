@@ -75,7 +75,11 @@ export function createSheets({ request }) {
       });
       const activities = activityRows
         .filter(([name]) => name)
-        .map(([name, type, active]) => ({ name: String(name), type: String(type ?? ''), active: active !== 'Não' }));
+        .map(([name, type, active]) => ({
+          name: String(name),
+          type: String(type ?? ''),
+          active: !/^n[aã]o$/i.test(String(active ?? '').trim()),
+        }));
       // Linhas de parâmetros com vigência ou números ilegíveis são ignoradas.
       const numeric = (cell) => typeof cell === 'number' && Number.isFinite(cell);
       const params = paramRows.filter(([since, key, value]) => numeric(since) && key && numeric(value))

@@ -94,7 +94,7 @@ export function createApp({ auth, drive, store, onReady = () => {} }) {
       const gate = auth.ensureFresh();
       return run('Arquivando a planilha atual e criando outra…', async () => {
         await drive.archive(id, { trash });
-        return drive.create(presetId);
+        return drive.create(presetId, { forceNew: true });
       }, gate);
     },
     // Recria só as abas e cabeçalhos que faltam, sem limpar dados.

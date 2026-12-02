@@ -140,3 +140,14 @@ test('mensagem usa o que a prévia mostrou, no singular e no plural', async () =
   await again.periods.confirm();
   assert.equal(again.store.get().message, '5 turnos lançados.');
 });
+
+test('mensagem ao excluir período trata zero e um turno', async () => {
+  const { periods, store, sheet } = setup();
+  await periods.removeBatch('inexistente');
+  assert.equal(store.get().message, 'Esse período já não estava na planilha.');
+  periods.preview(form({ to: '2027-01-04' }));
+  await periods.confirm();
+  const [batch] = (await import('../src/period.js')).periodBatches(sheet.records);
+  await periods.removeBatch(batch.id);
+  assert.equal(store.get().message, 'Período excluído: 1 turno apagado.');
+});

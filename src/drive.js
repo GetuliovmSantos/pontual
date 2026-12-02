@@ -17,14 +17,11 @@ export class NewerSchemaError extends Error {
   }
 }
 
-const isOurs = (file) => file.mimeType === SPREADSHEET_MIME
-  && !file.trashed && file.appProperties?.app === APP_ID;
-
-function structureRequests(sheets) {
+function structureRequests(sheets, { allowReuse = true } = {}) {
   const existing = new Map(sheets.map((s) => [s.properties.title, s.properties.sheetId]));
   const usedIds = new Set(existing.values());
   // Num arquivo recém-criado, a única aba padrão é reaproveitada.
-  let reusable = sheets.length === 1 && !SHEETS.some((s) => existing.has(s.title))
+  let reusable = allowReuse && sheets.length === 1 && !SHEETS.some((s) => existing.has(s.title))
     ? sheets[0].properties.sheetId : null;
   let nextId = 1;
   const requests = [{
@@ -84,18 +81,6 @@ export function createDrive({ request, storage, now = () => new Date() }) {
   const sheetsBase = (id) => `${SHEETS_API}/${encodeURIComponent(id)}`;
   const fileUrl = (id) => `${DRIVE}/${encodeURIComponent(id)}?fields=${FIELDS}`;
 
-  async function findByShortcut() {
-    const id = recall();
-    if (!id) return null;
-    try {
-      const file = await request(fileUrl(id));
-      return isOurs(file) ? file : null;
-    } catch (error) {
-      if (error.status === 404) return null;
-      throw error;
-    }
-  }
-
   async function list(appValue) {
     const query = new URLSearchParams({
       q: `appProperties has { key='app' and value='${appValue}' } and mimeType='${SPREADSHEET_MIME}' and trashed=false`,
@@ -115,11 +100,11 @@ export function createDrive({ request, storage, now = () => new Date() }) {
   }
 
   // Cria o que falta (abas, formatos, idioma); nunca apaga nada. Devolve os títulos que já existiam.
-  async function ensureStructure(id) {
+  async function ensureStructure(id, options) {
     const meta = await request(`${sheetsBase(id)}?fields=sheets.properties(sheetId,title)`);
     await request(`${sheetsBase(id)}:batchUpdate`, {
       method: 'POST',
-      body: { requests: structureRequests(meta.sheets) },
+      body: { requests: structureRequests(meta.sheets, options) },
     });
     return new Set(meta.sheets.map((s) => s.properties.title));
   }
@@ -130,7 +115,7 @@ export function createDrive({ request, storage, now = () => new Date() }) {
   });
 
   // Pode ser repetida com segurança se uma criação anterior parou no meio.
-  async function initialize(id, presetId) {
+  async function initialize(id, presetId, { preferred = false } = {}) {
     await ensureStructure(id);
     const rows = presetRows(presetId);
     // Só as abas de configuração são limpas; lançamentos nunca são apagados.
@@ -143,7 +128,12 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     // schemaVersion é gravada por último: sua presença indica planilha completa.
     return request(fileUrl(id), {
       method: 'PATCH',
-      body: { appProperties: { schemaVersion: String(SCHEMA_VERSION) } },
+      body: {
+        appProperties: {
+          schemaVersion: String(SCHEMA_VERSION),
+          ...(preferred && { preferred: String(now().getTime()) }),
+        },
+      },
     });
   }
 
@@ -159,20 +149,20 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     // ready: false se a criação ficou incompleta.
     async locate() {
       const hadShortcut = Boolean(recall());
-      const file = (await findByShortcut()) ?? (await search());
+      const file = await search();
       return file ? describe(file) : { missing: true, lost: hadShortcut };
     },
 
-    async create(presetId) {
+    async create(presetId, { forceNew = false } = {}) {
       presetRows(presetId); // valida o perfil antes de criar qualquer arquivo
       // Procura de novo para não duplicar (outro aparelho ou tentativa anterior).
-      let file = await search();
+      let file = forceNew ? null : await search();
       if (file?.appProperties.schemaVersion) return describe(file);
       file ??= await request(`${DRIVE}?fields=${FIELDS}`, {
         method: 'POST',
         body: { name: SPREADSHEET_TITLE, mimeType: SPREADSHEET_MIME, appProperties: { app: APP_ID } },
       });
-      return describe(await initialize(file.id, presetId));
+      return describe(await initialize(file.id, presetId, { preferred: forceNew }));
     },
 
     // Tira a planilha de uso sem apagá-la: renomeia, remarca e, se pedido, move para a lixeira.
@@ -222,14 +212,14 @@ export function createDrive({ request, storage, now = () => new Date() }) {
 
     // Recria só o que faltar (abas e cabeçalhos). Não limpa parâmetros nem lançamentos.
     async repair(id, presetId = 'generic') {
-      const existing = await ensureStructure(id);
+      const existing = await ensureStructure(id, { allowReuse: false });
       const rows = presetRows(presetId);
       const added = SHEETS.filter((s) => !existing.has(s.title));
-      const data = SHEETS.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers] }));
-      for (const sheet of added.filter((s) => s.key !== 'records')) {
-        data.find((d) => d.range === `'${sheet.title}'!A1`).values.push(...rows[sheet.key]);
-      }
-      await writeValues(id, data);
+      const data = added.map((sheet) => ({
+        range: `'${sheet.title}'!A1`,
+        values: sheet.key === 'records' ? [sheet.headers] : [sheet.headers, ...rows[sheet.key]],
+      }));
+      if (data.length > 0) await writeValues(id, data);
       return { added: added.map((s) => s.title) };
     },
   };

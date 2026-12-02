@@ -66,3 +66,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 - Em Vários dias, o formulário volta ao começo depois de lançar o período (antes os campos continuavam preenchidos).
 - A mensagem de período lançado conta os turnos mostrados na prévia e usa singular e plural ("1 turno lançado").
+- "Começar de novo" agora sempre cria uma planilha nova com o perfil escolhido e a marca como preferida, mesmo havendo outra planilha ativa no Drive.
+- A busca da planilha agora respeita a planilha preferida entre aparelhos em vez de depender de atalho antigo no navegador.
+- O reparo da planilha recria apenas as abas e cabeçalhos que faltam, sem reescrever cabeçalhos existentes nem renomear aba pessoal.
+- Requisições simultâneas que recebem `401` renovam o token apenas uma vez sem invalidar o novo token.
+- Falhas de rede ao chamar as APIs do Google agora exibem mensagem em português, e a exclusão de período trata corretamente `0` e `1` turno.
+- Atividades marcadas como `"não"` em maiúsculas ou minúsculas na planilha passam a ser reconhecidas como inativas.

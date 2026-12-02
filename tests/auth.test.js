@@ -71,3 +71,13 @@ test('ensureFresh só pede token quando está perto de expirar', async () => {
   await auth.ensureFresh();
   assert.equal(asked.length, 2);
 });
+
+test('dois 401 simultâneos renovam o token uma vez e mantêm o token novo nas duas requisições', async () => {
+  const { auth, asked, sent } = setup([granted('a'), granted('b')], [401, 401, 200, 200]);
+  await auth.signIn();
+  const [r1, r2] = await Promise.all([auth.fetch('u1'), auth.fetch('u2')]);
+  assert.deepEqual([r1.status, r2.status], [200, 200]);
+  assert.equal(asked.length, 2);
+  assert.deepEqual(sent, ['Bearer a', 'Bearer a', 'Bearer b', 'Bearer b']);
+  assert.equal(auth.hasToken(), true);
+});

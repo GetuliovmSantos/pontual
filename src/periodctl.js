@@ -107,7 +107,10 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
         const batch = periodBatches(data().records).find((b) => b.id === batchId);
         const removed = batch ? await sheets.removeMany(sheetId(), batch.ids) : 0;
         await reload();
-        store.set({ confirmingBatch: null, message: `Período excluído: ${removed} turnos apagados.` });
+        const message = removed === 0
+          ? 'Esse período já não estava na planilha.'
+          : `Período excluído: ${removed} ${removed === 1 ? 'turno apagado' : 'turnos apagados'}.`;
+        store.set({ confirmingBatch: null, message });
       });
     },
 

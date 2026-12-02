@@ -34,8 +34,8 @@ function restartSetup({ createFails = 0 } = {}) {
   const auth = { ensureFresh: async () => {}, signIn: async () => {}, hasToken: () => true };
   const drive = {
     archive: async (id, options) => { calls.push(['archive', id, options.trash]); },
-    create: async (preset) => {
-      calls.push(['create', preset]);
+    create: async (preset, options) => {
+      calls.push(['create', preset, options]);
       if (failures-- > 0) throw new Error('falha de rede');
       return { id: 'nova', ready: true };
     },
@@ -49,7 +49,7 @@ function restartSetup({ createFails = 0 } = {}) {
 test('começar de novo arquiva a planilha atual e cria outra com o perfil escolhido', async () => {
   const { app, store, calls } = restartSetup();
   await app.restart('generic', { trash: true });
-  assert.deepEqual(calls, [['archive', 'antiga', true], ['create', 'generic']]);
+  assert.deepEqual(calls, [['archive', 'antiga', true], ['create', 'generic', { forceNew: true }]]);
   assert.equal(store.get().sheet.id, 'nova');
 });
 

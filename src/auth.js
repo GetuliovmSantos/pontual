@@ -74,17 +74,20 @@ export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(
 
   async function authorizedFetch(url, options = {}) {
     if (token === null) throw new ReauthRequiredError('no_token');
-    const send = () => fetchFn(url, {
-      ...options,
-      headers: { ...options.headers, Authorization: `Bearer ${token}` },
-    });
-    let response = await send();
+    const send = () => {
+      const used = token;
+      return fetchFn(url, {
+        ...options,
+        headers: { ...options.headers, Authorization: `Bearer ${used}` },
+      }).then((response) => ({ response, used }));
+    };
+    let { response, used } = await send();
     if (response.status !== 401) return response;
-    token = null;
-    await requestToken({ prompt: '' });
-    response = await send();
+    if (token === used) token = null;
+    if (token === null) await requestToken({ prompt: '' });
+    ({ response, used } = await send());
     if (response.status === 401) {
-      token = null;
+      if (token === used) token = null;
       throw new ReauthRequiredError('unauthorized');
     }
     return response;

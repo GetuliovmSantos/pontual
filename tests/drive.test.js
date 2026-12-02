@@ -127,9 +127,36 @@ test('reparar recria só a aba que falta, sem limpar dados', async () => {
   assert.deepEqual(await drive.repair('a', 'senai'), { added: ['Atividades'] });
   assert.ok(!calls.some((c) => c.url.includes('batchClear')));
   const batch = calls.find((c) => c.url.endsWith('values:batchUpdate')).body.data;
-  assert.equal(batch.find((d) => d.range.includes('Atividades')).values.length, 3); // cabeçalho + 2 atividades
-  assert.equal(batch.find((d) => d.range.includes('Parâmetros')).values.length, 1); // só o cabeçalho
+  assert.equal(batch.length, 1);
+  assert.equal(batch[0].range, "'Atividades'!A1");
+  assert.equal(batch[0].values.length, 3); // cabeçalho + 2 atividades
   assert.ok(!calls.some((c) => c.method === 'PATCH'));
+});
+
+test('reparar não renomeia uma única aba pessoal que já exista na planilha', async () => {
+  const sheets = [{ properties: { sheetId: 0, title: 'Minha aba' } }];
+  const { drive, calls } = setup({ sheets });
+  await drive.repair('a', 'generic');
+  const requests = calls.find((c) => c.url.endsWith(':batchUpdate')).body.requests;
+  assert.ok(!requests.some((r) => r.updateSheetProperties));
+  assert.equal(requests.filter((r) => r.addSheet).length, 4);
+});
+
+test('locate respeita a planilha preferred mesmo quando há atalho antigo no armazenamento local', async () => {
+  const withPref = (id, preferred) => ({ ...file(id, '1'), appProperties: { app: 'pontual', schemaVersion: '1', ...(preferred && { preferred }) } });
+  const { drive, memory } = setup({ files: [withPref('a'), withPref('b', '200')], stored: 'a' });
+  assert.equal((await drive.locate()).id, 'b');
+  assert.equal(memory.get('pontual.spreadsheetId'), 'b');
+});
+
+test('create com forceNew cria nova planilha e grava preferred mesmo havendo outra ativa', async () => {
+  const { drive, calls } = setup({ files: [file('a', '1')] });
+  const created = await drive.create('generic', { forceNew: true });
+  assert.equal(created.id, 'novo');
+  assert.ok(calls.some((c) => c.method === 'POST' && c.url.includes('/drive/v3/files?')));
+  const patch = calls.find((c) => c.method === 'PATCH');
+  assert.equal(patch.body.appProperties.schemaVersion, '1');
+  assert.equal(patch.body.appProperties.preferred, String(new Date('2026-12-02T15:00:00Z').getTime()));
 });
 
 test('com várias planilhas, vale a escolhida por último; sem escolha, a mais antiga completa', async () => {

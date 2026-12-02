@@ -35,14 +35,14 @@ test('registro vai e volta sem perder minutos', () => {
 test('load separa linhas ilegíveis e ignora linhas vazias', async () => {
   const { sheets } = setup([], [
     { values: [recordToRow(record), [], ['b', 'ontem', 'Tarde']] },
-    { values: [['Turma A', 'Sala', 'Sim'], ['Antiga', 'Extra', 'Não']] },
+    { values: [['Turma A', 'Sala', 'Sim'], ['Antiga', 'Extra', 'Não'], ['Min', 'Extra', 'não'], ['Cap', 'Extra', 'Nao']] },
     { values: [[36526, 'valorHora', 25], [36526, 'dsrFator', 'texto'], ['x', 'valorHora', 1]] },
     { values: [[36526, 320, 360], [36526, '', 360]] },
   ]);
   const data = await sheets.load('x');
   assert.equal(data.records.length, 1);
   assert.deepEqual(data.problems, [4]);
-  assert.deepEqual(data.activities.map((a) => a.active), [true, false]);
+  assert.deepEqual(data.activities.map((a) => a.active), [true, false, false, false]);
   assert.deepEqual(data.params, [[36526, 'valorHora', 25]]);
   assert.deepEqual(data.conversion, [[36526, 320, 360]]);
 });

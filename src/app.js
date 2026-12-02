@@ -1,7 +1,7 @@
 // Fluxo de acesso: entrar, localizar ou criar a planilha. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
 
-export function createApp({ auth, drive, store }) {
+export function createApp({ auth, drive, store, onReady = () => {} }) {
   let lastAction = null;
 
   const toState = (sheet) => (sheet?.ready ? { screen: 'ready', sheet } : { screen: 'setup' });
@@ -16,7 +16,10 @@ export function createApp({ auth, drive, store }) {
     } catch (error) {
       const reauth = error instanceof ReauthRequiredError;
       store.set({ screen: reauth ? 'reconnect' : 'error', error: error.message });
+      return;
     }
+    const { screen, sheet } = store.get();
+    if (screen === 'ready') await onReady(sheet);
   }
 
   const locate = (gate) => run('Procurando sua planilha…', () => drive.locate(), gate);

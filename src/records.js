@@ -1,0 +1,147 @@
+// Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
+import { ReauthRequiredError } from './auth.js';
+import { suggestShift, parseTime, formatTime, SHIFTS, validateRecord, isValidDate } from './validate.js';
+
+const FAILURE_TEXT = {
+  load: 'Não foi possível carregar os registros.',
+  save: 'Não foi possível confirmar o salvamento.',
+  remove: 'Não foi possível confirmar a exclusão.',
+};
+
+export function createRecords({ auth, sheets, store, newId, today, now = () => new Date().toISOString() }) {
+  let spreadsheetId = null;
+  // Fica fora do estado para digitar sem redesenhar a tela; sobrevive a falhas e reconexões.
+  let draft = null;
+  let shiftChosen = false;
+
+  const isBusy = () => ['loading', 'saving', 'removing'].includes(store.get().status);
+
+  function blankDraft(date, activities = store.get().activities) {
+    const first = activities.find((a) => a.active);
+    shiftChosen = false;
+    return { id: newId(), date, shift: SHIFTS[0], activity: first?.name ?? '', start: '', end: '', note: '' };
+  }
+
+  function resetForm(date, patch = {}) {
+    draft = blankDraft(date);
+    store.set({ editingId: null, confirmingId: null, errors: [], date, ...patch });
+  }
+
+  // "gate" é a autorização iniciada pelo clique, antes de qualquer espera.
+  async function perform(status, action, gate, work) {
+    store.set({ status, failure: null, errors: [], warnings: [], message: '' });
+    try {
+      await gate;
+      await work();
+    } catch (error) {
+      store.set({
+        status: 'idle',
+        failure: {
+          action: action.name,
+          arg: action.arg,
+          reauth: error instanceof ReauthRequiredError,
+          text: `${FAILURE_TEXT[action.name]} ${error.message}`,
+        },
+      });
+    }
+  }
+
+  const controller = {
+    getDraft: () => draft,
+
+    open(id) {
+      spreadsheetId = id;
+      draft = null;
+      store.set({
+        status: 'loading', records: [], activities: [], problems: [], date: today(), loaded: false,
+        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
+      });
+      return controller.load();
+    },
+
+    load(gate = auth.ensureFresh()) {
+      return perform('loading', { name: 'load' }, gate, async () => {
+        const data = await sheets.load(spreadsheetId);
+        // O rascunho precisa existir antes de a tela ser avisada de que há dados.
+        draft ??= blankDraft(store.get().date, data.activities);
+        // O catálogo pode ter ganhado atividades desde que o formulário foi aberto.
+        draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
+        store.set({ ...data, loaded: true, status: 'idle' });
+      });
+    },
+
+    // Atualiza o rascunho sem redesenhar; devolve-o para a tela acompanhar o turno sugerido.
+    change(field, value) {
+      draft[field] = value;
+      if (field === 'shift') shiftChosen = true;
+      const start = parseTime(draft.start);
+      if (field === 'start' && !shiftChosen && start !== null) draft.shift = suggestShift(start);
+      return draft;
+    },
+
+    setDate(date) {
+      if (isBusy() || !isValidDate(date) || date === store.get().date) return;
+      if (store.get().editingId) return resetForm(date, { warnings: [], message: '' });
+      draft.date = date;
+      store.set({ date, confirmingId: null, errors: [], warnings: [], message: '' });
+    },
+
+    edit(recordId) {
+      const record = store.get().records.find((r) => r.id === recordId);
+      if (isBusy() || !record) return;
+      const { id, date, shift, activity, start, end, note } = record;
+      draft = { id, date, shift, activity, note, start: formatTime(start), end: formatTime(end) };
+      shiftChosen = true;
+      store.set({ editingId: id, confirmingId: null, errors: [], warnings: [], message: '' });
+    },
+
+    cancel() {
+      if (!isBusy()) resetForm(store.get().date, { warnings: [], message: '', failure: null });
+    },
+
+    askRemove(recordId) {
+      if (!isBusy()) store.set({ confirmingId: recordId, message: '' });
+    },
+
+    save(gate = auth.ensureFresh()) {
+      if (isBusy()) return Promise.resolve();
+      const isNew = store.get().editingId === null;
+      const input = { ...draft };
+      return perform('saving', { name: 'save' }, gate, async () => {
+        // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
+        const data = await sheets.load(spreadsheetId);
+        const { errors, warnings, record } = validateRecord(input, data);
+        if (errors.length) {
+          store.set({ ...data, errors, status: 'idle' });
+          return;
+        }
+        const saved = { ...record, updatedAt: now() };
+        await sheets.save(spreadsheetId, saved, { isNew });
+        const records = [...data.records.filter((r) => r.id !== saved.id), saved];
+        store.set({ ...data, records });
+        resetForm(saved.date, { warnings, message: 'Salvo na planilha.', status: 'idle' });
+      });
+    },
+
+    remove(recordId, gate = auth.ensureFresh()) {
+      if (isBusy()) return Promise.resolve();
+      return perform('removing', { name: 'remove', arg: recordId }, gate, async () => {
+        await sheets.remove(spreadsheetId, recordId);
+        const records = store.get().records.filter((r) => r.id !== recordId);
+        const patch = { records, message: 'Registro excluído.', status: 'idle', confirmingId: null };
+        if (store.get().editingId === recordId) resetForm(store.get().date, patch);
+        else store.set(patch);
+      });
+    },
+
+    // Chamado por clique: reabre o login se preciso e repete o que falhou.
+    retry() {
+      const { failure } = store.get();
+      if (!failure) return Promise.resolve();
+      const gate = failure.reauth ? auth.signIn() : auth.ensureFresh();
+      if (failure.action === 'remove') return controller.remove(failure.arg, gate);
+      return controller[failure.action](gate);
+    },
+  };
+  return controller;
+}

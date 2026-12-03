@@ -1,11 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hrefFor, parseRoute } from '../src/ui/route.js';
+import { TABS, hrefFor, parseRoute } from '../src/ui/route.js';
 
-test('endereço vazio ou desconhecido cai em Hoje, na sub-aba Turno', () => {
-  assert.deepEqual(parseRoute(''), { tab: 'hoje', sub: 'turno' });
-  assert.deepEqual(parseRoute('#/nada'), { tab: 'hoje', sub: 'turno' });
-  assert.deepEqual(parseRoute(undefined), { tab: 'hoje', sub: 'turno' });
+test('endereço vazio ou desconhecido abre o Mês, no calendário; Hoje continua com endereço próprio', () => {
+  assert.deepEqual(parseRoute(''), { tab: 'mes', sub: 'calendario' });
+  assert.deepEqual(parseRoute('#/nada'), { tab: 'mes', sub: 'calendario' });
+  assert.deepEqual(parseRoute(undefined), { tab: 'mes', sub: 'calendario' });
+  assert.deepEqual(parseRoute('#/hoje'), { tab: 'hoje', sub: 'turno' });
+  assert.deepEqual(Object.keys(TABS), ['mes', 'hoje', 'ajustes']);
   assert.deepEqual(parseRoute('#/hoje/periodo'), { tab: 'hoje', sub: 'periodo' });
 });
 

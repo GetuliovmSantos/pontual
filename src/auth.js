@@ -74,14 +74,16 @@ export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(
 
   async function authorizedFetch(url, options = {}) {
     if (token === null) throw new ReauthRequiredError('no_token');
-    const send = () => fetchFn(url, {
-      ...options,
-      headers: { ...options.headers, Authorization: `Bearer ${token}` },
-    });
+    let used = null;
+    const send = () => {
+      used = token;
+      return fetchFn(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${used}` } });
+    };
     let response = await send();
     if (response.status !== 401) return response;
-    token = null;
-    await requestToken({ prompt: '' });
+    // Se outro pedido já renovou enquanto este esperava, só repete: não descarta o token novo nem abre outro popup.
+    if (token === used) token = null;
+    if (token === null) await requestToken({ prompt: '' });
     response = await send();
     if (response.status === 401) {
       token = null;

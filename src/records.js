@@ -66,6 +66,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return controller.load();
     },
 
+    // Resolve com true se carregou; false se falhou (a falha fica no estado).
     load(gate = auth.ensureFresh()) {
       return perform('loading', { name: 'load' }, gate, async () => {
         const data = await sheets.load(spreadsheetId);
@@ -74,7 +75,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // O catálogo pode ter ganhado atividades desde que o formulário foi aberto.
         draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
         store.set({ ...data, loaded: true, status: 'idle' });
-      });
+      }).then(() => !store.get().failure);
     },
 
     // Atualiza o rascunho sem redesenhar; devolve-o para a tela acompanhar o turno sugerido.
@@ -137,8 +138,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (!isBusy()) store.set({ confirmingId: recordId, message: '' });
     },
 
-    save(gate = auth.ensureFresh()) {
+    save(pendingGate) {
       if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       const isNew = store.get().editingId === null;
       const input = { ...draft };
       return perform('saving', { name: 'save' }, gate, async () => {
@@ -159,8 +161,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       });
     },
 
-    remove(recordId, gate = auth.ensureFresh()) {
+    remove(recordId, pendingGate) {
       if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       return perform('removing', { name: 'remove', arg: recordId }, gate, async () => {
         await sheets.remove(spreadsheetId, recordId);
         const records = store.get().records.filter((r) => r.id !== recordId);

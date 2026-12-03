@@ -20,11 +20,12 @@ export class NewerSchemaError extends Error {
 const isOurs = (file) => file.mimeType === SPREADSHEET_MIME
   && !file.trashed && file.appProperties?.app === APP_ID;
 
-function structureRequests(sheets) {
+// reuseBlank: num arquivo recém-criado, a única aba padrão é renomeada. No reparo, nunca se renomeia aba da pessoa.
+function structureRequests(sheets, { reuseBlank = true } = {}) {
   const existing = new Map(sheets.map((s) => [s.properties.title, s.properties.sheetId]));
   const usedIds = new Set(existing.values());
   // Num arquivo recém-criado, a única aba padrão é reaproveitada.
-  let reusable = sheets.length === 1 && !SHEETS.some((s) => existing.has(s.title))
+  let reusable = reuseBlank && sheets.length === 1 && !SHEETS.some((s) => existing.has(s.title))
     ? sheets[0].properties.sheetId : null;
   let nextId = 1;
   const requests = [{
@@ -105,21 +106,26 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     return (await request(`${DRIVE}?${query}`)).files;
   }
 
+  const preference = (file) => Number(file.appProperties?.preferred ?? 0);
+
+  // Qual usar entre as planilhas do Pontual: a escolhida por último ("preferred", vale em todos os aparelhos);
+  // sem escolha, a do atalho deste navegador; senão, a mais antiga já completa.
+  function pick(files, shortcutId) {
+    const complete = files.filter((f) => f.appProperties?.schemaVersion);
+    const chosen = complete.filter((f) => preference(f) > 0).sort((a, b) => preference(b) - preference(a))[0];
+    return chosen ?? complete.find((f) => f.id === shortcutId) ?? complete[0] ?? files[0] ?? null;
+  }
+
   async function search() {
-    const files = await list(APP_ID);
-    // Havendo mais de uma: a que o usuário escolheu por último ("preferred") e, sem escolha, a mais
-    // antiga já completa. Assim todos os aparelhos escolhem a mesma.
-    const complete = files.filter((f) => f.appProperties?.schemaVersion)
-      .sort((a, b) => Number(b.appProperties.preferred ?? 0) - Number(a.appProperties.preferred ?? 0));
-    return complete[0] ?? files[0] ?? null;
+    return pick(await list(APP_ID), recall());
   }
 
   // Cria o que falta (abas, formatos, idioma); nunca apaga nada. Devolve os títulos que já existiam.
-  async function ensureStructure(id) {
+  async function ensureStructure(id, options) {
     const meta = await request(`${sheetsBase(id)}?fields=sheets.properties(sheetId,title)`);
     await request(`${sheetsBase(id)}:batchUpdate`, {
       method: 'POST',
-      body: { requests: structureRequests(meta.sheets) },
+      body: { requests: structureRequests(meta.sheets, options) },
     });
     return new Set(meta.sheets.map((s) => s.properties.title));
   }
@@ -130,7 +136,7 @@ export function createDrive({ request, storage, now = () => new Date() }) {
   });
 
   // Pode ser repetida com segurança se uma criação anterior parou no meio.
-  async function initialize(id, presetId) {
+  async function initialize(id, presetId, extraProperties = {}) {
     await ensureStructure(id);
     const rows = presetRows(presetId);
     // Só as abas de configuração são limpas; lançamentos nunca são apagados.
@@ -143,7 +149,7 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     // schemaVersion é gravada por último: sua presença indica planilha completa.
     return request(fileUrl(id), {
       method: 'PATCH',
-      body: { appProperties: { schemaVersion: String(SCHEMA_VERSION) } },
+      body: { appProperties: { schemaVersion: String(SCHEMA_VERSION), ...extraProperties } },
     });
   }
 
@@ -158,21 +164,30 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     // Devolve { missing: true, lost } se não há planilha ("lost": havia atalho, ou seja, ela sumiu);
     // ready: false se a criação ficou incompleta.
     async locate() {
-      const hadShortcut = Boolean(recall());
-      const file = (await findByShortcut()) ?? (await search());
-      return file ? describe(file) : { missing: true, lost: hadShortcut };
+      const shortcutId = recall();
+      const files = await list(APP_ID);
+      // A busca do Drive pode demorar a mostrar um arquivo recém-criado: o atalho é consultado à parte.
+      if (shortcutId && !files.some((f) => f.id === shortcutId)) {
+        const direct = await findByShortcut();
+        if (direct) files.push(direct);
+      }
+      const file = pick(files, shortcutId);
+      return file ? describe(file) : { missing: true, lost: Boolean(shortcutId) };
     },
 
-    async create(presetId) {
+    // forceNew ("Começar de novo"): nunca reaproveita uma planilha completa; a nova passa a ser a escolhida.
+    async create(presetId, { forceNew = false } = {}) {
       presetRows(presetId); // valida o perfil antes de criar qualquer arquivo
-      // Procura de novo para não duplicar (outro aparelho ou tentativa anterior).
-      let file = await search();
-      if (file?.appProperties.schemaVersion) return describe(file);
+      // Procura antes para não duplicar (outro aparelho ou tentativa anterior que parou no meio).
+      let file = forceNew
+        ? (await list(APP_ID)).find((f) => !f.appProperties?.schemaVersion) ?? null
+        : await search();
+      if (!forceNew && file?.appProperties.schemaVersion) return describe(file);
       file ??= await request(`${DRIVE}?fields=${FIELDS}`, {
         method: 'POST',
         body: { name: SPREADSHEET_TITLE, mimeType: SPREADSHEET_MIME, appProperties: { app: APP_ID } },
       });
-      return describe(await initialize(file.id, presetId));
+      return describe(await initialize(file.id, presetId, forceNew ? { preferred: String(now().getTime()) } : {}));
     },
 
     // Tira a planilha de uso sem apagá-la: renomeia, remarca e, se pedido, move para a lixeira.
@@ -220,16 +235,20 @@ export function createDrive({ request, storage, now = () => new Date() }) {
       }));
     },
 
-    // Recria só o que faltar (abas e cabeçalhos). Não limpa parâmetros nem lançamentos.
+    // Recria só o que faltar: abas ausentes (com cabeçalho e, nas de configuração, os valores iniciais) e
+    // cabeçalhos apagados. Não sobrescreve o que existe nem renomeia abas da pessoa.
     async repair(id, presetId = 'generic') {
-      const existing = await ensureStructure(id);
+      const existing = await ensureStructure(id, { reuseBlank: false });
       const rows = presetRows(presetId);
       const added = SHEETS.filter((s) => !existing.has(s.title));
-      const data = SHEETS.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers] }));
-      for (const sheet of added.filter((s) => s.key !== 'records')) {
-        data.find((d) => d.range === `'${sheet.title}'!A1`).values.push(...rows[sheet.key]);
+      const data = added.map((s) => ({
+        range: `'${s.title}'!A1`, values: [s.headers, ...(s.key === 'records' ? [] : rows[s.key])],
+      }));
+      for (const sheet of SHEETS.filter((s) => existing.has(s.title))) {
+        const header = await request(`${sheetsBase(id)}/values/${encodeURIComponent(`'${sheet.title}'!1:1`)}`);
+        if (!header.values?.[0]?.some((cell) => cell !== '')) data.push({ range: `'${sheet.title}'!A1`, values: [sheet.headers] });
       }
-      await writeValues(id, data);
+      if (data.length > 0) await writeValues(id, data);
       return { added: added.map((s) => s.title) };
     },
   };

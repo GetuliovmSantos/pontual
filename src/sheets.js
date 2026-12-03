@@ -25,6 +25,11 @@ export const recordToRow = (r) => [
   r.id, dateToSerial(r.date), r.shift, r.activity, r.type, r.start / 1440, r.end / 1440, r.note, r.updatedAt,
 ];
 
+// Texto digitado à mão na planilha: ignora maiúsculas, acentos e espaços.
+const plain = (value) => String(value ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const TYPES = { sala: 'Sala', extra: 'Extra' };
+const normalizeType = (value) => TYPES[plain(value)] ?? String(value ?? '');
+
 // Devolve null para linha que o app não consegue interpretar (editada à mão, por exemplo).
 export function rowToRecord([id, date, shift, activity, type, start, end, note, updatedAt]) {
   const isTime = (v) => typeof v === 'number' && v >= 0 && v < 1;
@@ -34,7 +39,7 @@ export function rowToRecord([id, date, shift, activity, type, start, end, note, 
     date: serialToDate(date),
     shift: String(shift ?? ''),
     activity: String(activity ?? ''),
-    type: String(type ?? ''),
+    type: normalizeType(type),
     start: Math.round(start * 1440),
     end: Math.round(end * 1440),
     note: String(note ?? ''),
@@ -75,7 +80,7 @@ export function createSheets({ request }) {
       });
       const activities = activityRows
         .filter(([name]) => name)
-        .map(([name, type, active]) => ({ name: String(name), type: String(type ?? ''), active: active !== 'Não' }));
+        .map(([name, type, active]) => ({ name: String(name), type: normalizeType(type), active: plain(active) !== 'nao' }));
       // Linhas de parâmetros com vigência ou números ilegíveis são ignoradas.
       const numeric = (cell) => typeof cell === 'number' && Number.isFinite(cell);
       const params = paramRows.filter(([since, key, value]) => numeric(since) && key && numeric(value))

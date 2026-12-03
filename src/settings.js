@@ -33,6 +33,9 @@ const clean = (text) => String(text ?? '').trim();
 function parseNumber(text) {
   const raw = clean(text).replace(/^R\$\s*/i, '').replace(/\s/g, '');
   if (!/^\d[\d.,]*$/.test(raw)) return null;
+  // "1,234.56" (formato americano) viraria 1,23456: melhor recusar do que gravar um valor errado.
+  const comma = raw.indexOf(',');
+  if (comma >= 0 && (raw.lastIndexOf(',') !== comma || raw.lastIndexOf('.') > comma)) return null;
   let normalized;
   if (raw.includes(',')) normalized = raw.replace(/\./g, '').replace(',', '.');
   else normalized = /^\d+\.\d{1,2}$/.test(raw) ? raw : raw.replace(/\./g, '');

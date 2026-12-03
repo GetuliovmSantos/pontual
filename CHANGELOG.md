@@ -66,3 +66,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 - Em Vários dias, o formulário volta ao começo depois de lançar o período (antes os campos continuavam preenchidos).
 - A mensagem de período lançado conta os turnos mostrados na prévia e usa singular e plural ("1 turno lançado").
+- "Começar de novo" sempre cria uma planilha nova com o modelo escolhido, mesmo havendo outra planilha ativa.
+- "Usar esta" vale também nos aparelhos que já tinham a planilha antiga guardada no navegador.
+- "Reparar planilha" recria só o que falta: não sobrescreve cabeçalhos existentes nem renomeia abas suas.
+- Dois pedidos com acesso expirado ao mesmo tempo não pedem popup duas vezes nem descartam o acesso renovado.
+- Sem internet, a mensagem aparece em português. Se algo foi gravado mas a tela não atualizou, o app avisa.
+- Tipo e "Ativa" digitados à mão na planilha são reconhecidos sem diferenciar maiúsculas e acentos.
+- Valores como "1,234.56" são recusados em vez de virarem outro número.
+- Valor inválido não abre o popup do Google; excluir um período já apagado não diz que apagou zero turnos.

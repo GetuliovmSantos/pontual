@@ -132,10 +132,11 @@ export function weekTotals(records, paramRows, conversionRows, date) {
 export function monthTotals(records, paramRows, conversionRows, competence) {
   const paid = withPaidMinutes(records.filter((r) => competenceOf(r.date) === competence), paramRows, conversionRows);
   const params = paramsAt(paramRows, `${competence}-01`);
-  const sumOf = (type) => paid.filter((r) => r.type === type).reduce((total, r) => total + r.paid, 0);
+  const sumOf = (list) => list.reduce((total, r) => total + r.paid, 0);
 
-  const salaMinutes = sumOf('Sala');
-  const extraMinutes = sumOf('Extra');
+  // O que não é "Sala" conta como outra atividade (inclusive tipo vazio ou digitado errado, que as Conferências avisam).
+  const salaMinutes = sumOf(paid.filter((r) => r.type === 'Sala'));
+  const extraMinutes = sumOf(paid.filter((r) => r.type !== 'Sala'));
   const planejamentoMinutes = salaMinutes * params.planejamentoPercentual;
   const totalMinutes = salaMinutes + extraMinutes + planejamentoMinutes;
   const base = (totalMinutes / 60) * params.valorHora;

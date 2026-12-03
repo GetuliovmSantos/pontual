@@ -1,4 +1,4 @@
-// Aba Ajustes: planilha, atividades, parâmetros, conversão de aula e aparência.
+// Aba Ajustes: planilha, atividades, parâmetros, conversão de aula, aparência e conta.
 import { conversionAt, paramsAt } from '../calc.js';
 import { PRESETS } from '../presets.js';
 import { ACTIVITY_TYPES, PARAM_FIELDS, formatParam, paramHistory } from '../settings.js';
@@ -94,6 +94,7 @@ function othersPanel(ctx) {
             el('a', { href: sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir no Google')))))) : null);
 }
 
+// Reparar, trocar e recomeçar ficam recolhidos: usa-se pouco e assusta quem só quer abrir a planilha.
 function sheetTab(ctx) {
   const { state, ui } = ctx;
   const records = ctx.records.state;
@@ -101,8 +102,13 @@ function sheetTab(ctx) {
   return [
     el('div', { class: 'card' },
       el('h3', {}, 'Sua planilha'),
-      el('p', {}, 'Seus registros ficam na planilha "Pontual — Registro de Horas", no seu Google Drive.'),
+      el('p', {}, 'Seus registros ficam na planilha "Pontual — Registro de Horas", guardada no seu Google Drive.'),
       el('a', { href: state.sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir minha planilha no Google')),
+    el('details', {
+      class: 'advanced', open: ui.state.advancedOpen === true,
+      onToggle: (event) => ui.quiet({ advancedOpen: event.target.open }),
+    },
+    el('summary', { id: 'advanced-summary' }, 'Avançado: outras planilhas, reparar ou começar de novo'),
     othersPanel(ctx),
     el('div', { class: 'card' },
       el('h3', {}, 'Reparar planilha'),
@@ -112,8 +118,8 @@ function sheetTab(ctx) {
       ? restartPanel(ctx, turnCount)
       : el('div', { class: 'card' },
         el('h3', {}, 'Começar de novo'),
-        el('p', {}, 'Criou com o perfil errado ou quer zerar? A planilha atual é arquivada (nunca apagada) e o Pontual cria outra.'),
-        button('Começar de novo…', () => ui.set({ restartOpen: true }))),
+        el('p', {}, 'Escolheu o modelo errado ou quer zerar? A planilha atual é arquivada (nunca apagada) e o Pontual cria outra.'),
+        button('Começar de novo…', () => ui.set({ restartOpen: true })))),
   ];
 }
 
@@ -252,12 +258,56 @@ function appearanceTab(ctx) {
     el('p', { class: 'hint' }, '"Automático" segue o claro ou escuro do seu aparelho. A escolha fica só neste navegador.'))];
 }
 
+// ---------- Conta ----------
+
+const PERMISSIONS_URL = 'https://myaccount.google.com/connections';
+
+function revokePanel(ctx) {
+  const { state, app, ui } = ctx;
+  const busy = state.accountBusy === true;
+  if (!ui.state.revokeOpen) {
+    return button('Remover acesso…', () => ui.set({ revokeOpen: true, revokeAck: false }), { id: 'revoke-open' });
+  }
+  return el('div', {},
+    state.accountError && notice('error', state.accountError),
+    check('v-ack', ui.state.revokeAck, 'Entendi que o Pontual vai perder a permissão e que precisarei autorizar de novo para usar.',
+      (value) => ui.set({ revokeAck: value })),
+    el('div', { class: 'row' },
+      button('Remover acesso', () => app.removeAccess(), { disabled: !ui.state.revokeAck || busy, class: 'btn-danger' }),
+      button('Cancelar', () => { app.clearAccountError(); ui.set({ revokeOpen: false, revokeAck: false }); }, { disabled: busy })),
+    busy ? el('p', { role: 'status', class: 'soft' }, 'Removendo o acesso…') : null);
+}
+
+function accountTab(ctx) {
+  const { app, ui } = ctx;
+  const forget = ui.state.signOutForget === true;
+  return [
+    el('div', { class: 'card' },
+      el('h3', {}, 'Sair deste aparelho'),
+      el('p', {}, 'O Pontual esquece o acesso à sua conta nesta aba. Suas horas continuam na planilha do seu Google Drive.'),
+      check('so-forget', forget, 'Computador compartilhado: esquecer também a planilha e o tema neste navegador.',
+        (value) => ui.set({ signOutForget: value })),
+      button('Sair', () => {
+        if (forget) ctx.theme.forget();
+        app.signOut({ forget });
+      }, { class: 'btn-primary' }),
+      el('p', { class: 'hint' }, 'A sua conta Google continua conectada neste navegador. Para sair dela, saia também no Google.')),
+    el('div', { class: 'card' },
+      el('h3', {}, 'Remover o acesso do Pontual'),
+      el('p', {}, 'O Google tira a permissão do Pontual. A planilha continua no seu Drive e não é apagada. Para usar de novo, é só entrar e permitir outra vez.'),
+      revokePanel(ctx),
+      el('p', {}, el('a', { href: PERMISSIONS_URL, target: '_blank', rel: 'noopener' }, 'Ver as permissões na sua conta Google (abre em nova aba)'))),
+    el('p', {}, el('a', { href: 'privacy.html' }, 'Política de privacidade')),
+  ];
+}
+
 const TABS = [
   { id: 'planilha', label: 'Planilha', view: sheetTab },
   { id: 'atividades', label: 'Atividades', view: activitiesTab },
   { id: 'parametros', label: 'Parâmetros', view: paramsTab },
   { id: 'conversao', label: 'Conversão', view: conversionTab },
   { id: 'aparencia', label: 'Aparência', view: appearanceTab },
+  { id: 'conta', label: 'Conta', view: accountTab },
 ];
 
 export function settingsView(ctx) {

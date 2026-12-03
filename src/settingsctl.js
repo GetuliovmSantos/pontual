@@ -6,6 +6,7 @@ import {
 } from './settings.js';
 
 const FAILURE_TEXT = 'Não foi possível confirmar o salvamento na planilha.';
+const STALE = 'A tela não pôde ser atualizada: volte à aba Hoje e toque em "Atualizar da planilha".';
 
 export function createSettings({ auth, sheets, store, records, sheetId }) {
   const isBusy = () => store.get().status === 'saving';
@@ -17,8 +18,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       await gate;
       const message = await work();
       // Recarrega para a tela mostrar o que ficou realmente na planilha.
-      await records.load();
-      store.set({ status: 'idle', message });
+      const shown = await records.load();
+      store.set({ status: 'idle', message: shown === false ? `${message} ${STALE}` : message });
     } catch (error) {
       if (error instanceof SettingsError) {
         store.set({ status: 'idle', errors: [error.message] });
@@ -40,16 +41,18 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       store.set({ status: 'idle', errors: [], message: '', failure: null });
     },
 
-    addActivity(input, gate = auth.ensureFresh()) {
+    addActivity(input, pendingGate) {
       if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       return perform({ name: 'addActivity', arg: input }, gate, async () => {
         await sheets.updateConfig(sheetId(), 'activities', (rows) => addActivity(rows, input));
         return `Atividade "${input.name.trim()}" adicionada.`;
       });
     },
 
-    setActivityActive({ name, active }, gate = auth.ensureFresh()) {
+    setActivityActive({ name, active }, pendingGate) {
       if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       return perform({ name: 'setActivityActive', arg: { name, active } }, gate, async () => {
         await sheets.updateConfig(sheetId(), 'activities', (rows) => setActivityActive(rows, name, active));
         return active ? `"${name}" ativada.` : `"${name}" desativada: continua nos turnos já lançados.`;
@@ -57,11 +60,12 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     },
 
     // Cria uma vigência nova: o histórico do parâmetro não é apagado.
-    saveParam({ key, text, date }, gate = auth.ensureFresh()) {
+    saveParam({ key, text, date }, pendingGate) {
       const field = PARAM_FIELDS.find((f) => f.key === key);
       const parsed = field ? parseParam(field.kind, text) : { ok: false, error: 'Parâmetro desconhecido.' };
       if (!parsed.ok) return invalid([`${field?.label ?? 'Parâmetro'}: ${parsed.error}`]);
       if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       return perform({ name: 'saveParam', arg: { key, text, date } }, gate, async () => {
         await sheets.updateConfig(sheetId(), 'params', (rows) => setParam(rows, { date, key, value: parsed.value }));
         return `${field.label} salvo, valendo a partir de ${formatDate(date)}.`;
@@ -69,10 +73,11 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     },
 
     // "pairs": [{ real: "5:20", paid: "6:00" }]. Cria uma tabela nova com vigência.
-    saveConversion({ date, pairs }, gate = auth.ensureFresh()) {
+    saveConversion({ date, pairs }, pendingGate) {
       const parsed = parseConversionPairs(pairs);
       if (parsed.errors.length) return invalid(parsed.errors);
       if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       return perform({ name: 'saveConversion', arg: { date, pairs } }, gate, async () => {
         await sheets.updateConfig(sheetId(), 'conversion', (rows) => setConversion(rows, { date, pairs: parsed.pairs }));
         return `Tabela de conversão salva, valendo a partir de ${formatDate(date)}.`;

@@ -7,6 +7,8 @@ const FAILURE_TEXT = {
   removeBatch: 'Não foi possível confirmar a exclusão na planilha.',
 };
 
+const stale = (shown) => (shown === false ? ' A tela não pôde ser atualizada: toque em "Atualizar da planilha" na aba Um dia.' : '');
+
 // Identifica o que a prévia vai criar: se mudar entre a prévia e a gravação, a pessoa confere de novo.
 const signature = (plan) => plan.records.map((r) => `${r.id}/${r.date}/${r.shift}/${r.start}/${r.end}`).join('|');
 
@@ -67,9 +69,10 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
     },
 
     // Relê a planilha, refaz a prévia e só grava se ela continua igual à que a pessoa viu.
-    confirm(gate = auth.ensureFresh()) {
+    confirm(pendingGate) {
       const { preview } = store.get();
       if (!preview || isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       return perform({ name: 'confirm' }, gate, async () => {
         const fresh = await sheets.load(sheetId());
         const current = plan(preview.form, preview.overrides, preview.batchId, fresh);
@@ -89,10 +92,10 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
           return;
         }
         await sheets.saveMany(sheetId(), current.records);
-        await reload();
+        const shown = await reload();
         // Conta o que a prévia mostrou, mesmo se uma repetição pulou turnos que já estavam gravados.
         const count = current.records.length;
-        store.set({ preview: null, message: `${count} ${count === 1 ? 'turno lançado' : 'turnos lançados'}.` });
+        store.set({ preview: null, message: `${count} ${count === 1 ? 'turno lançado' : 'turnos lançados'}.${stale(shown)}` });
         onLaunched();
       });
     },
@@ -101,13 +104,17 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
       if (!isBusy()) store.set({ confirmingBatch: batchId, message: '' });
     },
 
-    removeBatch(batchId, gate = auth.ensureFresh()) {
+    removeBatch(batchId, pendingGate) {
       if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
       return perform({ name: 'removeBatch', arg: batchId }, gate, async () => {
         const batch = periodBatches(data().records).find((b) => b.id === batchId);
         const removed = batch ? await sheets.removeMany(sheetId(), batch.ids) : 0;
-        await reload();
-        store.set({ confirmingBatch: null, message: `Período excluído: ${removed} turnos apagados.` });
+        const shown = await reload();
+        const message = removed === 0
+          ? 'Esse período já não está na planilha.'
+          : `Período excluído: ${removed} ${removed === 1 ? 'turno apagado' : 'turnos apagados'}.`;
+        store.set({ confirmingBatch: null, message: `${message}${stale(shown)}` });
       });
     },
 

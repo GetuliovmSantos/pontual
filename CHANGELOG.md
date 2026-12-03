@@ -41,6 +41,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   DSR e vale. O modelo simples não mostra vale, pagamento nem separação entre aula e outras atividades.
 
 ### Alterado
+- O app abre no Mês, que passa a ser a primeira aba; "Hoje", onde se lançam os turnos, vem em segundo.
+- Página de privacidade redesenhada: resumo em três pontos, o que o Pontual pode e não pode acessar, o que fica no
+  navegador e como sair, remover o acesso e apagar os dados. Ela também respeita o tema escolhido.
 - O aviso de turno longo só aparece acima de 12 h e mostra a duração; turnos normais não geram aviso.
 - Horas aparecem como "8 h 20 min". Quando as horas contadas diferem das trabalhadas, o app mostra as duas e o motivo
   ("5 h 20 min trabalhadas, contam como 6 h (tabela de conversão de aula)").

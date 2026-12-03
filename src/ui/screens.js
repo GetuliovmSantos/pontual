@@ -25,18 +25,29 @@ const hojeView = (ctx) => subTabs({
 
 const TRASH_URL = 'https://drive.google.com/drive/trash';
 
+const promises = () => el('ul', { class: 'promises' },
+  el('li', {}, '✓ As horas ficam numa planilha no seu próprio Google Drive.'),
+  el('li', {}, '✓ Só você vê, a menos que compartilhe a planilha. Quem faz o Pontual não tem acesso.'),
+  el('li', {}, '✓ O Pontual só mexe na planilha que ele mesmo cria. Não lê e-mails, fotos nem outros arquivos.'));
+
 const screens = {
-  login: ({ state, app }) => [
-    el('p', { class: 'lead' }, 'Anote as suas horas de trabalho.'),
-    el('ul', { class: 'promises' },
-      el('li', {}, '✓ As horas ficam numa planilha no seu próprio Google Drive.'),
-      el('li', {}, '✓ Só você vê, a menos que compartilhe a planilha. Quem faz o Pontual não tem acesso.'),
-      el('li', {}, '✓ O Pontual só mexe na planilha que ele mesmo cria. Não lê e-mails, fotos nem outros arquivos.')),
-    state.error && notice('error', state.error),
-    button('Entrar com Google', () => app.signIn(), { class: 'btn-primary btn-wide' }),
-    el('p', { class: 'hint' }, 'O Google vai pedir a sua permissão para o Pontual criar essa planilha. ',
-      el('a', { href: 'privacy.html' }, 'Política de privacidade'), '.'),
-  ],
+  // Quem já usou este navegador é recebido de volta; as promessas de privacidade ficam a um toque.
+  login: ({ state, app, returning }) => {
+    const back = returning();
+    const privacy = el('a', { href: 'privacy.html' }, 'Política de privacidade');
+    return [
+      state.notice && notice('success', state.notice),
+      back ? el('h2', {}, 'Olá de novo!') : null,
+      el('p', { class: 'lead' }, back ? 'Entre com a mesma conta Google para ver as suas horas.' : 'Anote as suas horas de trabalho.'),
+      back ? null : promises(),
+      state.error && notice('error', state.error),
+      button('Entrar com Google', () => app.signIn(), { class: 'btn-primary btn-wide' }),
+      back
+        ? el('details', { class: 'where' }, el('summary', {}, 'Onde ficam as suas horas'), promises())
+        : null,
+      el('p', { class: 'hint' }, back ? null : 'O Google vai pedir a sua permissão para o Pontual criar essa planilha. ', privacy, '.'),
+    ];
+  },
 
   busy: ({ state }) => [el('p', { role: 'status' }, state.message)],
 

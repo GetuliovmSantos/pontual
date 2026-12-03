@@ -22,5 +22,10 @@ export function createTheme({ storage, root }) {
       if (value === 'auto') delete root.dataset.theme;
       else root.dataset.theme = value;
     },
+    // Apaga a escolha deste navegador e volta ao automático.
+    forget() {
+      write('auto');
+      delete root.dataset.theme;
+    },
   };
 }

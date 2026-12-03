@@ -12,6 +12,7 @@ test('endereço vazio ou desconhecido cai em Hoje, na sub-aba Turno', () => {
 test('abas e sub-abas válidas são respeitadas', () => {
   assert.deepEqual(parseRoute('#/mes/conferencias'), { tab: 'mes', sub: 'conferencias' });
   assert.deepEqual(parseRoute('#/ajustes/aparencia'), { tab: 'ajustes', sub: 'aparencia' });
+  assert.deepEqual(parseRoute('#/ajustes/conta'), { tab: 'ajustes', sub: 'conta' });
 });
 
 test('sub-aba ausente ou inválida usa o padrão; no Mês, o calendário', () => {

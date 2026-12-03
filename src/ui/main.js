@@ -28,8 +28,10 @@ const settingsStore = createStore({ status: 'idle', errors: [], message: '', fai
 const periodStore = createStore({ status: 'idle', preview: null, errors: [], message: '', failure: null, confirmingBatch: null });
 const uiStore = createStore({
   restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
-  periodDraft: null, monthDay: null, summaryOpen: false,
+  periodDraft: null, monthDay: null, summaryOpen: false, advancedOpen: false, signOutForget: false, revokeOpen: false, revokeAck: false,
 });
+// Cópia do estado inicial da tela, para zerar ao sair.
+const freshUi = { ...uiStore.get() };
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
 const routeStore = createStore(parseRoute(window.location.hash));
 
@@ -100,8 +102,18 @@ async function start() {
       // Depois de lançar, o formulário volta ao começo (atividade, datas, dias, horários e turma).
       onLaunched: () => uiStore.set({ periodDraft: null }),
     });
+    ctx.returning = () => drive.hasShortcut();
     ctx.app = createApp({
       auth, drive, store,
+      // Ao sair: nada da conta anterior fica na memória, e a próxima entrada começa em Hoje.
+      onSignedOut: () => {
+        records.controller.close();
+        settings.controller.open();
+        periods.controller.open();
+        uiStore.set({ ...freshUi });
+        window.history.replaceState(null, '', hrefFor('hoje'));
+        routeStore.set(parseRoute(window.location.hash));
+      },
       // A cada planilha aberta, descarta rascunhos e a lista de outras planilhas da anterior.
       onReady: (sheet) => {
         uiStore.set({ conversionDraft: null, periodDraft: null });

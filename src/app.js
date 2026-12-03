@@ -1,7 +1,7 @@
 // Fluxo de acesso: entrar, localizar ou criar a planilha. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
 
-export function createApp({ auth, drive, store, onReady = () => {} }) {
+export function createApp({ auth, drive, store, onReady = () => {}, onSignedOut = () => {} }) {
   let lastAction = null;
 
   const toState = (sheet) => (sheet?.ready
@@ -29,7 +29,7 @@ export function createApp({ auth, drive, store, onReady = () => {} }) {
   // auth.signIn e auth.ensureFresh são chamados antes de qualquer espera, para o popup abrir.
   async function authorize(next, failureScreen) {
     const signingIn = auth.signIn();
-    store.set({ screen: 'busy', message: 'Conectando à sua conta Google…', error: null });
+    store.set({ screen: 'busy', message: 'Conectando à sua conta Google…', error: null, notice: null });
     try {
       await signingIn;
     } catch (error) {
@@ -37,6 +37,18 @@ export function createApp({ auth, drive, store, onReady = () => {} }) {
       return;
     }
     await next();
+  }
+
+  // Volta à entrada e descarta o que estava na memória. forget: apaga também o atalho deste navegador.
+  function leave(message, { forget = false } = {}) {
+    auth.signOut();
+    if (forget) drive.forgetShortcut();
+    lastAction = null;
+    onSignedOut();
+    store.set({
+      screen: 'login', notice: message, error: null, sheet: null, lost: false,
+      others: null, othersError: null, othersStatus: 'idle', accountBusy: false, accountError: null,
+    });
   }
 
   // Lista de outras planilhas na aba Ajustes: não troca a tela, só atualiza "others".
@@ -54,6 +66,24 @@ export function createApp({ auth, drive, store, onReady = () => {} }) {
 
   return {
     signIn: () => authorize(() => locate(), 'login'),
+    signOut(options) {
+      leave('Você saiu. Suas horas continuam na planilha do seu Google Drive.', options);
+    },
+    async removeAccess() {
+      const gate = auth.ensureFresh();
+      store.set({ accountBusy: true, accountError: null });
+      try {
+        await gate;
+        await auth.revoke();
+      } catch (error) {
+        store.set({ accountBusy: false, accountError: error.message });
+        return;
+      }
+      leave('Acesso removido. A planilha continua no seu Google Drive.');
+    },
+    clearAccountError() {
+      store.set({ accountError: null });
+    },
     reconnect() {
       const retry = lastAction;
       return authorize(() => (retry ? retry() : locate()), 'reconnect');

@@ -228,6 +228,26 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .entry-lost { margin-bottom: 1.5rem; }
 .entry-lost h3 { margin: 1.5rem 0 0.5rem; }
 
+/* Página de privacidade: texto em coluna de leitura, assuntos em cartões. */
+.doc { max-width: 40rem; margin: 0 auto; padding: 1rem 1rem 3rem; }
+.doc h1 { font-size: 2rem; margin: 0.5rem 0; }
+.doc h2 { margin: 0 0 0.5rem; }
+.doc h3 { margin: 0.75rem 0 0.25rem; font-size: 1rem; }
+.doc-back { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 600; }
+.doc-highlights { list-style: none; margin: 1.5rem 0 var(--gap); padding: 0; display: grid; gap: var(--gap); grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.doc-highlights li { margin: 0; border-top: 4px solid var(--primary); }
+.doc-highlights strong { display: block; margin-bottom: 0.25rem; }
+.doc-list { list-style: none; margin: 0; padding: 0; }
+.doc-list li { position: relative; padding-left: 1.5rem; margin-bottom: 0.25rem; }
+.doc-list li::before { position: absolute; left: 0; font-weight: 700; }
+.doc-list.can li::before { content: "✓"; color: var(--success-fg); }
+.doc-list.cannot li::before { content: "✕"; color: var(--danger-fg); }
+.doc-terms { margin: 0; }
+.doc-terms dt { font-weight: 600; }
+.doc-terms dd { margin: 0 0 var(--gap); }
+.doc-terms dd:last-child { margin-bottom: 0; }
+.doc code { overflow-wrap: anywhere; }
+
 @media (min-width: 900px) {
   #app, footer { max-width: 64rem; }
   .bottom-nav a { max-width: 14rem; }

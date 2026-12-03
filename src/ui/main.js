@@ -105,13 +105,13 @@ async function start() {
     ctx.returning = () => drive.hasShortcut();
     ctx.app = createApp({
       auth, drive, store,
-      // Ao sair: nada da conta anterior fica na memória, e a próxima entrada começa em Hoje.
+      // Ao sair: nada da conta anterior fica na memória, e a próxima entrada começa no Mês.
       onSignedOut: () => {
         records.controller.close();
         settings.controller.open();
         periods.controller.open();
         uiStore.set({ ...freshUi });
-        window.history.replaceState(null, '', hrefFor('hoje'));
+        window.history.replaceState(null, '', hrefFor('mes'));
         routeStore.set(parseRoute(window.location.hash));
       },
       // A cada planilha aberta, descarta rascunhos e a lista de outras planilhas da anterior.

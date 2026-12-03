@@ -8,6 +8,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Adicionado
+- Ajustes > Conta: "Sair" (com a opção de esquecer a planilha e o tema em computador compartilhado) e "Remover acesso",
+  que retira a permissão do Pontual na conta Google sem apagar a planilha.
+- Quem volta no mesmo navegador é recebido com "Olá de novo!".
+- Em Ajustes > Planilha, "Outras planilhas", "Reparar" e "Começar de novo" ficam recolhidos em "Avançado".
 - Estrutura inicial do repositório.
 - Login com Google (escopo `drive.file`), token somente em memória e tela de reconexão.
 - Criação e localização da planilha "Pontual — Registro de Horas" no Drive do usuário.

@@ -161,6 +161,12 @@ export function createDrive({ request, storage, now = () => new Date() }) {
   };
 
   return {
+    // Há atalho neste navegador? Usado para receber quem volta.
+    hasShortcut: () => Boolean(recall()),
+    forgetShortcut() {
+      try { storage.removeItem(STORAGE_KEY_SPREADSHEET); } catch { /* atalho */ }
+    },
+
     // Devolve { missing: true, lost } se não há planilha ("lost": havia atalho, ou seja, ela sumiu);
     // ready: false se a criação ficou incompleta.
     async locate() {

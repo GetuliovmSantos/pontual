@@ -1,7 +1,10 @@
-// Google Identity Services (token client): login, token somente em memória e renovação.
+// Google Identity Services (token client): login, token somente em memória, renovação e saída.
+import { NetworkError } from './http.js';
 
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
+// A função de revogar do Google Identity Services responde "sucesso" até sem rede; por isso o pedido é feito aqui.
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
 export class ReauthRequiredError extends Error {
   constructor(reason) {
@@ -92,7 +95,30 @@ export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(
     return response;
   }
 
+  function signOut() {
+    token = null;
+    expiresAt = 0;
+  }
+
+  // Retira a permissão do Pontual na conta Google. Só sai se o Google confirmar.
+  async function revoke() {
+    if (token === null) throw new ReauthRequiredError('no_token');
+    let response;
+    try {
+      response = await fetchFn(REVOKE_URL, { method: 'POST', body: new URLSearchParams({ token }) });
+    } catch (error) {
+      throw error instanceof TypeError ? new NetworkError() : error;
+    }
+    // Token recusado: descarta, para a próxima tentativa pedir um novo.
+    signOut();
+    if (!response.ok) {
+      throw new Error('O Google não confirmou a remoção do acesso. Tente de novo ou remova na página de permissões da sua conta.');
+    }
+  }
+
   return {
+    signOut,
+    revoke,
     signIn: () => requestToken(),
     // Chame no início de um clique (ex.: "Salvar") para renovar antes de expirar.
     ensureFresh: () => (isFresh() ? Promise.resolve() : requestToken({ prompt: '' })),

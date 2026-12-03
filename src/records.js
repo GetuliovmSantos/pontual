@@ -66,6 +66,16 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return controller.load();
     },
 
+    // Ao sair da conta: nada dos registros fica na memória.
+    close() {
+      spreadsheetId = null;
+      draft = null;
+      store.set({
+        status: 'idle', records: [], activities: [], problems: [], params: [], conversion: [], loaded: false,
+        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
+      });
+    },
+
     // Resolve com true se carregou; false se falhou (a falha fica no estado).
     load(gate = auth.ensureFresh()) {
       return perform('loading', { name: 'load' }, gate, async () => {

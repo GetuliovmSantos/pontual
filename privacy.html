@@ -3,37 +3,87 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <title>Privacidade do Pontual</title>
+  <meta name="color-scheme" content="light dark">
+  <script src="src/ui/theme-boot.js"></script>
   <link rel="stylesheet" href="assets/css/tokens.css">
   <link rel="stylesheet" href="assets/css/app.css">
 </head>
 <body>
-  <main>
-    <h1>Política de privacidade do Pontual</h1>
-    <p>O Pontual não coleta nem armazena os seus dados: ele não tem servidor.</p>
-    <h2>Onde ficam os seus dados</h2>
-    <p>Os registros ficam numa planilha criada pelo aplicativo no seu Google Drive. O acesso usa
-      apenas a permissão <code>drive.file</code>, limitada aos arquivos que o próprio Pontual cria
-      ou que você abre com ele. O desenvolvedor não tem acesso aos seus dados.</p>
-    <h2>O que fica no navegador</h2>
-    <p>O token de acesso fica somente na memória e desaparece ao fechar a página. No armazenamento
-      local fica apenas o identificador da planilha, como atalho.</p>
-    <p>Também fica no navegador a sua escolha de tema (claro, escuro ou automático). Não há dado pessoal nela.</p>
-    <h2>Terceiros</h2>
-    <p>Não há analytics, rastreadores ou publicidade. O único script externo é o Google Identity
-      Services, usado para o login. A hospedagem é do GitHub Pages, que pode registrar dados
-      técnicos de acesso, como o endereço IP, conforme a política do GitHub.</p>
-    <h2>Recomeçar a planilha</h2>
-    <p>Ao escolher "Começar de novo", o Pontual não apaga nada: ele só renomeia e remarca a planilha antiga no seu Drive
-      (ou a move para a lixeira, se você pedir) e cria outra.</p>
-    <h2>Como sair e remover o acesso</h2>
-    <p>Em Ajustes &gt; Conta, "Sair" faz o Pontual esquecer o acesso naquela aba. Marcando "Computador compartilhado",
-      o navegador esquece também o identificador da planilha e o tema.</p>
-    <p>"Remover acesso" pede ao Google que retire a permissão do Pontual. Você também pode fazer isso em
-      <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a>.
-      Em nenhum dos casos a planilha é apagada; se quiser, apague-a no seu Drive.</p>
-    <p><a href="index.html">Voltar ao Pontual</a></p>
+  <main class="doc">
+    <p><a class="doc-back" href="index.html">‹ Voltar ao Pontual</a></p>
+    <h1>Privacidade</h1>
+    <p class="lead">O Pontual não tem servidor. As suas horas ficam numa planilha no seu próprio Google Drive.</p>
+    <p class="hint">Atualizada em 03/12/2026.</p>
+
+    <ul class="doc-highlights">
+      <li class="card"><strong>No seu Drive</strong> A planilha é sua. Quem faz o Pontual não tem acesso a ela.</li>
+      <li class="card"><strong>Acesso limitado</strong> O Pontual pede só a permissão <code>drive.file</code>.</li>
+      <li class="card"><strong>Sem rastreamento</strong> Não há analytics, rastreadores nem publicidade.</li>
+    </ul>
+
+    <section class="card">
+      <h2>O que o Pontual acessa</h2>
+      <p>A permissão <code>drive.file</code> vale só para os arquivos que o próprio Pontual cria ou que você abre com ele.</p>
+      <h3>Ele pode</h3>
+      <ul class="doc-list can">
+        <li>criar a planilha do Pontual e ler e gravar os seus registros nela;</li>
+        <li>renomear e arquivar essa planilha, ou movê-la para a lixeira, quando você pede.</li>
+      </ul>
+      <h3>Ele não pode</h3>
+      <ul class="doc-list cannot">
+        <li>ler os seus e-mails, fotos ou agenda;</li>
+        <li>abrir os outros arquivos do seu Drive.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>O que fica no navegador</h2>
+      <dl class="doc-terms">
+        <dt>Token de acesso do Google</dt>
+        <dd>Fica somente na memória e desaparece ao fechar a página.</dd>
+        <dt>Identificador da planilha</dt>
+        <dd>Fica salvo no navegador como atalho.</dd>
+        <dt>Tema (claro, escuro ou automático)</dt>
+        <dd>A escolha fica salva no navegador. Não há dado pessoal nela.</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Serviços de terceiros</h2>
+      <dl class="doc-terms">
+        <dt>Google</dt>
+        <dd>Faz o login e guarda a planilha. O único script externo é o Google Identity Services, usado para o login.</dd>
+        <dt>GitHub Pages</dt>
+        <dd>Hospeda o site e pode registrar dados técnicos de acesso, como o endereço IP, conforme a política do GitHub.</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Sair, remover o acesso e apagar</h2>
+      <dl class="doc-terms">
+        <dt>Sair</dt>
+        <dd>Em Ajustes &gt; Conta, faz o Pontual esquecer o acesso naquela aba. Marcando "Computador compartilhado",
+          o navegador esquece também o identificador da planilha e o tema.</dd>
+        <dt>Remover acesso</dt>
+        <dd>No mesmo lugar, pede ao Google que retire a permissão do Pontual. Você também pode fazer isso em
+          <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a>.</dd>
+        <dt>Começar de novo</dt>
+        <dd>Não apaga nada. A planilha antiga é renomeada e arquivada no seu Drive (ou vai para a lixeira, se você pedir),
+          e o Pontual cria outra.</dd>
+        <dt>Apagar os seus dados</dt>
+        <dd>Sair ou remover o acesso não apaga a planilha. Para apagar os registros, apague a planilha no seu Drive.</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Código aberto</h2>
+      <p>Qualquer pessoa pode conferir o que o Pontual faz no
+        <a href="https://github.com/GetuliovmSantos/pontual" rel="noopener">código-fonte no GitHub</a>.</p>
+    </section>
+
+    <p><a class="doc-back" href="index.html">‹ Voltar ao Pontual</a></p>
   </main>
 </body>
 </html>

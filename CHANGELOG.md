@@ -41,6 +41,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   DSR e vale. O modelo simples não mostra vale, pagamento nem separação entre aula e outras atividades.
 
 ### Alterado
+- Mês > Lista: uma linha por dia (dia, quantos turnos, total, vale e as turmas); tocar abre os turnos ali mesmo.
+- Mês > Lista: as turmas do dia são separadas por "|", porque o nome pode ter vírgula.
+- Mês > Grade: tocar em qualquer ponto da linha abre o dia.
+- Mês > Grade: só os dias com turno; cada célula mostra o horário, a turma (ou atividade) e as horas; o próprio dia abre
+  o lançamento.
 - O app abre no Mês, que passa a ser a primeira aba; "Hoje", onde se lançam os turnos, vem em segundo.
 - Página de privacidade redesenhada: resumo em três pontos, o que o Pontual pode e não pode acessar, o que fica no
   navegador e como sair, remover o acesso e apagar os dados. Ela também respeita o tema escolhido.

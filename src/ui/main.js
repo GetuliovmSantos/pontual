@@ -28,7 +28,7 @@ const settingsStore = createStore({ status: 'idle', errors: [], message: '', fai
 const periodStore = createStore({ status: 'idle', preview: null, errors: [], message: '', failure: null, confirmingBatch: null });
 const uiStore = createStore({
   restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
-  periodDraft: null, monthDay: null, summaryOpen: false, advancedOpen: false, signOutForget: false, revokeOpen: false, revokeAck: false,
+  periodDraft: null, monthDay: null, listDay: null, summaryOpen: false, advancedOpen: false, signOutForget: false, revokeOpen: false, revokeAck: false,
 });
 // Cópia do estado inicial da tela, para zerar ao sair.
 const freshUi = { ...uiStore.get() };

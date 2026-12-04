@@ -83,15 +83,16 @@ export function calendarView({ days, selected, today, monthName, onSelect }) {
 }
 
 // Detalhe do dia escolhido, com os atalhos para editar um turno ou lançar outro nesse dia.
-export function dayPanel({ day, ctx }) {
+// titled: false quando o painel abre dentro de uma linha que já diz qual é o dia (Lista).
+export function dayPanel({ day, ctx, titled = true }) {
   const title = `${WEEKDAYS_ABBR[day.weekday]}, ${formatDate(day.date)}`;
   const worked = day.shifts.reduce((sum, r) => sum + (r.end - r.start), 0);
   const total = Math.round(day.paidMinutes) === worked
     ? formatHours(day.paidMinutes)
     : `${formatHours(day.paidMinutes)} (${formatHours(worked)} trabalhadas)`;
 
-  return el('section', { class: 'day-panel', 'aria-labelledby': 'day-panel-title' },
-    el('h3', { id: 'day-panel-title' }, title),
+  return el('section', { class: 'day-panel', ...(titled ? { 'aria-labelledby': 'day-panel-title' } : { 'aria-label': title }) },
+    titled ? el('h3', { id: 'day-panel-title' }, title) : null,
     day.shifts.length === 0
       ? el('p', { class: 'soft' }, 'Sem turnos neste dia.')
       : el('p', {}, `Total do dia: ${total}`, day.vale ? el('span', { class: 'vale' }, ' ✓ vale') : null),

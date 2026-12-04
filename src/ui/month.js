@@ -4,7 +4,7 @@ import { SHIFTS, formatDate, formatTime } from '../validate.js';
 import { calendarView, dayPanel, defaultDay } from './calendar.js';
 import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
-import { formatHours, paidText } from './format.js';
+import { dayLabels, formatHours, formatHoursShort, paidText, shiftLabel } from './format.js';
 import { hrefFor } from './route.js';
 import { summaryStrip } from './summary.js';
 import { subTabs } from './tabs.js';
@@ -21,20 +21,27 @@ const monthLabel = (competence) => {
 };
 
 const dayLabel = (day) => `${WEEKDAYS[day.weekday]} ${formatDate(day.date).slice(0, 5)}`;
-const shiftText = (r) => `${r.shift} ${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity}${r.note ? ` (${r.note})` : ''} · ${paidText(r)}`;
-const valeMark = () => el('span', { class: 'vale' }, '✓ vale');
+// "✓" para o olho, "com vale" para o leitor de tela.
+const valeMark = () => el('span', { class: 'vale' }, el('span', { 'aria-hidden': 'true' }, '✓'), el('span', { class: 'sr-only' }, ' com vale'));
 
-// ---------- Lista: só os dias com turno, por semana ----------
+// ---------- Lista: uma linha por dia com turno; tocar abre os turnos ali mesmo ----------
 
-const dayCard = (day, ctx) => el('li', {}, el('button', {
-  type: 'button',
-  class: ['day-card', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
-  onClick: () => ctx.openDay(day.date),
-  'aria-label': `Abrir ${dayLabel(day)}`,
-},
-el('strong', {}, dayLabel(day)),
-el('span', { class: 'shifts' }, ...day.shifts.map((r) => el('span', { class: 'shift-line' }, shiftText(r)))),
-el('span', { class: 'total' }, formatHours(day.paidMinutes), day.vale ? valeMark() : null)));
+function dayRow(day, ctx) {
+  const open = ctx.ui.state.listDay === day.date;
+  return el('li', {}, el('button', {
+    type: 'button',
+    id: `list-${day.date}`,
+    class: ['day-row', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
+    'aria-expanded': String(open),
+    onClick: () => ctx.ui.set({ listDay: open ? null : day.date }),
+  },
+  el('span', { class: 'when' }, el('strong', {}, dayLabel(day)), ' ',
+    el('span', { class: 'soft' }, plural(day.shifts.length, 'turno', 'turnos'))),
+  el('span', { class: 'total' }, formatHours(day.paidMinutes), ' ', day.vale ? valeMark() : null),
+  el('span', { class: 'what soft' }, dayLabels(day.shifts)),
+  el('span', { class: 'chevron', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
+  open ? dayPanel({ day, ctx, titled: false }) : null);
+}
 
 // Soma da semana (segunda a domingo), só com os dias deste mês.
 function weekHeading(group) {
@@ -51,42 +58,38 @@ function listView(days, ctx) {
     if (index < 0 || day.weekday === 1) weeks.push([day]);
     else weeks[index].push(day);
   }
-  const items = [];
-  for (const week of weeks) {
-    if (!week.some((day) => day.shifts.length)) continue;
-    items.push(weekHeading(week));
-    let empty = 0;
-    const flush = () => {
-      if (empty > 0) items.push(el('li', { class: 'empty-run soft' }, plural(empty, 'dia sem turnos', 'dias sem turnos')));
-      empty = 0;
-    };
-    for (const day of week) {
-      if (day.shifts.length === 0) empty += 1;
-      else { flush(); items.push(dayCard(day, ctx)); }
-    }
-    flush();
-  }
+  const items = weeks.filter((week) => week.some((day) => day.shifts.length))
+    .flatMap((week) => [weekHeading(week), ...week.filter((day) => day.shifts.length).map((day) => dayRow(day, ctx))]);
   if (items.length === 0) return [el('p', { class: 'soft' }, 'Nenhum turno neste mês.')];
   return [el('ul', { class: 'day-list' }, ...items)];
 }
 
-// ---------- Grade: tabela larga, só em tela larga ----------
+// ---------- Grade: tabela dos dias com turno, só em tela larga ----------
 
 function gridView(days, ctx) {
-  const cell = (day, name) => el('td', {}, ...day.byShift[name].map((r) => el('div', {},
-    `${formatTime(r.start)} a ${formatTime(r.end)} · ${r.activity}${r.note ? ` (${r.note})` : ''} · ${paidText(r)}`)));
-  const withVale = days.some((d) => d.vale);
+  const worked = days.filter((day) => day.shifts.length);
+  if (worked.length === 0) return [el('p', { class: 'soft' }, 'Nenhum turno neste mês.')];
+
+  const slot = (r) => el('div', { class: 'slot', title: `${r.activity} · ${paidText(r)}` },
+    el('span', { class: 'time' }, `${formatTime(r.start)}–${formatTime(r.end)}`),
+    el('span', { class: 'what' }, `${shiftLabel(r)} · ${formatHoursShort(r.paid)}`));
+  const cell = (records) => (records.length
+    ? el('td', {}, ...records.map(slot))
+    : el('td', { class: 'none' }, el('span', { 'aria-hidden': 'true' }, '–'), el('span', { class: 'sr-only' }, 'sem turno')));
+
   return [el('div', { class: 'grid-wrap' }, el('table', { class: 'grid' },
-    el('caption', { class: 'soft' }, 'Turnos de cada dia, por período.'),
-    el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total', ...(withVale ? ['Vale'] : []), 'Ações'].map((h) => el('th', { scope: 'col' }, h)))),
-    el('tbody', {}, ...days.map((day) => el('tr', {
+    el('caption', { class: 'soft' }, 'Dias com turno. Toque em uma linha para abrir o dia.'),
+    el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total'].map((h) => el('th', { scope: 'col' }, h)))),
+    // A linha inteira abre o dia; o botão do dia é o caminho do teclado (o clique dele sobe até a linha).
+    el('tbody', {}, ...worked.map((day) => el('tr', {
       class: [day.weekend && 'weekend', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
+      onClick: () => ctx.openDay(day.date),
     },
-    el('th', { scope: 'row' }, dayLabel(day)),
-    ...SHIFTS.map((name) => cell(day, name)),
-    el('td', { class: 'num' }, day.shifts.length ? formatHours(day.paidMinutes) : ''),
-    ...(withVale ? [el('td', {}, day.vale ? valeMark() : '')] : []),
-    el('td', {}, button('Abrir', () => ctx.openDay(day.date), { 'aria-label': `Abrir ${dayLabel(day)}` })))))))];
+    el('th', { scope: 'row' }, el('button', {
+      type: 'button', id: `grid-${day.date}`, class: 'day-link', 'aria-label': `Abrir ${dayLabel(day)}`,
+    }, dayLabel(day))),
+    ...SHIFTS.map((name) => cell(day.byShift[name])),
+    el('td', { class: 'num' }, formatHoursShort(day.paidMinutes), ' ', day.vale ? valeMark() : null))))))];
 }
 
 // ---------- Calendário com o painel do dia ----------

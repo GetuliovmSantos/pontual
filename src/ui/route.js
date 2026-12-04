@@ -1,6 +1,6 @@
 // Rotas por endereço (#/hoje, #/mes/grade, #/ajustes/planilha): voltar e favoritos funcionam.
 export const TABS = Object.freeze({
-  mes: { label: 'Mês', subs: ['calendario', 'lista', 'grade', 'conferencias'] },
+  mes: { label: 'Mês', subs: ['calendario', 'lista', 'grade', 'conferencias', 'consulta'] },
   hoje: { label: 'Hoje', subs: ['turno', 'periodo'] },
   ajustes: { label: 'Ajustes', subs: ['planilha', 'atividades', 'parametros', 'conversao', 'aparencia', 'conta'] },
 });

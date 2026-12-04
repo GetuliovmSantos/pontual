@@ -113,6 +113,13 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .conv-row > button { min-width: 2.75rem; margin-bottom: var(--gap); }
 #c-add { margin-bottom: var(--gap); }
 
+/* Consulta por período: atalhos marcáveis; as quatro sub-abas do Mês cabem no celular. */
+.row.presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); margin-bottom: var(--gap); }
+.presets button[aria-pressed="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
+.range-error { color: var(--danger-fg); font-weight: 600; }
+.page-mes .tabs { gap: 0; flex-wrap: wrap; }
+.page-mes .tabs button { flex: 1 0 auto; padding-left: 0.35rem; padding-right: 0.35rem; font-size: 0.875rem; }
+
 /* Parâmetros: uma linha cada, que abre ao tocar. */
 .param { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 0.5rem; }
 .param > summary { min-height: 2.75rem; padding: 0.75rem 1rem; cursor: pointer; font-weight: 600; }
@@ -297,6 +304,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 @media (min-width: 900px) {
   #app, footer { max-width: 64rem; }
   .bottom-nav a { max-width: 14rem; }
+  .page-mes .tabs { gap: 0.25rem; }
+  .page-mes .tabs button { flex: none; padding-left: 1rem; padding-right: 1rem; font-size: 1rem; }
   .page-ajustes .tabs { display: flex; }
   .page-ajustes .tabs button { padding-left: 1rem; padding-right: 1rem; }
 }
@@ -305,7 +314,7 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 @media (forced-colors: active) {
   .cal-day { border-color: Canvas; }
   .cal-day.today { border-color: CanvasText; border-style: double; border-width: 4px; }
-  .cal-day[aria-pressed="true"], .tabs button[aria-selected="true"], .bottom-nav a[aria-current="page"], .seg input:checked + span {
+  .cal-day[aria-pressed="true"], .presets button[aria-pressed="true"], .tabs button[aria-selected="true"], .bottom-nav a[aria-current="page"], .seg input:checked + span {
     forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight;
   }
   .cal-day[aria-pressed="true"] .num, .cal-day[aria-pressed="true"] .hrs, .cal-day[aria-pressed="true"] .vale-mark { color: HighlightText; }

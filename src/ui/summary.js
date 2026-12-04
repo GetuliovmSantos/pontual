@@ -35,7 +35,7 @@ export function summaryView(state, { prompt = true } = {}) {
       ...(hasMoney ? [
         ...row('Base (horas × valor da hora)', formatMoney(totals.base)),
         ...(params.dsrFator > 0 ? row('DSR (descanso semanal remunerado)', formatMoney(totals.dsr)) : []),
-        ...row('Total bruto (antes dos descontos)', formatMoney(totals.bruto)),
+        ...row('Total bruto aproximado (antes dos descontos)', formatMoney(totals.bruto)),
       ] : []),
       ...(hasVale ? (params.valeValorDia > 0
         ? row('Vale', `${totals.valeDays} dias, ${formatMoney(totals.vale)}`)
@@ -44,7 +44,7 @@ export function summaryView(state, { prompt = true } = {}) {
     hasVale ? el('p', { class: 'hint' }, `Vale nos dias com pelo menos ${formatHours(params.valeMinimoMinutos)} contadas.`) : null,
     prompt && wantsMoney && !hasMoney ? moneyPrompt() : null,
     hasMoney
-      ? el('p', { class: 'hint' }, 'Valores antes de INSS e IR. O pagamento é estimado para o dia 30 do mês seguinte (antecipa se cair em fim de semana) e não considera feriados.')
+      ? el('p', { class: 'hint' }, 'Valores aproximados, antes de INSS e IR. Confira no seu holerite. O pagamento é estimado para o dia 30 do mês seguinte (antecipa se cair em fim de semana) e não considera feriados.')
       : null)];
 }
 
@@ -58,16 +58,21 @@ export function summaryStrip(state, { stats, open = false, onToggle = () => {} }
   const hasVale = params.valeMinimoMinutos > 0;
   const hasMoney = params.valorHora > 0;
   const wantsMoney = params.planejamentoPercentual > 0 || hasVale || params.dsrFator > 0;
+  // O número grande é só o das horas dos turnos: o planejamento vai à parte, para ninguém confundir com o que trabalhou.
+  const hours = totals.salaMinutes + totals.extraMinutes;
   const facts = [plural(stats.shifts, 'turno', 'turnos'), `em ${plural(stats.workedDays, 'dia', 'dias')}`];
   const line = `${facts.join(' ')}${hasVale ? ` · ${plural(stats.valeDays, 'dia com vale', 'dias com vale')}` : ''}`;
 
   return [el('div', { class: 'card strip' },
     el('div', { class: 'big-numbers' },
-      el('div', {}, el('strong', { class: 'big' }, formatHours(totals.totalMinutes)), el('span', { class: 'soft' }, 'total de horas')),
+      el('div', {}, el('strong', { class: 'big' }, formatHours(hours)), el('span', { class: 'soft' }, 'horas')),
       hasMoney
-        ? el('div', {}, el('strong', { class: 'big' }, formatMoney(totals.bruto)), el('span', { class: 'soft' }, 'bruto estimado'))
+        ? el('div', {}, el('strong', { class: 'big' }, `≈ ${formatMoney(totals.bruto)}`), el('span', { class: 'soft' }, 'bruto aproximado'))
         : null),
     el('p', { class: 'strip-line' }, line),
+    totals.planejamentoMinutes > 0
+      ? el('p', { class: 'hint' }, `+ ${formatHours(totals.planejamentoMinutes)} de planejamento${hasMoney ? ', que entra no valor' : ''}. O total com ele está em "Ver detalhes".`)
+      : null,
     wantsMoney && !hasMoney ? moneyPrompt() : null,
     el('details', { open, onToggle: (event) => onToggle(event.target.open) },
       el('summary', { id: 'strip-summary' }, 'Ver detalhes'),

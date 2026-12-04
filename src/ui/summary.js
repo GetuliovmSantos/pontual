@@ -33,16 +33,19 @@ export function summaryView(state, { prompt = true } = {}) {
       ...(hasPlanning ? row('Planejamento', formatHours(totals.planejamentoMinutes)) : []),
       ...row('Total de horas', formatHours(totals.totalMinutes)),
       ...(hasMoney ? [
-        ...row('Base (horas × valor da hora)', formatMoney(totals.base)),
-        ...(params.dsrFator > 0 ? row('DSR (descanso semanal remunerado)', formatMoney(totals.dsr)) : []),
-        ...row('Total bruto aproximado (antes dos descontos)', formatMoney(totals.bruto)),
+        ...row('Base', formatMoney(totals.base)),
+        ...(params.dsrFator > 0 ? row('DSR', formatMoney(totals.dsr)) : []),
+        ...row('Bruto aproximado', formatMoney(totals.bruto)),
       ] : []),
       ...(hasVale ? (params.valeValorDia > 0
         ? row('Vale', `${totals.valeDays} dias, ${formatMoney(totals.vale)}`)
         : row('Dias com vale', String(totals.valeDays))) : []),
-      ...(hasMoney ? row('Pagamento estimado', formatDate(totals.paymentDate)) : [])),
+      ...(hasMoney ? row('Pagamento previsto', formatDate(totals.paymentDate)) : [])),
     hasVale ? el('p', { class: 'hint' }, `Vale nos dias com pelo menos ${formatHours(params.valeMinimoMinutos)} contadas.`) : null,
     prompt && wantsMoney && !hasMoney ? moneyPrompt() : null,
+    hasMoney
+      ? el('p', { class: 'hint' }, `Base: horas × valor da hora.${params.dsrFator > 0 ? ' DSR: descanso semanal remunerado.' : ''} Bruto: antes dos descontos.`)
+      : null,
     hasMoney
       ? el('p', { class: 'hint' }, 'Valores aproximados, antes de INSS e IR. Confira no seu holerite. O pagamento é estimado para o dia 30 do mês seguinte (antecipa se cair em fim de semana) e não considera feriados.')
       : null)];
@@ -71,7 +74,7 @@ export function summaryStrip(state, { stats, open = false, onToggle = () => {} }
         : null),
     el('p', { class: 'strip-line' }, line),
     totals.planejamentoMinutes > 0
-      ? el('p', { class: 'hint' }, `+ ${formatHours(totals.planejamentoMinutes)} de planejamento${hasMoney ? ', que entra no valor' : ''}. O total com ele está em "Ver detalhes".`)
+      ? el('p', { class: 'hint' }, `+ ${formatHours(totals.planejamentoMinutes)} de planejamento${hasMoney ? ' (entra no valor)' : ''}`)
       : null,
     wantsMoney && !hasMoney ? moneyPrompt() : null,
     el('details', { open, onToggle: (event) => onToggle(event.target.open) },

@@ -20,8 +20,8 @@ test('uma só duração quando contam como foram trabalhadas', () => {
 });
 
 test('duas durações e o motivo quando diferem', () => {
-  assert.equal(paidText({ start: 430, end: 750, paid: 360, reason: 'conversao' }), '5 h 20 min trabalhadas, contam como 6 h (tabela de conversão de aula)');
-  assert.equal(paidText({ start: 1080, end: 1260, paid: 240, reason: 'noite' }), '3 h trabalhadas, contam como 4 h (hora-aula noturna)');
+  assert.equal(paidText({ start: 430, end: 750, paid: 360, reason: 'conversao' }), '5 h 20 min, conta como 6 h');
+  assert.equal(paidText({ start: 1080, end: 1260, paid: 240, reason: 'noite' }), '3 h, conta como 4 h');
 });
 
 test('turno em pouco espaço usa a turma; sem ela, ou com a observação automática do período, a atividade', () => {

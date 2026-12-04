@@ -179,7 +179,10 @@ function paramCard(ctx, fieldDef, rows, today) {
       ...['Sim', 'Não'].map((label) => el('option', { value: label, selected: formatParam('boolean', current) === label }, label)))
     : el('input', { id: `p-${fieldDef.key}`, name: 'value', type: 'text', inputmode: 'decimal', value: formatParam(fieldDef.kind, current) });
 
-  return el('form', {
+  // Recolhido numa linha com o valor de hoje; o que está aberto sobrevive ao redesenho.
+  const { ui } = ctx;
+  const summary = `${fieldDef.label}: ${since ? formatParam(fieldDef.kind, since.value) : 'sem valor'}`;
+  const body = el('form', {
     novalidate: true,
     onSubmit: (event) => {
       event.preventDefault();
@@ -187,13 +190,18 @@ function paramCard(ctx, fieldDef, rows, today) {
       controller.saveParam({ key: fieldDef.key, text: form.value.value, date: form.date.value });
     },
   }, el('fieldset', { disabled: settings.status === 'saving' },
-    el('legend', {}, fieldDef.label),
+    el('legend', { class: 'sr-only' }, fieldDef.label),
     el('p', { class: 'soft' }, since ? `Hoje vale ${formatParam(fieldDef.kind, since.value)}, desde ${formatDate(since.date)}.` : 'Ainda sem valor definido (vale zero).'),
     field(`p-${fieldDef.key}`, 'Novo valor', control, fieldDef.help),
     field(`pd-${fieldDef.key}`, 'Começa a valer em', el('input', { id: `pd-${fieldDef.key}`, name: 'date', type: 'date', value: `${today.slice(0, 8)}01` }), 'Para valer o mês inteiro, deixe o dia 1.'),
     el('button', { type: 'submit', id: `ps-${fieldDef.key}` }, 'Salvar'),
     history.length > 0 ? el('details', {}, el('summary', { id: `hist-${fieldDef.key}` }, 'Histórico'),
       el('ul', {}, ...history.map((h) => el('li', {}, `${formatDate(h.date)}: ${formatParam(fieldDef.kind, h.value)}`)))) : null));
+
+  return el('details', {
+    class: 'param', open: ui.state.openParams?.[fieldDef.key] === true,
+    onToggle: (event) => ui.quiet({ openParams: { ...ui.state.openParams, [fieldDef.key]: event.target.open } }),
+  }, el('summary', { id: `pt-${fieldDef.key}` }, summary), body);
 }
 
 function paramsTab(ctx) {
@@ -225,7 +233,7 @@ function conversionTab(ctx) {
 
   return [
     ...feedback(ctx),
-    el('p', { class: 'soft' }, 'Só vale para atividades do tipo Sala. Duração fora da tabela é paga como foi. Durações no formato H:MM.'),
+    el('p', { class: 'soft' }, 'Só vale para atividades de aula em sala. Duração fora da tabela é paga como foi. Durações no formato H:MM.'),
     el('form', {
       novalidate: true,
       onSubmit: (event) => {
@@ -236,14 +244,14 @@ function conversionTab(ctx) {
       },
     }, el('fieldset', { disabled: busy },
       el('legend', {}, 'Tabela de conversão'),
-      ...draft.map((row, index) => el('div', { class: 'row' },
+      ...draft.map((row, index) => el('div', { class: 'cols conv-row' },
         field(`c-real-${index}`, 'Duração real', el('input', {
           id: `c-real-${index}`, type: 'text', value: row.real, placeholder: '5:20', onInput: (e) => { row.real = e.target.value; },
         })),
         field(`c-paid-${index}`, 'Paga como', el('input', {
           id: `c-paid-${index}`, type: 'text', value: row.paid, placeholder: '6:00', onInput: (e) => { row.paid = e.target.value; },
         })),
-        button('Remover', () => {
+        button('✕', () => {
           requestFocus('c-add');
           ui.set({ conversionDraft: draft.filter((_, i) => i !== index) });
         }, { id: `c-remove-${index}`, 'aria-label': `Remover linha ${index + 1}` }))),

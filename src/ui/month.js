@@ -137,9 +137,9 @@ export function monthView(ctx) {
 
   return [
     el('div', { class: 'month-nav' },
-      button('‹ Anterior', () => controller.setMonth(shiftCompetence(state.month, -1)), { id: 'month-prev', 'aria-label': 'Mês anterior' }),
+      button('‹', () => controller.setMonth(shiftCompetence(state.month, -1)), { id: 'month-prev', 'aria-label': 'Mês anterior' }),
       el('strong', {}, monthLabel(state.month)),
-      button('Próximo ›', () => controller.setMonth(shiftCompetence(state.month, 1)), { id: 'month-next', 'aria-label': 'Próximo mês' })),
+      button('›', () => controller.setMonth(shiftCompetence(state.month, 1)), { id: 'month-next', 'aria-label': 'Próximo mês' })),
     // O botão some depois do clique: o foco vai para o navegador de mês.
     state.month === current ? null : button('Voltar para este mês', () => {
       requestFocus('month-prev');

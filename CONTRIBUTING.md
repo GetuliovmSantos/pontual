@@ -30,9 +30,9 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
 
 ## Versões e releases
 
-- Antes da primeira release, o app usa `0.1.0-beta.N`. **Todo PR que muda o app** (`src/`, `assets/`, `index.html`,
-  `privacy.html`) sobe a versão: `APP_VERSION` e `APP_UPDATED` em `src/config.js` e a `version` do `package.json`. O rodapé do
-  app mostra "vX · atualizado em dd/mm/aaaa", e o CI (`scripts/check-version.mjs`) reprova o PR que esquecer.
+- **Todo PR que muda o app** (`src/`, `assets/`, `index.html`, `privacy.html`) sobe a versão
+  (`X.Y.Z-beta.N` até a release): `APP_VERSION` e `APP_UPDATED` em `src/config.js` e a `version` do `package.json`. O
+  rodapé do app mostra "vX · atualizado em dd/mm/aaaa", e o CI (`scripts/check-version.mjs`) reprova o PR que esquecer.
   Mudança só em docs, testes ou CI não precisa.
 - `MAJOR.MINOR.PATCH`, começando em `0.1.0`. PATCH: correções. MINOR: funcionalidades compatíveis.
   MAJOR: mudança de esquema que exige migração da planilha do usuário.

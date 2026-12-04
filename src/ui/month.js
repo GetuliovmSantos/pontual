@@ -78,13 +78,16 @@ function gridView(days, ctx) {
     : el('td', { class: 'none' }, el('span', { 'aria-hidden': 'true' }, '–'), el('span', { class: 'sr-only' }, 'sem turno')));
 
   return [el('div', { class: 'grid-wrap' }, el('table', { class: 'grid' },
-    el('caption', { class: 'soft' }, 'Dias com turno. Toque no dia para abrir.'),
+    el('caption', { class: 'soft' }, 'Dias com turno. Toque em uma linha para abrir o dia.'),
     el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total'].map((h) => el('th', { scope: 'col' }, h)))),
+    // A linha inteira abre o dia; o botão do dia é o caminho do teclado (o clique dele sobe até a linha).
     el('tbody', {}, ...worked.map((day) => el('tr', {
       class: [day.weekend && 'weekend', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
+      onClick: () => ctx.openDay(day.date),
     },
-    el('th', { scope: 'row' }, button(dayLabel(day), () => ctx.openDay(day.date),
-      { id: `grid-${day.date}`, class: 'day-link', 'aria-label': `Abrir ${dayLabel(day)}` })),
+    el('th', { scope: 'row' }, el('button', {
+      type: 'button', id: `grid-${day.date}`, class: 'day-link', 'aria-label': `Abrir ${dayLabel(day)}`,
+    }, dayLabel(day))),
     ...SHIFTS.map((name) => cell(day.byShift[name])),
     el('td', { class: 'num' }, formatHoursShort(day.paidMinutes), ' ', day.vale ? valeMark() : null))))))];
 }

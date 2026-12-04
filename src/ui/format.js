@@ -28,8 +28,8 @@ export function paidText(record) {
 // A observação automática dos períodos ("Período 04/01 a 15/01") não é nome de turma.
 export const shiftLabel = (record) => (record.note && !/^Período \d/.test(record.note) ? record.note : record.activity);
 
-// Nomes dos turnos de um dia, sem repetir: "Turma X, Turma Y".
-export const dayLabels = (shifts) => [...new Set(shifts.map(shiftLabel))].join(', ');
+// Nomes dos turnos de um dia, sem repetir. A barra separa porque o próprio nome pode ter vírgula.
+export const dayLabels = (shifts) => [...new Set(shifts.map(shiftLabel))].join(' | ');
 
 // Formato curto para espaços apertados (células do calendário): "8h20", "6h", "45min".
 export function formatHoursShort(minutes) {

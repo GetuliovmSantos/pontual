@@ -32,6 +32,7 @@ test('turno em pouco espaço usa a turma; sem ela, ou com a observação automá
 
 test('nomes do dia não se repetem', () => {
   const shifts = [{ activity: 'Evento', note: '' }, { activity: 'Evento', note: '' }, { activity: 'Aula', note: 'Turma X' }];
-  assert.equal(dayLabels(shifts), 'Evento, Turma X');
+  assert.equal(dayLabels(shifts), 'Evento | Turma X');
+  assert.equal(dayLabels([{ activity: 'Aula', note: 'substituição, ADM' }, { activity: 'Aula', note: 'banco de dados' }]), 'substituição, ADM | banco de dados');
 });
 

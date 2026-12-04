@@ -206,6 +206,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .grid .slot .time { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .grid .slot .what { display: block; font-size: 0.8rem; color: var(--text-soft); overflow-wrap: anywhere; }
 .grid td.none { color: var(--text-soft); }
+.grid tbody tr { cursor: pointer; }
+.grid tbody tr:hover { outline: 2px solid var(--primary); outline-offset: -2px; }
 .grid tr.weekend td { background: var(--weekend-bg); }
 .grid tr.today td { background: var(--today-bg); }
 .grid td.num { text-align: right; font-variant-numeric: tabular-nums; }

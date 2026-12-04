@@ -5,6 +5,7 @@ import { calendarView, dayPanel, defaultDay } from './calendar.js';
 import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
 import { dayLabels, formatHours, formatHoursShort, paidText, shiftLabel } from './format.js';
+import { rangeView } from './range.js';
 import { hrefFor } from './route.js';
 import { summaryStrip } from './summary.js';
 import { requestFocus, subTabs } from './tabs.js';
@@ -125,7 +126,10 @@ export function monthView(ctx) {
     lista: () => listView(days, ctx),
     grade: () => gridView(days, ctx),
     conferencias: () => checksView(items),
+    consulta: () => rangeView(ctx, dayRow),
   }[ctx.route.sub]();
+  // A consulta tem as próprias datas: o navegador de mês e o resumo do mês não se aplicam a ela.
+  const byMonth = ctx.route.sub !== 'consulta';
 
   // A grade é uma tabela larga: só aparece como opção em tela larga (a rota continua válida).
   const tabs = [
@@ -133,23 +137,24 @@ export function monthView(ctx) {
     { id: 'lista', label: 'Lista' },
     ...(ctx.wide() || ctx.route.sub === 'grade' ? [{ id: 'grade', label: 'Grade' }] : []),
     { id: 'conferencias', label: items.length ? `Conferências (${items.length})` : 'Conferências' },
+    { id: 'consulta', label: 'Consulta' },
   ];
 
   return [
-    el('div', { class: 'month-nav' },
+    byMonth && el('div', { class: 'month-nav' },
       button('‹', () => controller.setMonth(shiftCompetence(state.month, -1)), { id: 'month-prev', 'aria-label': 'Mês anterior' }),
       el('strong', {}, monthLabel(state.month)),
       button('›', () => controller.setMonth(shiftCompetence(state.month, 1)), { id: 'month-next', 'aria-label': 'Próximo mês' })),
     // O botão some depois do clique: o foco vai para o navegador de mês.
-    state.month === current ? null : button('Voltar para este mês', () => {
+    !byMonth || state.month === current ? null : button('Voltar para este mês', () => {
       requestFocus('month-prev');
       controller.setMonth(current);
     }, { id: 'month-current' }),
-    ...summaryStrip(state, {
+    ...(byMonth ? summaryStrip(state, {
       stats: monthStats(days),
       open: ctx.ui.state.summaryOpen === true,
       onToggle: (open) => ctx.ui.quiet({ summaryOpen: open }),
-    }),
+    }) : []),
     ...subTabs({
       id: 'mes',
       label: 'Visões do mês',
@@ -160,5 +165,5 @@ export function monthView(ctx) {
     }),
     busy ? el('p', { 'data-announce': true, class: 'soft' }, 'Atualizando…') : null,
     el('a', { href: hrefFor('hoje'), id: 'go-launch' }, 'Lançar um turno'),
-  ];
+  ].filter(Boolean);
 }

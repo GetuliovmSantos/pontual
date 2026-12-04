@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Adicionado
+- Mês > Consulta: horas, bruto aproximado, vales e dias entre duas datas quaisquer, com atalhos de semana, mês e
+  quinzena e filtro por turma ou atividade.
 - Telas mais enxutas no celular: topo compacto, navegador de mês em uma linha, textos mais curtos, dias da semana em
   sete botões, sub-abas dos Ajustes em grade e parâmetros recolhidos em uma linha cada.
 - Aviso de versão nova, com o botão "Atualizar": o app confere ao abrir, ao voltar para a aba e a cada 30 minutos.

@@ -160,6 +160,26 @@ export function monthTotals(records, paramRows, conversionRows, competence) {
   };
 }
 
+// Totais entre duas datas, inclusive. Cada mês do intervalo é calculado como no resumo mensal (planejamento, valor da
+// hora do dia 1º e DSR), só com os turnos do intervalo, e as partes são somadas.
+export function rangeTotals(records, paramRows, conversionRows, from, to) {
+  const inRange = records.filter((r) => r.date >= from && r.date <= to);
+  const months = [...new Set(inRange.map((r) => competenceOf(r.date)))].sort()
+    .map((competence) => monthTotals(inRange, paramRows, conversionRows, competence));
+  const sum = (key) => months.reduce((total, month) => total + month[key], 0);
+
+  return {
+    shifts: sum('shifts'),
+    workedDays: new Set(inRange.map((r) => r.date)).size,
+    hoursMinutes: sum('salaMinutes') + sum('extraMinutes'),
+    planejamentoMinutes: sum('planejamentoMinutes'),
+    bruto: sum('bruto'),
+    valeDays: sum('valeDays'),
+    // Algum mês com turnos está sem valor da hora: o bruto não conta as horas dele.
+    missingRate: months.some((month) => !(month.valorHora > 0)),
+  };
+}
+
 // Totais de um dia, para conferência rápida na tela.
 export function dayTotals(records, paramRows, conversionRows, date) {
   const paid = withPaidMinutes(records.filter((r) => r.date === date), paramRows, conversionRows);

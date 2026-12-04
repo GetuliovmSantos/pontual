@@ -14,6 +14,17 @@ export const takePendingFocus = () => {
 
 const NEXT_KEY = { ArrowRight: 1, ArrowLeft: -1 };
 
+// Em tela estreita a barra de sub-abas rola: mantém a escolhida à vista, sem mexer na rolagem da página.
+export function revealActiveTab(root) {
+  const tab = root.querySelector('.tabs [aria-selected="true"]');
+  if (!tab) return;
+  const list = tab.parentElement;
+  const inner = tab.getBoundingClientRect();
+  const outer = list.getBoundingClientRect();
+  if (inner.right > outer.right) list.scrollLeft += inner.right - outer.right;
+  else if (inner.left < outer.left) list.scrollLeft -= outer.left - inner.left;
+}
+
 export function subTabs({ id, label, tabs, active, onSelect, content }) {
   const tabId = (tab) => `${id}-tab-${tab}`;
   const panelId = `${id}-panel`;
@@ -26,7 +37,8 @@ export function subTabs({ id, label, tabs, active, onSelect, content }) {
     if (target === null) return;
     event.preventDefault();
     pendingFocus = tabId(tabs[target].id);
-    onSelect(tabs[target].id);
+    // Passear pelas abas com as setas não deve encher o histórico do navegador.
+    onSelect(tabs[target].id, { replace: true });
   }
 
   const list = el('div', { class: 'tabs', role: 'tablist', 'aria-label': label },

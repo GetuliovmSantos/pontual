@@ -102,7 +102,7 @@ export function dayPanel({ day, ctx, titled = true }) {
         el('strong', {}, `${r.shift}, ${when}`),
         el('div', {}, `${r.activity}${r.note ? ` (${r.note})` : ''} · ${paidText(r)}`),
         el('div', { class: 'actions' },
-          button('Editar', () => ctx.editRecord(r.id, day.date), { 'aria-label': `Editar ${r.shift}, ${when}` })));
+          button('Editar', () => ctx.editRecord(r.id, day.date), { id: `edit-day-${r.id}`, 'aria-label': `Editar ${r.shift}, ${when}` })));
     })),
-    button('+ Lançar neste dia', () => ctx.openDay(day.date), { class: 'btn-primary btn-wide' }));
+    button('+ Lançar neste dia', () => ctx.openDay(day.date), { id: `add-day-${day.date}`, class: 'btn-primary btn-wide' }));
 }

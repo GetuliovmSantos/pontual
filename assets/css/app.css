@@ -1,7 +1,11 @@
 /* Componentes do Pontual. Mobile primeiro; a grade do mês aparece em telas largas. */
 * { box-sizing: border-box; }
 
-html { background: var(--bg); }
+/* scroll-padding: o que recebe o foco não fica escondido atrás da barra de baixo. */
+html { background: var(--bg); scroll-padding-bottom: 6rem; }
+
+.skip { position: absolute; left: -999rem; top: 0.5rem; z-index: 20; padding: 0.75rem 1rem; background: var(--surface); border-radius: var(--radius); }
+.skip:focus { left: 0.5rem; }
 
 body {
   margin: 0;
@@ -19,7 +23,7 @@ body {
 }
 
 h1 { font-size: 1.5rem; margin: 0 0 1rem; color: var(--primary); }
-h2 { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
+h2, .section-title { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
 a { color: var(--primary); }
 .soft { color: var(--text-soft); }
 
@@ -266,6 +270,16 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 @media (min-width: 900px) {
   #app, footer { max-width: 64rem; }
   .bottom-nav a { max-width: 14rem; }
+}
+
+/* Alto contraste do sistema: o escolhido continua marcado, sem depender das cores do app. */
+@media (forced-colors: active) {
+  .cal-day { border-color: Canvas; }
+  .cal-day.today { border-color: CanvasText; border-style: double; border-width: 4px; }
+  .cal-day[aria-pressed="true"], .tabs button[aria-selected="true"], .bottom-nav a[aria-current="page"], .seg input:checked + span {
+    forced-color-adjust: none; color: HighlightText; background: Highlight; border-color: Highlight;
+  }
+  .cal-day[aria-pressed="true"] .num, .cal-day[aria-pressed="true"] .hrs, .cal-day[aria-pressed="true"] .vale-mark { color: HighlightText; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

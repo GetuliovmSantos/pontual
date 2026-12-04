@@ -70,6 +70,6 @@ export function summaryStrip(state, { stats, open = false, onToggle = () => {} }
     el('p', { class: 'strip-line' }, line),
     wantsMoney && !hasMoney ? moneyPrompt() : null,
     el('details', { open, onToggle: (event) => onToggle(event.target.open) },
-      el('summary', {}, 'Ver detalhes'),
+      el('summary', { id: 'strip-summary' }, 'Ver detalhes'),
       ...summaryView(state, { prompt: false })))];
 }

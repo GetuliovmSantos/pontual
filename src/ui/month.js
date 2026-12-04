@@ -7,7 +7,7 @@ import { el } from './dom.js';
 import { dayLabels, formatHours, formatHoursShort, paidText, shiftLabel } from './format.js';
 import { hrefFor } from './route.js';
 import { summaryStrip } from './summary.js';
-import { subTabs } from './tabs.js';
+import { requestFocus, subTabs } from './tabs.js';
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
@@ -37,7 +37,9 @@ function dayRow(day, ctx) {
   },
   el('span', { class: 'when' }, el('strong', {}, dayLabel(day)), ' ',
     el('span', { class: 'soft' }, plural(day.shifts.length, 'turno', 'turnos'))),
+  ' ',
   el('span', { class: 'total' }, formatHours(day.paidMinutes), ' ', day.vale ? valeMark() : null),
+  ' ',
   el('span', { class: 'what soft' }, dayLabels(day.shifts)),
   el('span', { class: 'chevron', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
   open ? dayPanel({ day, ctx, titled: false }) : null);
@@ -77,7 +79,8 @@ function gridView(days, ctx) {
     ? el('td', {}, ...records.map(slot))
     : el('td', { class: 'none' }, el('span', { 'aria-hidden': 'true' }, '–'), el('span', { class: 'sr-only' }, 'sem turno')));
 
-  return [el('div', { class: 'grid-wrap' }, el('table', { class: 'grid' },
+  // Região com nome e foco: quem usa teclado consegue rolar a tabela para os lados.
+  return [el('div', { class: 'grid-wrap', id: 'grid-region', tabindex: '0', role: 'region', 'aria-label': 'Grade do mês' }, el('table', { class: 'grid' },
     el('caption', { class: 'soft' }, 'Dias com turno. Toque em uma linha para abrir o dia.'),
     el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total'].map((h) => el('th', { scope: 'col' }, h)))),
     // A linha inteira abre o dia; o botão do dia é o caminho do teclado (o clique dele sobe até a linha).
@@ -110,7 +113,7 @@ function calendarTab(days, state, ctx) {
 export function monthView(ctx) {
   const state = ctx.records.state;
   const controller = ctx.records.controller;
-  if (!state.loaded) return [el('p', { role: 'status' }, 'Carregando seus registros…')];
+  if (!state.loaded) return [el('p', { 'data-announce': true }, 'Carregando seus registros…')];
 
   const current = ctx.today().slice(0, 7);
   const days = monthDays(state.records, state.params, state.conversion, state.month);
@@ -134,10 +137,14 @@ export function monthView(ctx) {
 
   return [
     el('div', { class: 'month-nav' },
-      button('‹ Anterior', () => controller.setMonth(shiftCompetence(state.month, -1)), { 'aria-label': 'Mês anterior' }),
+      button('‹ Anterior', () => controller.setMonth(shiftCompetence(state.month, -1)), { id: 'month-prev', 'aria-label': 'Mês anterior' }),
       el('strong', {}, monthLabel(state.month)),
-      button('Próximo ›', () => controller.setMonth(shiftCompetence(state.month, 1)), { 'aria-label': 'Próximo mês' })),
-    state.month === current ? null : button('Voltar para este mês', () => controller.setMonth(current)),
+      button('Próximo ›', () => controller.setMonth(shiftCompetence(state.month, 1)), { id: 'month-next', 'aria-label': 'Próximo mês' })),
+    // O botão some depois do clique: o foco vai para o navegador de mês.
+    state.month === current ? null : button('Voltar para este mês', () => {
+      requestFocus('month-prev');
+      controller.setMonth(current);
+    }, { id: 'month-current' }),
     ...summaryStrip(state, {
       stats: monthStats(days),
       open: ctx.ui.state.summaryOpen === true,
@@ -148,10 +155,10 @@ export function monthView(ctx) {
       label: 'Visões do mês',
       tabs,
       active: ctx.route.sub,
-      onSelect: (sub) => ctx.navigate('mes', sub),
+      onSelect: (sub, options) => ctx.navigate('mes', sub, options),
       content,
     }),
-    busy ? el('p', { role: 'status', class: 'soft' }, 'Atualizando…') : null,
-    el('a', { href: hrefFor('hoje') }, 'Lançar um turno'),
+    busy ? el('p', { 'data-announce': true, class: 'soft' }, 'Atualizando…') : null,
+    el('a', { href: hrefFor('hoje'), id: 'go-launch' }, 'Lançar um turno'),
   ];
 }

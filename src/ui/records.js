@@ -1,10 +1,12 @@
 // Aba Hoje: formulário do turno e turnos do dia.
 import { dayTotals, weekTotals, withPaidMinutes } from '../calc.js';
-import { SHIFTS, formatDate, formatTime } from '../validate.js';
+import { SHIFTS, formatDate, formatTime, isValidDate, parseTime } from '../validate.js';
+import { announcer } from './announce.js';
 import { el } from './dom.js';
 import { formatHours, paidText, typeLabel } from './format.js';
 import { hrefFor } from './route.js';
-import { notice } from './notice.js';
+import { notice, validationNotice } from './notice.js';
+import { requestFocus } from './tabs.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
 const field = (id, label, control) => el('div', { class: 'field' }, el('label', { for: id }, label), control);
@@ -12,18 +14,35 @@ const option = (value, selected) => el('option', { value, selected: value === se
 
 function shiftChoice(draft, controller) {
   return el('fieldset', { class: 'seg' }, el('legend', {}, 'Turno'),
-    ...SHIFTS.map((name) => el('label', {},
+    ...SHIFTS.map((name, index) => el('label', {},
       el('input', {
-        type: 'radio', name: 'shift', value: name, checked: draft.shift === name,
+        type: 'radio', id: `f-shift-${index}`, name: 'shift', value: name, checked: draft.shift === name,
         onChange: () => controller.change('shift', name),
       }),
       el('span', {}, name))));
 }
 
+// Com erro na tela, marca os campos que dá para apontar com certeza.
+function invalidFields(state, draft) {
+  if (state.errors.length === 0) return {};
+  const start = parseTime(draft.start);
+  const end = parseTime(draft.end);
+  const wrong = {
+    'f-date': !isValidDate(draft.date),
+    'f-start': start === null,
+    'f-end': end === null || (start !== null && end <= start),
+    'f-activity': !draft.activity,
+  };
+  return Object.fromEntries(Object.entries(wrong).filter(([, bad]) => bad)
+    .map(([id]) => [id, { 'aria-invalid': 'true', 'aria-describedby': 'f-errors' }]));
+}
+
 function form(state, controller) {
   const draft = controller.getDraft();
+  const invalid = invalidFields(state, draft);
+  const noLast = state.records.length === 0;
   const text = (id, label, type, name, props = {}) => field(id, label, el('input', {
-    id, type, value: draft[name], onInput: (e) => controller.change(name, e.target.value), ...props,
+    id, type, value: draft[name], onInput: (e) => controller.change(name, e.target.value), ...invalid[id], ...props,
   }));
 
   const names = state.activities.filter((a) => a.active).map((a) => a.name);
@@ -41,34 +60,44 @@ function form(state, controller) {
     el('fieldset', { disabled: state.status !== 'idle' },
       el('legend', {}, state.editingId ? 'Editar turno' : 'Novo turno'),
       field('f-date', 'Data', el('input', {
-        id: 'f-date', type: 'date', value: draft.date, onChange: (e) => controller.changeDate(e.target.value),
+        id: 'f-date', type: 'date', value: draft.date, onChange: (e) => controller.changeDate(e.target.value), ...invalid['f-date'],
       })),
       start,
       text('f-end', 'Saída', 'time', 'end'),
       shiftChoice(draft, controller),
       field('f-activity', 'Atividade', el('select', {
-        id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value),
+        id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value), ...invalid['f-activity'],
       }, ...names.map((name) => option(name, draft.activity)))),
       text('f-note', 'Turma ou local (opcional)', 'text', 'note', { maxlength: 500 }),
       el('div', { class: 'row' },
         el('button', { type: 'submit', id: 'f-save' }, state.status === 'saving' ? 'Salvando…' : 'Salvar'),
+        // O mesmo id nos dois: depois de cancelar, o foco fica no botão que entra no lugar.
         state.editingId
-          ? button('Cancelar edição', () => controller.cancel())
-          : button('Repetir último turno', () => controller.repeatLast(), { disabled: state.records.length === 0 }))));
+          ? button('Cancelar edição', () => controller.cancel(), { id: 'f-second' })
+          : button('Repetir último turno', () => controller.repeatLast(), {
+            id: 'f-second', disabled: noLast, 'aria-describedby': noLast ? 'f-second-why' : null,
+          })),
+      !state.editingId && noLast ? el('p', { class: 'hint', id: 'f-second-why' }, '"Repetir último turno" funciona depois do primeiro lançamento.') : null));
 }
 
 function item(record, state, controller) {
   const busy = state.status !== 'idle';
   const label = `${record.shift}, ${formatTime(record.start)} a ${formatTime(record.end)}`;
+  // Os botões trocam de lugar: o foco acompanha o que entra.
+  const go = (id, action) => () => {
+    requestFocus(id);
+    action();
+  };
+  const question = `ask-${record.id}`;
   const actions = state.confirmingId === record.id
     ? [
-      el('span', {}, `Excluir o registro de ${formatTime(record.start)} a ${formatTime(record.end)} (${record.activity})?`),
-      button('Sim, excluir', () => controller.remove(record.id), { disabled: busy, class: 'btn-danger' }),
-      button('Não', () => controller.askRemove(null), { disabled: busy }),
+      el('span', { id: question }, `Excluir o registro de ${formatTime(record.start)} a ${formatTime(record.end)} (${record.activity})?`),
+      button('Sim, excluir', go('day-title', () => controller.remove(record.id)), { id: `yes-${record.id}`, disabled: busy, class: 'btn-danger' }),
+      button('Não', go(`del-${record.id}`, () => controller.askRemove(null)), { id: `no-${record.id}`, disabled: busy, 'aria-describedby': question }),
     ]
     : [
-      button('Editar', () => controller.edit(record.id), { disabled: busy, 'aria-label': `Editar ${label}` }),
-      button('Excluir', () => controller.askRemove(record.id), { disabled: busy, 'aria-label': `Excluir ${label}` }),
+      button('Editar', () => controller.edit(record.id), { id: `edit-${record.id}`, disabled: busy, 'aria-label': `Editar ${label}` }),
+      button('Excluir', go(`no-${record.id}`, () => controller.askRemove(record.id)), { id: `del-${record.id}`, disabled: busy, 'aria-label': `Excluir ${label}` }),
     ];
   return el('li', { class: 'record' },
     el('strong', {}, label),
@@ -88,8 +117,8 @@ export function todayView(ctx) {
   if (!state.loaded) {
     return [state.failure
       ? notice('error', state.failure.text, el('div', { class: 'row' },
-        button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry())))
-      : el('p', { role: 'status' }, 'Carregando seus registros…')];
+        button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'rec-retry' })))
+      : el('p', { 'data-announce': true }, 'Carregando seus registros…')];
   }
 
   const day = withPaidMinutes(state.records.filter((r) => r.date === state.date), state.params, state.conversion)
@@ -103,22 +132,22 @@ export function todayView(ctx) {
     !state.activities.some((a) => a.active)
       && notice('warning', 'Nenhuma atividade ativa. Cadastre uma em Ajustes > Atividades e volte aqui.'),
     form(state, controller),
-    state.errors.length > 0
-      && notice('error', 'Corrija antes de salvar:', el('ul', {}, ...state.errors.map((text) => el('li', {}, text)))),
+    state.errors.length > 0 && validationNotice('Corrija antes de salvar:', state.errors),
     state.failure
       && notice('error', state.failure.text, el('div', { class: 'row' },
-        button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry()))),
+        button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'rec-retry' }))),
     ...state.warnings.map((text) => notice('warning', text)),
     state.message && notice('success', state.message),
-    state.status === 'removing' && el('p', { role: 'status' }, 'Excluindo…'),
-    el('h2', {}, `Turnos de ${formatDate(state.date)}`),
+    state.status === 'removing' && el('p', { 'data-announce': true }, 'Excluindo…'),
+    el('h3', { class: 'section-title', id: 'day-title', tabindex: '-1' }, `Turnos de ${formatDate(state.date)}`),
     day.length
       ? el('ul', { class: 'records' }, ...day.map((record) => item(record, state, controller)))
       : el('p', {}, 'Nenhum turno neste dia.'),
     day.length > 0 && el('p', {}, `Total do dia: ${countedText(total.paidMinutes, day.reduce((sum, r) => sum + (r.end - r.start), 0))}${total.vale ? ', com vale' : ''}.`),
     week.shifts > 0 && el('p', {}, `Semana de ${formatDate(week.from).slice(0, 5)} a ${formatDate(week.to).slice(0, 5)}: ${countedText(week.paidMinutes, week.workedMinutes)}.`),
     el('div', { class: 'row' },
-      button('Atualizar da planilha', () => controller.load(), { disabled: state.status !== 'idle' }),
-      el('a', { href: hrefFor('mes') }, 'Ver o mês')),
+      button('Atualizar da planilha', () => controller.load().then((ok) => { if (ok) announcer.say('Atualizado.'); }),
+        { id: 'rec-reload', disabled: state.status !== 'idle' }),
+      el('a', { href: hrefFor('mes'), id: 'see-month' }, 'Ver o mês')),
   ];
 }

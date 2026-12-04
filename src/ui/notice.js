@@ -3,8 +3,9 @@ import { el } from './dom.js';
 
 const KINDS = {
   error: { symbol: '✕', label: 'Erro', role: 'alert' },
-  warning: { symbol: '⚠', label: 'Atenção', role: 'status' },
-  success: { symbol: '✓', label: 'Pronto', role: 'status' },
+  // Sem role: quem anuncia é a região fixa (announce.js), uma vez só.
+  warning: { symbol: '⚠', label: 'Atenção' },
+  success: { symbol: '✓', label: 'Pronto' },
 };
 
 export function notice(kind, ...children) {
@@ -12,6 +13,18 @@ export function notice(kind, ...children) {
   return el('div', { class: `notice notice-${kind}`, role },
     el('p', {}, el('strong', {}, `${symbol} ${label}: `), children[0]),
     ...children.slice(1));
+}
+
+const shownErrors = new WeakSet();
+
+// Erros de preenchimento. Quando a lista é nova, a tela leva o foco até ela (data-fresh).
+export function validationNotice(title, errors) {
+  const node = notice('error', title, el('ul', {}, ...errors.map((text) => el('li', {}, text))));
+  node.id = 'f-errors';
+  node.setAttribute('tabindex', '-1');
+  if (!shownErrors.has(errors)) node.setAttribute('data-fresh', '');
+  shownErrors.add(errors);
+  return node;
 }
 
 // Lista de itens de conferência ({ level, text }) como avisos.

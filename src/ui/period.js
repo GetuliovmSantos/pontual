@@ -1,13 +1,16 @@
 // Sub-aba Período (em Hoje): formulário, prévia dia a dia e períodos já lançados.
-import { SHIFTS, formatDate } from '../validate.js';
+import { SHIFTS, formatDate, isValidDate, parseTime } from '../validate.js';
 import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../period.js';
 import { el } from './dom.js';
 import { formatHours } from './format.js';
-import { notice } from './notice.js';
+import { notice, validationNotice } from './notice.js';
+import { requestFocus } from './tabs.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
-const field = (id, label, control, help) => el('div', { class: 'field' },
-  el('label', { for: id }, label), control, help ? el('span', { class: 'hint' }, help) : null);
+const field = (id, label, control, help) => {
+  if (help) control.setAttribute('aria-describedby', `${id}-help`);
+  return el('div', { class: 'field' }, el('label', { for: id }, label), control, help ? el('span', { class: 'hint', id: `${id}-help` }, help) : null);
+};
 
 // De segunda a domingo, como a pessoa pensa na semana.
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -23,11 +26,11 @@ function newDraft(ctx) {
 function feedback(ctx) {
   const { state, controller } = ctx.periods;
   return [
-    state.errors?.length > 0 && notice('error', 'Corrija antes de continuar:', el('ul', {}, ...state.errors.map((text) => el('li', {}, text)))),
+    state.errors?.length > 0 && validationNotice('Corrija antes de continuar:', state.errors),
     state.failure && notice('error', state.failure.text, el('div', { class: 'row' },
-      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry()))),
+      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'pe-retry' }))),
     state.message && notice('success', state.message),
-    state.status === 'working' && el('p', { role: 'status', class: 'soft' }, 'Trabalhando na planilha…'),
+    state.status === 'working' && el('p', { 'data-announce': true, class: 'soft' }, 'Trabalhando na planilha…'),
   ];
 }
 
@@ -35,6 +38,9 @@ function form(ctx, draft) {
   const { ui, periods } = ctx;
   const busy = periods.state.status === 'working';
   const names = ctx.records.state.activities.filter((a) => a.active).map((a) => a.name);
+  const failed = periods.state.errors?.length > 0;
+  const mark = (bad) => (failed && bad ? { 'aria-invalid': 'true' } : {});
+  const badEnd = (slot) => parseTime(slot.end) === null || parseTime(slot.end) <= parseTime(slot.start);
 
   return el('form', { novalidate: true, onSubmit: (event) => { event.preventDefault(); periods.controller.preview(draft); } },
     el('fieldset', { disabled: busy },
@@ -47,8 +53,8 @@ function form(ctx, draft) {
         id: 'pe-label', type: 'text', value: draft.label ?? '', maxlength: 500, onInput: (e) => { draft.label = e.target.value; },
       }), 'Aparece em cada turno criado, no Mês. Se deixar em branco, vai a referência do período.'),
       el('div', { class: 'row' },
-        field('pe-from', 'De', el('input', { id: 'pe-from', type: 'date', value: draft.from, onInput: (e) => { draft.from = e.target.value; } })),
-        field('pe-to', 'Até', el('input', { id: 'pe-to', type: 'date', value: draft.to, onInput: (e) => { draft.to = e.target.value; } }))),
+        field('pe-from', 'De', el('input', { id: 'pe-from', type: 'date', ...mark(!isValidDate(draft.from)), value: draft.from, onInput: (e) => { draft.from = e.target.value; } })),
+        field('pe-to', 'Até', el('input', { id: 'pe-to', type: 'date', ...mark(!isValidDate(draft.to) || draft.to < draft.from), value: draft.to, onInput: (e) => { draft.to = e.target.value; } }))),
       el('fieldset', {}, el('legend', {}, 'Dias da semana'),
         el('div', { class: 'row' }, ...WEEK_ORDER.map((day) => el('div', { class: 'check' },
           el('input', {
@@ -63,14 +69,19 @@ function form(ctx, draft) {
           field(`pe-shift-${index}`, 'Turno', el('select', {
             id: `pe-shift-${index}`, onChange: (e) => { slot.shift = e.target.value; },
           }, ...SHIFTS.map((name) => el('option', { value: name, selected: name === slot.shift }, name)))),
-          field(`pe-start-${index}`, 'Entrada', el('input', { id: `pe-start-${index}`, type: 'time', value: slot.start, onInput: (e) => { slot.start = e.target.value; } })),
-          field(`pe-end-${index}`, 'Saída', el('input', { id: `pe-end-${index}`, type: 'time', value: slot.end, onInput: (e) => { slot.end = e.target.value; } })),
+          field(`pe-start-${index}`, 'Entrada', el('input', { id: `pe-start-${index}`, type: 'time', ...mark(parseTime(slot.start) === null), value: slot.start, onInput: (e) => { slot.start = e.target.value; } })),
+          field(`pe-end-${index}`, 'Saída', el('input', { id: `pe-end-${index}`, type: 'time', ...mark(badEnd(slot)), value: slot.end, onInput: (e) => { slot.end = e.target.value; } })),
           draft.slots.length > 1
-            ? button('Remover', () => ui.set({ periodDraft: { ...draft, slots: draft.slots.filter((_, i) => i !== index) } }),
-              { 'aria-label': `Remover horário ${index + 1}` })
+            ? button('Remover', () => {
+              requestFocus('pe-add');
+              ui.set({ periodDraft: { ...draft, slots: draft.slots.filter((_, i) => i !== index) } });
+            }, { id: `pe-remove-${index}`, 'aria-label': `Remover horário ${index + 1}` })
             : null)),
-        button('Adicionar horário', () => ui.set({ periodDraft: { ...draft, slots: [...draft.slots, { shift: SHIFTS[1], start: '', end: '' }] } }))),
-      el('button', { type: 'submit' }, 'Pré-visualizar')));
+        button('Adicionar horário', () => {
+          requestFocus(`pe-shift-${draft.slots.length}`);
+          ui.set({ periodDraft: { ...draft, slots: [...draft.slots, { shift: SHIFTS[1], start: '', end: '' }] } });
+        }, { id: 'pe-add' })),
+      el('button', { type: 'submit', id: 'pe-preview' }, 'Pré-visualizar')));
 }
 
 function dayItem(day, ctx) {
@@ -98,23 +109,34 @@ function previewPanel(ctx) {
 
   return [el('div', { class: 'card' },
     el('h3', {}, 'Prévia do período'),
-    el('p', { role: 'status' },
+    el('p', { 'data-announce': true },
       `Serão criados ${totals.shifts} turnos, somando ${formatHours(totals.paidMinutes)}.${totals.valeDays > 0 ? ` Em ${totals.valeDays} desses dias você terá vale.` : ''}`),
     plan.conflicts > 0 ? notice('warning', `${plan.conflicts} horários já têm turno e serão ignorados.`) : null,
     ...plan.warnings.map((text) => notice('warning', text)),
     el('p', { class: 'hint' }, 'Feriados nacionais já vêm desmarcados. Feriados do estado e do município não são conhecidos: desmarque os dias sem aula.'),
     el('ul', { class: 'preview-list' }, ...plan.days.map((day) => dayItem(day, ctx))),
     el('div', { class: 'row' },
-      button(`Lançar ${totals.shifts} turnos`, () => controller.confirm(), { disabled: busy || totals.shifts === 0, class: 'btn-primary' }),
-      button('Descartar prévia', () => controller.discardPreview(), { disabled: busy })))];
+      button(`Lançar ${totals.shifts} turnos`, () => {
+        requestFocus('pe-preview');
+        controller.confirm();
+      }, { id: 'pe-confirm', disabled: busy || totals.shifts === 0, class: 'btn-primary', 'aria-describedby': totals.shifts === 0 ? 'pe-why' : null }),
+      button('Descartar prévia', () => {
+        requestFocus('pe-preview');
+        controller.discardPreview();
+      }, { id: 'pe-discard', disabled: busy })),
+    totals.shifts === 0 ? el('p', { class: 'hint', id: 'pe-why' }, 'Não há turno para lançar: marque algum dia ou mude o período.') : null)];
 }
 
 function batchesPanel(ctx) {
   const { state, controller } = ctx.periods;
   const batches = periodBatches(ctx.records.state.records);
   const busy = state.status === 'working';
+  const go = (id, action) => () => {
+    requestFocus(id);
+    action();
+  };
   return el('div', { class: 'card' },
-    el('h3', {}, 'Períodos lançados'),
+    el('h3', { id: 'pe-batches', tabindex: '-1' }, 'Períodos lançados'),
     batches.length === 0
       ? el('p', { class: 'soft' }, 'Nenhum período lançado ainda.')
       : el('ul', { class: 'records' }, ...batches.map((batch) => el('li', { class: 'record' },
@@ -123,16 +145,16 @@ function batchesPanel(ctx) {
         state.confirmingBatch === batch.id
           ? el('div', { class: 'actions' },
             el('span', {}, `Excluir os ${batch.count} turnos deste período?`),
-            button('Sim, excluir', () => controller.removeBatch(batch.id), { disabled: busy, class: 'btn-danger' }),
-            button('Não', () => controller.askRemove(null), { disabled: busy }))
+            button('Sim, excluir', go('pe-batches', () => controller.removeBatch(batch.id)), { id: `pb-yes-${batch.id}`, disabled: busy, class: 'btn-danger' }),
+            button('Não', go(`pb-del-${batch.id}`, () => controller.askRemove(null)), { id: `pb-no-${batch.id}`, disabled: busy }))
           : el('div', { class: 'actions' },
-            button('Excluir período', () => controller.askRemove(batch.id), {
-              disabled: busy, 'aria-label': `Excluir o período de ${batch.activity}, ${formatDate(batch.from)} a ${formatDate(batch.to)}`,
+            button('Excluir período', go(`pb-no-${batch.id}`, () => controller.askRemove(batch.id)), {
+              id: `pb-del-${batch.id}`, disabled: busy, 'aria-label': `Excluir o período de ${batch.activity}, ${formatDate(batch.from)} a ${formatDate(batch.to)}`,
             }))))));
 }
 
 export function periodView(ctx) {
-  if (!ctx.records.state.loaded) return [el('p', { role: 'status' }, 'Carregando seus registros…')];
+  if (!ctx.records.state.loaded) return [el('p', { 'data-announce': true }, 'Carregando seus registros…')];
   if (!ctx.ui.state.periodDraft) ctx.ui.quiet({ periodDraft: newDraft(ctx) });
   const draft = ctx.ui.state.periodDraft;
   const hasActivity = ctx.records.state.activities.some((a) => a.active);

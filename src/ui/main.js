@@ -12,6 +12,7 @@ import { createSettings } from '../settingsctl.js';
 import { createPeriods } from '../periodctl.js';
 import { hrefFor, parseRoute } from './route.js';
 import { render } from './screens.js';
+import { requestFocus } from './tabs.js';
 import { createTheme } from './theme.js';
 
 document.getElementById('app-version').textContent = `v${APP_VERSION} · atualizado em ${formatDate(APP_UPDATED)}`;
@@ -55,16 +56,21 @@ const ctx = {
     root: document.documentElement,
   }),
   today,
-  navigate: (tab, sub) => { window.location.hash = hrefFor(tab, sub); },
+  navigate: (tab, sub, { replace = false } = {}) => {
+    if (replace) window.location.replace(hrefFor(tab, sub));
+    else window.location.hash = hrefFor(tab, sub);
+  },
   wide,
   // Do Mês: abre o turno na aba Um dia, já em edição.
   editRecord(id, date) {
     records.controller.setDate(date);
     records.controller.edit(id);
+    requestFocus('f-date');
     ctx.navigate('hoje', 'turno');
   },
   openDay(date) {
     records.controller.setDate(date);
+    requestFocus('f-date');
     ctx.navigate('hoje');
   },
 };
@@ -79,6 +85,13 @@ recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 settingsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 periodStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash)));
+// O endereço é usado pelas rotas, então "Pular para o conteúdo" só move o foco.
+document.getElementById('skip').addEventListener('click', (event) => {
+  event.preventDefault();
+  const target = root.querySelector('[role="tabpanel"]') ?? root;
+  target.focus();
+  target.scrollIntoView();
+});
 draw();
 
 async function start() {
@@ -113,6 +126,7 @@ async function start() {
         uiStore.set({ ...freshUi });
         window.history.replaceState(null, '', hrefFor('mes'));
         routeStore.set(parseRoute(window.location.hash));
+        requestFocus('btn-login');
       },
       // A cada planilha aberta, descarta rascunhos e a lista de outras planilhas da anterior.
       onReady: (sheet) => {

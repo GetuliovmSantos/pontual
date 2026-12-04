@@ -3,8 +3,8 @@ export const APP_NAME = 'Pontual';
 export const APP_ID = 'pontual';
 // Marca das planilhas que o usuário tirou de uso: o app não as procura mais.
 export const ARCHIVED_APP_ID = 'pontual-arquivada';
-// Toda mudança no app sobe a versão (o CI confere). Antes da v0.1.0 usamos 0.1.0-beta.N; na release, tira o sufixo.
-export const APP_VERSION = '0.1.0-beta.10';
+// Toda mudança no app sobe a versão (o CI confere). Entre releases usamos X.Y.Z-beta.N; na release, sai o sufixo.
+export const APP_VERSION = '0.1.0';
 // Data da última mudança, mostrada no rodapé junto com a versão (aaaa-mm-dd).
 export const APP_UPDATED = '2026-12-04';
 export const SCHEMA_VERSION = 1;

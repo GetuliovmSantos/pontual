@@ -8,6 +8,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Adicionado
+- No resumo do mês, o número em destaque mostra só as horas dos turnos; o planejamento aparece à parte, o total com ele
+  fica em "Ver detalhes" e os valores em dinheiro são marcados como aproximados.
+- Acessibilidade: o foco do teclado acompanha cada ação, as mensagens são anunciadas uma vez pelo leitor de tela, link
+  "Pular para o conteúdo", título da página por aba, motivo escrito ao lado de botão desabilitado e suporte ao alto
+  contraste do sistema.
 - Ajustes > Conta: "Sair" (com a opção de esquecer a planilha e o tema em computador compartilhado) e "Remover acesso",
   que retira a permissão do Pontual na conta Google sem apagar a planilha.
 - Quem volta no mesmo navegador é recebido com "Olá de novo!".

@@ -35,5 +35,17 @@
   --gap: 0.75rem;
 }
 
+/* Navegador sem light-dark(): fica no tema claro em vez de perder as cores. */
+@supports not (color: light-dark(#000, #fff)) {
+  :root {
+    color-scheme: light;
+    --bg: #f7f8fb; --surface: #ffffff; --text: #1b1f29; --text-soft: #4a5163; --border: #6b7385; --border-soft: #d5d9e3;
+    --primary: #1f3864; --on-primary: #ffffff;
+    --success-fg: #1e6b2e; --success-bg: #d9ead3; --danger-fg: #8f1d1d; --danger-bg: #f4cccc;
+    --warning-fg: #6b4e00; --warning-bg: #fff2b2; --today-bg: #fff2b2; --weekend-bg: #ededed;
+    --accent-hoje: #1e6b2e; --accent-mes: #1f3864; --accent-ajustes: #6b4e00; --accent-conferencias: #8f1d1d;
+  }
+}
+
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }

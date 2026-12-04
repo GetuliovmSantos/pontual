@@ -5,13 +5,15 @@ import { ACTIVITY_TYPES, PARAM_FIELDS, formatParam, paramHistory } from '../sett
 import { formatDate, formatTime } from '../validate.js';
 import { typeLabel } from './format.js';
 import { el } from './dom.js';
-import { notice } from './notice.js';
-import { subTabs } from './tabs.js';
+import { notice, validationNotice } from './notice.js';
+import { requestFocus, subTabs } from './tabs.js';
 import { THEMES } from './theme.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
-const field = (id, label, control, help) => el('div', { class: 'field' },
-  el('label', { for: id }, label), control, help ? el('span', { class: 'hint' }, help) : null);
+const field = (id, label, control, help) => {
+  if (help) control.setAttribute('aria-describedby', `${id}-help`);
+  return el('div', { class: 'field' }, el('label', { for: id }, label), control, help ? el('span', { class: 'hint', id: `${id}-help` }, help) : null);
+};
 const check = (id, checked, label, onChange) => el('div', { class: 'check' },
   el('input', { type: 'checkbox', id, checked, onChange: (e) => onChange(e.target.checked) }),
   el('label', { for: id }, label));
@@ -20,16 +22,16 @@ const check = (id, checked, label, onChange) => el('div', { class: 'check' },
 function feedback(ctx) {
   const { state, controller } = ctx.settings;
   return [
-    state.errors?.length > 0 && notice('error', 'Corrija antes de salvar:', el('ul', {}, ...state.errors.map((text) => el('li', {}, text)))),
+    state.errors?.length > 0 && validationNotice('Corrija antes de salvar:', state.errors),
     state.failure && notice('error', state.failure.text, el('div', { class: 'row' },
-      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry()))),
+      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'set-retry' }))),
     state.message && notice('success', state.message),
-    state.status === 'saving' && el('p', { role: 'status', class: 'soft' }, 'Salvando…'),
+    state.status === 'saving' && el('p', { 'data-announce': true, class: 'soft' }, 'Salvando…'),
   ];
 }
 
 const loaded = (ctx) => ctx.records.state.loaded;
-const waiting = () => [el('p', { role: 'status' }, 'Carregando seus dados…')];
+const waiting = () => [el('p', { 'data-announce': true }, 'Carregando seus dados…')];
 
 // ---------- Planilha ----------
 
@@ -53,10 +55,15 @@ function restartPanel(ctx, turnCount) {
       (value) => ui.set({ restartAck: value })),
     el('div', { class: 'row' },
       button('Arquivar e criar nova', () => {
+        requestFocus('rs-open');
         ui.set({ restartOpen: false, restartAck: false });
         app.restart(restartPreset, { trash: restartTrash });
-      }, { disabled: !restartAck, class: 'btn-danger' }),
-      button('Cancelar', () => ui.set({ restartOpen: false, restartAck: false }))));
+      }, { id: 'rs-confirm', disabled: !restartAck, class: 'btn-danger', 'aria-describedby': restartAck ? null : 'rs-why' }),
+      button('Cancelar', () => {
+        requestFocus('rs-open');
+        ui.set({ restartOpen: false, restartAck: false });
+      }, { id: 'rs-cancel' })),
+    restartAck ? null : el('p', { class: 'hint', id: 'rs-why' }, 'Marque "Entendi…" para liberar o botão "Arquivar e criar nova".'));
 }
 
 const sheetLabel = (sheet) => {
@@ -72,8 +79,8 @@ function othersPanel(ctx) {
     el('h3', {}, 'Outras planilhas'),
     el('p', {}, 'Veja se há mais de uma planilha do Pontual no seu Drive (por exemplo, criada em outro aparelho) ou planilhas arquivadas.'),
     state.othersError && notice('error', state.othersError),
-    button(others ? 'Atualizar a lista' : 'Buscar outras planilhas', () => app.listSheets(), { disabled: busy }),
-    busy ? el('p', { role: 'status', class: 'soft' }, 'Buscando…') : null,
+    button(others ? 'Atualizar a lista' : 'Buscar outras planilhas', () => app.listSheets(), { id: 'others-search', disabled: busy }),
+    busy ? el('p', { 'data-announce': true, class: 'soft' }, 'Buscando…') : null,
     others ? el('div', {},
       el('h4', {}, 'Em uso e disponíveis'),
       el('ul', { class: 'records' }, ...others.active.map((sheet) => el('li', { class: 'record' },
@@ -81,8 +88,8 @@ function othersPanel(ctx) {
         sheet.id === state.sheet.id
           ? el('div', {}, el('span', { class: 'vale' }, '✓ em uso'))
           : el('div', { class: 'actions' },
-            button('Usar esta', () => app.useSheet(sheet.id), { disabled: busy }),
-            button('Arquivar', () => app.archiveSheet(sheet.id), { disabled: busy }),
+            button('Usar esta', () => app.useSheet(sheet.id), { id: `use-${sheet.id}`, disabled: busy }),
+            button('Arquivar', () => app.archiveSheet(sheet.id), { id: `arch-${sheet.id}`, disabled: busy }),
             el('a', { href: sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir no Google'))))),
       el('h4', {}, 'Arquivadas'),
       others.archived.length === 0
@@ -90,7 +97,7 @@ function othersPanel(ctx) {
         : el('ul', { class: 'records' }, ...others.archived.map((sheet) => el('li', { class: 'record' },
           el('strong', {}, sheetLabel(sheet)),
           el('div', { class: 'actions' },
-            button('Restaurar e usar', () => ctx.app.restoreSheet(sheet.id), { disabled: busy }),
+            button('Restaurar e usar', () => ctx.app.restoreSheet(sheet.id), { id: `restore-${sheet.id}`, disabled: busy }),
             el('a', { href: sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir no Google')))))) : null);
 }
 
@@ -103,7 +110,7 @@ function sheetTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Sua planilha'),
       el('p', {}, 'Seus registros ficam na planilha "Pontual — Registro de Horas", guardada no seu Google Drive.'),
-      el('a', { href: state.sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir minha planilha no Google')),
+      el('a', { href: state.sheet.url, id: 'sheet-open', target: '_blank', rel: 'noopener' }, 'Abrir minha planilha no Google')),
     el('details', {
       class: 'advanced', open: ui.state.advancedOpen === true,
       onToggle: (event) => ui.quiet({ advancedOpen: event.target.open }),
@@ -113,13 +120,16 @@ function sheetTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Reparar planilha'),
       el('p', {}, 'Se alguém apagou uma aba da planilha, isto recria as abas e os cabeçalhos que faltam. Não apaga nem altera seus lançamentos e parâmetros.'),
-      button('Reparar planilha', () => ctx.app.repair())),
+      button('Reparar planilha', () => ctx.app.repair(), { id: 'sh-repair' })),
     ui.state.restartOpen
       ? restartPanel(ctx, turnCount)
       : el('div', { class: 'card' },
         el('h3', {}, 'Começar de novo'),
         el('p', {}, 'Escolheu o modelo errado ou quer zerar? A planilha atual é arquivada (nunca apagada) e o Pontual cria outra.'),
-        button('Começar de novo…', () => ui.set({ restartOpen: true })))),
+        button('Começar de novo…', () => {
+          requestFocus(`rp-${ui.state.restartPreset}`);
+          ui.set({ restartOpen: true });
+        }, { id: 'rs-open' }))),
   ];
 }
 
@@ -140,7 +150,7 @@ function activitiesTab(ctx) {
         el('div', { class: 'actions' },
           button(activity.active ? 'Desativar' : 'Ativar',
             () => controller.setActivityActive({ name: activity.name, active: !activity.active }),
-            { disabled: busy, 'aria-label': `${activity.active ? 'Desativar' : 'Ativar'} ${activity.name}` }))))),
+            { id: `act-${activity.name}`, disabled: busy, 'aria-label': `${activity.active ? 'Desativar' : 'Ativar'} ${activity.name}` }))))),
     el('form', {
       novalidate: true,
       onSubmit: (event) => {
@@ -150,9 +160,9 @@ function activitiesTab(ctx) {
       },
     }, el('fieldset', { disabled: busy },
       el('legend', {}, 'Nova atividade'),
-      field('a-name', 'Nome', el('input', { id: 'a-name', name: 'name', type: 'text', maxlength: 60 })),
+      field('a-name', 'Nome', el('input', { id: 'a-name', name: 'name', type: 'text', maxlength: 60, ...(settings.errors?.length ? { 'aria-invalid': 'true' } : {}) })),
       field('a-type', 'Tipo', el('select', { id: 'a-type', name: 'type' }, ...ACTIVITY_TYPES.map((type) => el('option', { value: type }, typeLabel(type))))),
-      el('button', { type: 'submit' }, 'Adicionar'))),
+      el('button', { type: 'submit', id: 'a-add' }, 'Adicionar'))),
     el('p', { class: 'hint' }, 'O nome não pode ser trocado depois, porque os turnos já lançados usam o nome. Para "trocar", desative a atividade e crie outra.'),
   ];
 }
@@ -181,8 +191,8 @@ function paramCard(ctx, fieldDef, rows, today) {
     el('p', { class: 'soft' }, since ? `Hoje vale ${formatParam(fieldDef.kind, since.value)}, desde ${formatDate(since.date)}.` : 'Ainda sem valor definido (vale zero).'),
     field(`p-${fieldDef.key}`, 'Novo valor', control, fieldDef.help),
     field(`pd-${fieldDef.key}`, 'Começa a valer em', el('input', { id: `pd-${fieldDef.key}`, name: 'date', type: 'date', value: `${today.slice(0, 8)}01` }), 'Para valer o mês inteiro, deixe o dia 1.'),
-    el('button', { type: 'submit' }, 'Salvar'),
-    history.length > 0 ? el('details', {}, el('summary', {}, 'Histórico'),
+    el('button', { type: 'submit', id: `ps-${fieldDef.key}` }, 'Salvar'),
+    history.length > 0 ? el('details', {}, el('summary', { id: `hist-${fieldDef.key}` }, 'Histórico'),
       el('ul', {}, ...history.map((h) => el('li', {}, `${formatDate(h.date)}: ${formatParam(fieldDef.kind, h.value)}`)))) : null));
 }
 
@@ -233,13 +243,18 @@ function conversionTab(ctx) {
         field(`c-paid-${index}`, 'Paga como', el('input', {
           id: `c-paid-${index}`, type: 'text', value: row.paid, placeholder: '6:00', onInput: (e) => { row.paid = e.target.value; },
         })),
-        button('Remover', () => ui.set({ conversionDraft: draft.filter((_, i) => i !== index) }),
-          { 'aria-label': `Remover linha ${index + 1}` }))),
-      button('Adicionar linha', () => ui.set({ conversionDraft: [...draft, { real: '', paid: '' }] })),
+        button('Remover', () => {
+          requestFocus('c-add');
+          ui.set({ conversionDraft: draft.filter((_, i) => i !== index) });
+        }, { id: `c-remove-${index}`, 'aria-label': `Remover linha ${index + 1}` }))),
+      button('Adicionar linha', () => {
+        requestFocus(`c-real-${draft.length}`);
+        ui.set({ conversionDraft: [...draft, { real: '', paid: '' }] });
+      }, { id: 'c-add' }),
       field('c-date', 'Vale a partir de', el('input', {
         id: 'c-date', type: 'date', value: ui.state.conversionDate, onInput: (e) => ui.quiet({ conversionDate: e.target.value }),
       })),
-      el('button', { type: 'submit' }, 'Salvar tabela'))),
+      el('button', { type: 'submit', id: 'c-save' }, 'Salvar tabela'))),
     el('p', { class: 'hint' }, 'A tabela nova vale a partir da data escolhida. As tabelas antigas continuam na planilha, para os meses anteriores.'),
   ];
 }
@@ -266,16 +281,26 @@ function revokePanel(ctx) {
   const { state, app, ui } = ctx;
   const busy = state.accountBusy === true;
   if (!ui.state.revokeOpen) {
-    return button('Remover acesso…', () => ui.set({ revokeOpen: true, revokeAck: false }), { id: 'revoke-open' });
+    return button('Remover acesso…', () => {
+      requestFocus('v-ack');
+      ui.set({ revokeOpen: true, revokeAck: false });
+    }, { id: 'revoke-open' });
   }
   return el('div', {},
     state.accountError && notice('error', state.accountError),
     check('v-ack', ui.state.revokeAck, 'Entendi que o Pontual vai perder a permissão e que precisarei autorizar de novo para usar.',
       (value) => ui.set({ revokeAck: value })),
     el('div', { class: 'row' },
-      button('Remover acesso', () => app.removeAccess(), { disabled: !ui.state.revokeAck || busy, class: 'btn-danger' }),
-      button('Cancelar', () => { app.clearAccountError(); ui.set({ revokeOpen: false, revokeAck: false }); }, { disabled: busy })),
-    busy ? el('p', { role: 'status', class: 'soft' }, 'Removendo o acesso…') : null);
+      button('Remover acesso', () => app.removeAccess(), {
+        id: 'revoke-go', disabled: !ui.state.revokeAck || busy, class: 'btn-danger', 'aria-describedby': ui.state.revokeAck ? null : 'revoke-why',
+      }),
+      button('Cancelar', () => {
+        requestFocus('revoke-open');
+        app.clearAccountError();
+        ui.set({ revokeOpen: false, revokeAck: false });
+      }, { id: 'revoke-cancel', disabled: busy })),
+    ui.state.revokeAck ? null : el('p', { class: 'hint', id: 'revoke-why' }, 'Marque "Entendi…" para liberar o botão "Remover acesso".'),
+    busy ? el('p', { 'data-announce': true, class: 'soft' }, 'Removendo o acesso…') : null);
 }
 
 function accountTab(ctx) {
@@ -290,7 +315,7 @@ function accountTab(ctx) {
       button('Sair', () => {
         if (forget) ctx.theme.forget();
         app.signOut({ forget });
-      }, { class: 'btn-primary' }),
+      }, { id: 'so-out', class: 'btn-primary' }),
       el('p', { class: 'hint' }, 'A sua conta Google continua conectada neste navegador. Para sair dela, saia também no Google.')),
     el('div', { class: 'card' },
       el('h3', {}, 'Remover o acesso do Pontual'),
@@ -316,7 +341,7 @@ export function settingsView(ctx) {
     label: 'Ajustes',
     tabs: TABS.map(({ id, label }) => ({ id, label })),
     active: ctx.route.sub,
-    onSelect: (sub) => ctx.navigate('ajustes', sub),
+    onSelect: (sub, options) => ctx.navigate('ajustes', sub, options),
     content: TABS.find((tab) => tab.id === ctx.route.sub).view(ctx),
   });
 }

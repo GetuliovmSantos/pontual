@@ -1,5 +1,6 @@
 // Telas do app. Cada função recebe o contexto (estado, rotas, ações) e devolve elementos.
 import { PRESETS } from '../presets.js';
+import { announcer } from './announce.js';
 import { el } from './dom.js';
 import { monthView } from './month.js';
 import { bottomNav } from './nav.js';
@@ -8,10 +9,11 @@ import { periodView } from './period.js';
 import { todayView } from './records.js';
 import { TABS } from './route.js';
 import { settingsView } from './settings.js';
-import { subTabs, takePendingFocus } from './tabs.js';
+import { revealActiveTab, subTabs, takePendingFocus } from './tabs.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
 const text = (content) => el('p', {}, content);
+const progress = (content) => el('p', { 'data-announce': true }, content);
 
 // Hoje: o turno de um dia ou um período inteiro.
 const hojeView = (ctx) => subTabs({
@@ -19,7 +21,7 @@ const hojeView = (ctx) => subTabs({
   label: 'Lançar',
   tabs: [{ id: 'turno', label: 'Um dia' }, { id: 'periodo', label: 'Vários dias' }],
   active: ctx.route.sub,
-  onSelect: (sub) => ctx.navigate('hoje', sub),
+  onSelect: (sub, options) => ctx.navigate('hoje', sub, options),
   content: ctx.route.sub === 'periodo' ? periodView(ctx) : todayView(ctx),
 });
 
@@ -41,15 +43,15 @@ const screens = {
       el('p', { class: 'lead' }, back ? 'Entre com a mesma conta Google para ver as suas horas.' : 'Anote as suas horas de trabalho.'),
       back ? null : promises(),
       state.error && notice('error', state.error),
-      button('Entrar com Google', () => app.signIn(), { class: 'btn-primary btn-wide' }),
+      button('Entrar com Google', () => app.signIn(), { id: 'btn-login', class: 'btn-primary btn-wide' }),
       back
-        ? el('details', { class: 'where' }, el('summary', {}, 'Onde ficam as suas horas'), promises())
+        ? el('details', { class: 'where' }, el('summary', { id: 'where-summary' }, 'Onde ficam as suas horas'), promises())
         : null,
       el('p', { class: 'hint' }, back ? null : 'O Google vai pedir a sua permissão para o Pontual criar essa planilha. ', privacy, '.'),
     ];
   },
 
-  busy: ({ state }) => [el('p', { role: 'status' }, state.message)],
+  busy: ({ state }) => [progress(state.message)],
 
   setup: ({ state, app }) => [
     state.lost
@@ -57,7 +59,7 @@ const screens = {
         el('h2', {}, 'Não encontramos a sua planilha'),
         text('Se você a apagou por engano, restaure-a na lixeira do Drive e procure de novo. Se entrou com outra conta Google, ela pode estar na outra conta.'),
         el('div', { class: 'row' },
-          button('Procurar de novo', () => app.findAgain(), { class: 'btn-primary' }),
+          button('Procurar de novo', () => app.findAgain(), { id: 'btn-find', class: 'btn-primary' }),
           el('a', { href: TRASH_URL, target: '_blank', rel: 'noopener' }, 'Abrir a lixeira do Drive (abre em nova aba)')),
         el('h3', {}, 'Ou comece uma planilha nova'))
       : el('h2', {}, 'Como você vai usar o Pontual?'),
@@ -65,7 +67,7 @@ const screens = {
     el('div', { class: 'choices' }, ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'card choice' },
       el('h3', {}, preset.label),
       el('p', {}, preset.description),
-      button(`Começar: ${preset.short}`, () => app.createSpreadsheet(id), { class: id === 'generic' ? 'btn-primary' : null })))),
+      button(`Começar: ${preset.short}`, () => app.createSpreadsheet(id), { id: `btn-preset-${id}`, class: id === 'generic' ? 'btn-primary' : null })))),
     el('p', { class: 'hint' }, 'Dá para mudar essas regras depois, em Ajustes.'),
   ],
 
@@ -81,22 +83,37 @@ const screens = {
   reconnect: ({ state, app }) => [
     state.error && notice('error', state.error),
     text('A última operação não foi concluída.'),
-    button('Reconectar', () => app.reconnect(), { class: 'btn-primary' }),
+    button('Reconectar', () => app.reconnect(), { id: 'btn-reconnect', class: 'btn-primary' }),
   ],
 
   error: ({ state, app }) => [
-    notice('error', state.error, el('div', { class: 'row' }, button('Tentar de novo', () => app.retry()))),
+    notice('error', state.error, el('div', { class: 'row' }, button('Tentar de novo', () => app.retry(), { id: 'btn-retry' }))),
   ],
 
   unavailable: ({ state }) => [notice('error', state.error)],
 };
 
+// Foco que não pôde voltar ainda (botão desabilitado durante uma gravação, tela de espera).
+let held = null;
+
 export function render(root, ctx) {
   // Redesenhar não pode tirar o foco de quem usa o teclado.
-  const focused = takePendingFocus() ?? document.activeElement?.id;
+  const focused = takePendingFocus() ?? (document.activeElement?.id || held);
   // As telas de entrada ficam numa coluna estreita; as demais usam a largura toda.
   root.dataset.screen = ctx.state.screen;
   root.replaceChildren(el('h1', {}, 'Pontual'), ...screens[ctx.state.screen](ctx).filter(Boolean));
+  document.title = ctx.state.screen === 'ready' ? `${TABS[ctx.route.tab].label} · Pontual` : 'Pontual';
+  revealActiveTab(root);
+  announcer.update([...root.querySelectorAll('.notice-success, .notice-warning, [data-announce]')].map((node) => node.textContent));
+  const target = focused ? document.getElementById(focused) : null;
+  const wait = target ? target.matches(':disabled') : ctx.state.screen === 'busy';
+  held = focused && wait ? focused : null;
   // preventScroll: devolver o foco depois de redesenhar não pode mover a rolagem da página.
-  if (focused) document.getElementById(focused)?.focus({ preventScroll: true });
+  if (target && !wait) target.focus({ preventScroll: true });
+  // Erro de preenchimento recém-chegado: leva o foco (e a rolagem) até ele.
+  const errors = root.querySelector('[data-fresh]');
+  if (errors) {
+    held = null;
+    errors.focus();
+  }
 }

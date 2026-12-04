@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Adicionado
+- Telas mais enxutas no celular: topo compacto, navegador de mês em uma linha, textos mais curtos, dias da semana em
+  sete botões, sub-abas dos Ajustes em grade e parâmetros recolhidos em uma linha cada.
 - Aviso de versão nova, com o botão "Atualizar": o app confere ao abrir, ao voltar para a aba e a cada 30 minutos.
 - No resumo do mês, o número em destaque mostra só as horas dos turnos; o planejamento aparece à parte, o total com ele
   fica em "Ver detalhes" e os valores em dinheiro são marcados como aproximados.

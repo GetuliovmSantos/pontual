@@ -47,7 +47,9 @@ const screens = {
       back
         ? el('details', { class: 'where' }, el('summary', { id: 'where-summary' }, 'Onde ficam as suas horas'), promises())
         : null,
-      el('p', { class: 'hint' }, back ? null : 'O Google vai pedir a sua permissão para o Pontual criar essa planilha. ', privacy, '.'),
+      back
+        ? el('p', { class: 'hint' }, privacy)
+        : el('p', { class: 'hint' }, 'O Google vai pedir a sua permissão para o Pontual criar essa planilha. ', privacy, '.'),
     ];
   },
 
@@ -75,7 +77,8 @@ const screens = {
     const { route } = ctx;
     const view = { hoje: hojeView, mes: monthView, ajustes: settingsView }[route.tab](ctx);
     return [
-      el('section', { class: `page page-${route.tab}` }, el('h2', {}, TABS[route.tab].label), ...view),
+      // A barra de baixo já mostra a aba: o título fica para o leitor de tela.
+      el('section', { class: `page page-${route.tab}` }, el('h2', { class: 'sr-only' }, TABS[route.tab].label), ...view),
       bottomNav(route),
     ];
   },

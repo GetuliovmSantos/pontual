@@ -11,17 +11,11 @@ export const formatMoney = (value) => money.format(value);
 export const TYPE_LABELS = Object.freeze({ Sala: 'Aula em sala', Extra: 'Outra atividade' });
 export const typeLabel = (type) => TYPE_LABELS[type] ?? (type || 'sem tipo');
 
-const REASON_TEXT = Object.freeze({
-  conversao: 'tabela de conversão de aula',
-  noite: 'hora-aula noturna',
-});
-
-// Duas durações quando diferem ("5 h 20 min trabalhadas, contam como 6 h"); uma só quando são iguais.
+// Duas durações quando diferem ("5 h 20 min, conta como 6 h"); uma só quando são iguais.
 export function paidText(record) {
   const worked = record.end - record.start;
   if (Math.round(record.paid) === worked) return formatHours(record.paid);
-  const why = REASON_TEXT[record.reason];
-  return `${formatHours(worked)} trabalhadas, contam como ${formatHours(record.paid)}${why ? ` (${why})` : ''}`;
+  return `${formatHours(worked)}, conta como ${formatHours(record.paid)}`;
 }
 
 // Como chamar um turno em pouco espaço: a turma ou local, se houver; senão a atividade.

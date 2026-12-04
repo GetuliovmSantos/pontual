@@ -52,20 +52,20 @@ function form(ctx, draft) {
       field('pe-label', 'Turma ou local (opcional)', el('input', {
         id: 'pe-label', type: 'text', value: draft.label ?? '', maxlength: 500, onInput: (e) => { draft.label = e.target.value; },
       }), 'Aparece em cada turno criado, no Mês. Se deixar em branco, vai a referência do período.'),
-      el('div', { class: 'row' },
+      el('div', { class: 'cols two' },
         field('pe-from', 'De', el('input', { id: 'pe-from', type: 'date', ...mark(!isValidDate(draft.from)), value: draft.from, onInput: (e) => { draft.from = e.target.value; } })),
         field('pe-to', 'Até', el('input', { id: 'pe-to', type: 'date', ...mark(!isValidDate(draft.to) || draft.to < draft.from), value: draft.to, onInput: (e) => { draft.to = e.target.value; } }))),
-      el('fieldset', {}, el('legend', {}, 'Dias da semana'),
-        el('div', { class: 'row' }, ...WEEK_ORDER.map((day) => el('div', { class: 'check' },
+      el('fieldset', { class: 'seg days' }, el('legend', {}, 'Dias da semana'),
+        ...WEEK_ORDER.map((day) => el('label', {},
           el('input', {
             type: 'checkbox', id: `pe-day-${day}`, checked: draft.weekdays.includes(day),
             onChange: (e) => {
               draft.weekdays = e.target.checked ? [...draft.weekdays, day] : draft.weekdays.filter((d) => d !== day);
             },
           }),
-          el('label', { for: `pe-day-${day}` }, WEEKDAY_LABELS[day]))))),
-      el('fieldset', {}, el('legend', {}, 'Horários de cada dia'),
-        ...draft.slots.map((slot, index) => el('div', { class: 'row' },
+          el('span', {}, WEEKDAY_LABELS[day])))),
+      el('fieldset', { class: 'slots' }, el('legend', {}, 'Horários de cada dia'),
+        ...draft.slots.map((slot, index) => el('div', { class: 'cols three' },
           field(`pe-shift-${index}`, 'Turno', el('select', {
             id: `pe-shift-${index}`, onChange: (e) => { slot.shift = e.target.value; },
           }, ...SHIFTS.map((name) => el('option', { value: name, selected: name === slot.shift }, name)))),

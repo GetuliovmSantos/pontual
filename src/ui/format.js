@@ -24,6 +24,13 @@ export function paidText(record) {
   return `${formatHours(worked)} trabalhadas, contam como ${formatHours(record.paid)}${why ? ` (${why})` : ''}`;
 }
 
+// Como chamar um turno em pouco espaço: a turma ou local, se houver; senão a atividade.
+// A observação automática dos períodos ("Período 04/01 a 15/01") não é nome de turma.
+export const shiftLabel = (record) => (record.note && !/^Período \d/.test(record.note) ? record.note : record.activity);
+
+// Nomes dos turnos de um dia, sem repetir: "Turma X, Turma Y".
+export const dayLabels = (shifts) => [...new Set(shifts.map(shiftLabel))].join(', ');
+
 // Formato curto para espaços apertados (células do calendário): "8h20", "6h", "45min".
 export function formatHoursShort(minutes) {
   const rounded = Math.round(minutes);

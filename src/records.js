@@ -8,11 +8,25 @@ const FAILURE_TEXT = {
   remove: 'Não foi possível confirmar a exclusão.',
 };
 
+// Turmas ou locais já anotados, do mais recente para o mais antigo, sem repetir. A referência automática de período
+// não é uma turma e fica de fora.
+export function recentNotes(records, limit = 30) {
+  const seen = new Map();
+  [...records].sort((a, b) => (a.date === b.date ? b.start - a.start : a.date < b.date ? 1 : -1)).forEach((record) => {
+    const note = String(record.note ?? '').trim();
+    const key = note.toLowerCase();
+    if (note && !/^Período \d/.test(note) && !seen.has(key)) seen.set(key, note);
+  });
+  return [...seen.values()].slice(0, limit);
+}
+
 export function createRecords({ auth, sheets, store, newId, today, now = () => new Date().toISOString() }) {
   let spreadsheetId = null;
   // Fica fora do estado para digitar sem redesenhar a tela; sobrevive a falhas e reconexões.
   let draft = null;
   let shiftChosen = false;
+  // O "hoje" que a tela está usando, para perceber quando o dia vira com o app aberto.
+  let seenDay = null;
 
   const isBusy = () => ['loading', 'saving', 'removing'].includes(store.get().status);
 
@@ -59,8 +73,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     open(id) {
       spreadsheetId = id;
       draft = null;
+      seenDay = today();
       store.set({
-        status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], date: today(), month: today().slice(0, 7), loaded: false,
+        status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
       });
       return controller.load();
@@ -70,10 +85,33 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     close() {
       spreadsheetId = null;
       draft = null;
+      seenDay = null;
       store.set({
         status: 'idle', records: [], activities: [], problems: [], params: [], conversion: [], loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
       });
+    },
+
+    // A aba ficou aberta de um dia para o outro: quem estava em "hoje" passa para o novo hoje. O que já foi digitado
+    // não muda de data sozinho; a pessoa é avisada. Devolve o dia anterior quando houve virada.
+    refreshDay() {
+      const current = today();
+      if (!seenDay || current === seenDay || isBusy()) return null;
+      const previous = seenDay;
+      seenDay = current;
+      const state = store.get();
+      const patch = {};
+      if (state.month === previous.slice(0, 7)) patch.month = current.slice(0, 7);
+      if (state.date === previous && !state.editingId) {
+        if (draft && (draft.start || draft.end || draft.note)) {
+          patch.warnings = [`O dia mudou. O formulário continua em ${formatDate(previous)}: confira a data antes de salvar.`];
+        } else {
+          if (draft) draft.date = current;
+          Object.assign(patch, { date: current, confirmingId: null, errors: [], warnings: [], message: '' });
+        }
+      }
+      store.set(patch);
+      return previous;
     },
 
     // Resolve com true se carregou; false se falhou (a falha fica no estado).

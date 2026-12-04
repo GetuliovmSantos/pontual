@@ -10,10 +10,13 @@ import { createSheets } from '../sheets.js';
 import { createRecords } from '../records.js';
 import { createSettings } from '../settingsctl.js';
 import { createPeriods } from '../periodctl.js';
+import { createUpdateWatch, ownFiles, refreshFiles } from '../update.js';
+import { announcer } from './announce.js';
 import { hrefFor, parseRoute } from './route.js';
 import { render } from './screens.js';
 import { requestFocus } from './tabs.js';
 import { createTheme } from './theme.js';
+import { createUpdateBanner } from './update-banner.js';
 
 document.getElementById('app-version').textContent = `v${APP_VERSION} · atualizado em ${formatDate(APP_UPDATED)}`;
 
@@ -93,6 +96,27 @@ document.getElementById('skip').addEventListener('click', (event) => {
   target.scrollIntoView();
 });
 draw();
+
+// Versão nova: pergunta ao abrir, ao voltar para a aba e de meia em meia hora.
+const isWriting = () => store.get().screen === 'busy' || store.get().accountBusy === true || store.get().othersStatus === 'loading'
+  || ['saving', 'removing'].includes(recordsStore.get().status) || settingsStore.get().status === 'saving'
+  || periodStore.get().status === 'working';
+const appFetch = (...args) => fetch(...args);
+const banner = createUpdateBanner({
+  container: document.getElementById('update'),
+  isBusy: isWriting,
+  say: (text) => announcer.say(text),
+  async apply() {
+    const loaded = performance.getEntriesByType('resource').map((entry) => entry.name);
+    await refreshFiles(ownFiles(loaded, new URL('.', window.location.href).href), appFetch);
+    window.location.reload();
+  },
+});
+[store, recordsStore, settingsStore, periodStore].forEach((each) => each.subscribe(() => banner.refresh()));
+const updates = createUpdateWatch({ fetchFn: appFetch, running: APP_VERSION, onUpdate: () => banner.show() });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updates.check(); });
+setInterval(() => updates.check(), 30 * 60 * 1000);
+updates.check();
 
 async function start() {
   if (!CLIENT_ID) {

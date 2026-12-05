@@ -17,6 +17,13 @@ export class NewerSchemaError extends Error {
   }
 }
 
+export class TabConflictError extends Error {
+  constructor(title) {
+    super(`A sua planilha já tem uma aba "${title}" com outro conteúdo. Renomeie essa aba no Google Planilhas e tente de novo.`);
+    this.name = 'TabConflictError';
+  }
+}
+
 const isOurs = (file) => file.mimeType === SPREADSHEET_MIME
   && !file.trashed && file.appProperties?.app === APP_ID;
 
@@ -153,6 +160,51 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     });
   }
 
+  const headerOf = async (id, title) => {
+    const data = await request(`${sheetsBase(id)}/values/${encodeURIComponent(`'${title}'!1:1`)}`);
+    return (data.values?.[0] ?? []).map(String);
+  };
+
+  // Planilha de versão anterior: só acrescenta as abas novas e o cabeçalho delas; nada do que existe é alterado.
+  // schemaVersion vem por último, então uma migração interrompida é refeita sem duplicar nada.
+  async function migrate(id, from) {
+    const news = SHEETS.filter((s) => (s.since ?? 1) > from);
+    const meta = await request(`${sheetsBase(id)}?fields=sheets.properties(sheetId,title)`);
+    const titles = new Set(meta.sheets.map((s) => s.properties.title));
+    // Uma aba da pessoa com o mesmo nome não é aproveitada nem sobrescrita.
+    for (const sheet of news.filter((s) => titles.has(s.title))) {
+      const header = await headerOf(id, sheet.title);
+      if (header.some((cell) => cell !== '') && header.join('|') !== sheet.headers.join('|')) throw new TabConflictError(sheet.title);
+    }
+    const used = new Set(meta.sheets.map((s) => s.properties.sheetId));
+    let nextId = 1;
+    const requests = news.filter((s) => !titles.has(s.title)).flatMap((sheet) => {
+      while (used.has(nextId)) nextId += 1;
+      used.add(nextId);
+      return [
+        { addSheet: { properties: { sheetId: nextId, title: sheet.title, gridProperties: { frozenRowCount: 1 } } } },
+        {
+          repeatCell: {
+            range: { sheetId: nextId, startRowIndex: 0, endRowIndex: 1 },
+            cell: { userEnteredFormat: { textFormat: { bold: true } } },
+            fields: 'userEnteredFormat.textFormat.bold',
+          },
+        },
+      ];
+    });
+    if (requests.length > 0) await request(`${sheetsBase(id)}:batchUpdate`, { method: 'POST', body: { requests } });
+    await writeValues(id, news.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers] })));
+    await request(fileUrl(id), { method: 'PATCH', body: { appProperties: { schemaVersion: String(SCHEMA_VERSION) } } });
+  }
+
+  // Abre a planilha achada, atualizando antes a estrutura se ela for de uma versão anterior.
+  async function openFile(file) {
+    const version = Number(file.appProperties?.schemaVersion ?? 0);
+    if (version === 0 || version >= SCHEMA_VERSION) return describe(file);
+    await migrate(file.id, version);
+    return describe({ ...file, appProperties: { ...file.appProperties, schemaVersion: String(SCHEMA_VERSION) } });
+  }
+
   const describe = (file) => {
     const complete = Boolean(file.appProperties.schemaVersion);
     if (Number(file.appProperties.schemaVersion) > SCHEMA_VERSION) throw new NewerSchemaError();
@@ -178,7 +230,7 @@ export function createDrive({ request, storage, now = () => new Date() }) {
         if (direct) files.push(direct);
       }
       const file = pick(files, shortcutId);
-      return file ? describe(file) : { missing: true, lost: Boolean(shortcutId) };
+      return file ? openFile(file) : { missing: true, lost: Boolean(shortcutId) };
     },
 
     // forceNew ("Começar de novo"): nunca reaproveita uma planilha completa; a nova passa a ser a escolhida.
@@ -188,7 +240,7 @@ export function createDrive({ request, storage, now = () => new Date() }) {
       let file = forceNew
         ? (await list(APP_ID)).find((f) => !f.appProperties?.schemaVersion) ?? null
         : await search();
-      if (!forceNew && file?.appProperties.schemaVersion) return describe(file);
+      if (!forceNew && file?.appProperties.schemaVersion) return openFile(file);
       file ??= await request(`${DRIVE}?fields=${FIELDS}`, {
         method: 'POST',
         body: { name: SPREADSHEET_TITLE, mimeType: SPREADSHEET_MIME, appProperties: { app: APP_ID } },
@@ -251,8 +303,7 @@ export function createDrive({ request, storage, now = () => new Date() }) {
         range: `'${s.title}'!A1`, values: [s.headers, ...(s.key === 'records' ? [] : rows[s.key])],
       }));
       for (const sheet of SHEETS.filter((s) => existing.has(s.title))) {
-        const header = await request(`${sheetsBase(id)}/values/${encodeURIComponent(`'${sheet.title}'!1:1`)}`);
-        if (!header.values?.[0]?.some((cell) => cell !== '')) data.push({ range: `'${sheet.title}'!A1`, values: [sheet.headers] });
+        if (!(await headerOf(id, sheet.title)).some((cell) => cell !== '')) data.push({ range: `'${sheet.title}'!A1`, values: [sheet.headers] });
       }
       if (data.length > 0) await writeValues(id, data);
       return { added: added.map((s) => s.title) };

@@ -7,6 +7,11 @@ const RECORDS = `'${SHEET_NAMES.records}'`;
 const ACTIVITIES = `'${SHEET_NAMES.activities}'`;
 const PARAMS = `'${SHEET_NAMES.params}'`;
 const CONVERSION = `'${SHEET_NAMES.conversion}'`;
+const REPORT = `'${SHEET_NAMES.report}'`;
+const TIMESHEET = `'${SHEET_NAMES.timesheet}'`;
+const CLASSES = `'${SHEET_NAMES.classes}'`;
+// Letra da coluna n (1 = A); as abas do app têm poucas colunas.
+const column = (n) => String.fromCharCode(64 + n);
 // Dia zero das datas em número de série da planilha.
 const EPOCH = Date.UTC(1899, 11, 30);
 const DAY_MS = 86400000;
@@ -65,11 +70,15 @@ export function createSheets({ request }) {
         ['ranges', `${ACTIVITIES}!A2:C`],
         ['ranges', `${PARAMS}!A2:C`],
         ['ranges', `${CONVERSION}!A2:C`],
+        ['ranges', `${REPORT}!A2:B`],
+        ['ranges', `${TIMESHEET}!A2:E`],
+        ['ranges', `${CLASSES}!A2:C`],
         ['valueRenderOption', 'UNFORMATTED_VALUE'],
         ['dateTimeRenderOption', 'SERIAL_NUMBER'],
       ]);
       const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`);
-      const [recordRows, activityRows, paramRows, conversionRows] = valueRanges.map((range) => range.values ?? []);
+      const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = []] = valueRanges
+        .map((range) => range.values ?? []);
       const records = [];
       const problems = [];
       recordRows.forEach((row, index) => {
@@ -86,7 +95,12 @@ export function createSheets({ request }) {
       const params = paramRows.filter(([since, key, value]) => numeric(since) && key && numeric(value))
         .map(([since, key, value]) => [since, String(key), value]);
       const conversion = conversionRows.filter((row) => row.slice(0, 3).every(numeric));
-      return { records, activities, problems, params, conversion };
+      const text = (cell) => String(cell ?? '').trim();
+      const filled = (rows) => rows.filter((row) => text(row[0]) !== '');
+      const report = Object.fromEntries(filled(reportRows).map(([key, value]) => [text(key), text(value)]));
+      const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4].map((i) => text(row[i])));
+      const classes = filled(classRows).map(([activity, course, unit]) => ({ activity: text(activity), course: text(course), unit: text(unit) }));
+      return { records, activities, problems, params, conversion, report, timesheet, classes };
     },
 
     // Grava pelo ID: repetir uma gravação que ficou sem resposta não duplica o registro.
@@ -144,7 +158,9 @@ export function createSheets({ request }) {
       const sheet = SHEETS.find((s) => s.key === key);
       if (!sheet || key === 'records') throw new Error('Esta aba não pode ser alterada por aqui.');
       const title = `'${sheet.title}'`;
-      const data = await request(`${values(spreadsheetId, `${title}!A2:C`)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const width = sheet.headers.length;
+      const last = column(width);
+      const data = await request(`${values(spreadsheetId, `${title}!A2:${last}`)}?valueRenderOption=UNFORMATTED_VALUE`);
       const current = data.values ?? [];
       const next = transform(current);
       const total = Math.max(current.length, next.length);
@@ -152,9 +168,9 @@ export function createSheets({ request }) {
       // Linhas que sobraram da leitura antiga são limpas com células vazias.
       const rows = Array.from({ length: total }, (_, i) => {
         const row = next[i] ?? [];
-        return [row[0] ?? '', row[1] ?? '', row[2] ?? ''];
+        return Array.from({ length: width }, (unused, j) => row[j] ?? '');
       });
-      await request(`${values(spreadsheetId, `${title}!A2:C${total + 1}`)}?valueInputOption=RAW`, {
+      await request(`${values(spreadsheetId, `${title}!A2:${last}${total + 1}`)}?valueInputOption=RAW`, {
         method: 'PUT',
         body: { values: rows },
       });

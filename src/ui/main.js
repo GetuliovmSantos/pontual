@@ -59,6 +59,7 @@ const ctx = {
     root: document.documentElement,
   }),
   today,
+  reload: () => window.location.reload(),
   navigate: (tab, sub, { replace = false } = {}) => {
     if (replace) window.location.replace(hrefFor(tab, sub));
     else window.location.hash = hrefFor(tab, sub);
@@ -114,7 +115,20 @@ const banner = createUpdateBanner({
 });
 [store, recordsStore, settingsStore, periodStore].forEach((each) => each.subscribe(() => banner.refresh()));
 const updates = createUpdateWatch({ fetchFn: appFetch, running: APP_VERSION, onUpdate: () => banner.show() });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updates.check(); });
+// O dia pode virar com o app aberto: confere ao voltar para a aba e a cada minuto.
+function checkDay() {
+  const previous = records.controller?.refreshDay();
+  const period = uiStore.get().periodDraft;
+  // O formulário de vários dias, se ninguém mexeu nele, recomeça no novo dia.
+  if (previous && period && period.from === previous && period.to === previous && !period.label
+    && period.slots.every((slot) => !slot.start && !slot.end)) uiStore.set({ periodDraft: null });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  checkDay();
+  updates.check();
+});
+setInterval(checkDay, 60 * 1000);
 setInterval(() => updates.check(), 30 * 60 * 1000);
 updates.check();
 
@@ -163,7 +177,7 @@ async function start() {
     });
     store.set({ screen: 'login' });
   } catch (error) {
-    store.set({ screen: 'unavailable', error: error.message });
+    store.set({ screen: 'unavailable', error: error.message, canReload: true });
   }
 }
 

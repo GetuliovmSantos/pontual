@@ -93,7 +93,10 @@ const screens = {
     notice('error', state.error, el('div', { class: 'row' }, button('Tentar de novo', () => app.retry(), { id: 'btn-retry' }))),
   ],
 
-  unavailable: ({ state }) => [notice('error', state.error)],
+  // Sem o login do Google o app não começa: recarregar é a forma de tentar outra vez.
+  unavailable: ({ state, reload }) => [notice('error', state.error, state.canReload
+    ? el('div', { class: 'row' }, button('Tentar de novo', () => reload(), { id: 'btn-reload' }))
+    : null)],
 };
 
 // Foco que não pôde voltar ainda (botão desabilitado durante uma gravação, tela de espera).

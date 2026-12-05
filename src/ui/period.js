@@ -1,4 +1,5 @@
 // Sub-aba Período (em Hoje): formulário, prévia dia a dia e períodos já lançados.
+import { recentNotes } from '../records.js';
 import { SHIFTS, formatDate, isValidDate, parseTime } from '../validate.js';
 import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../period.js';
 import { el } from './dom.js';
@@ -50,8 +51,9 @@ function form(ctx, draft) {
       }, ...names.map((name) => el('option', { value: name, selected: name === draft.activity }, name))),
       'Só aparecem as atividades ativas. Para criar uma nova, use Ajustes.'),
       field('pe-label', 'Turma ou local (opcional)', el('input', {
-        id: 'pe-label', type: 'text', value: draft.label ?? '', maxlength: 500, onInput: (e) => { draft.label = e.target.value; },
+        id: 'pe-label', type: 'text', value: draft.label ?? '', maxlength: 500, list: 'pe-notes', autocomplete: 'off', onInput: (e) => { draft.label = e.target.value; },
       }), 'Aparece em cada turno criado, no Mês. Se deixar em branco, vai a referência do período.'),
+      el('datalist', { id: 'pe-notes' }, ...recentNotes(ctx.records.state.records).map((note) => el('option', { value: note }))),
       el('div', { class: 'cols two' },
         field('pe-from', 'De', el('input', { id: 'pe-from', type: 'date', ...mark(!isValidDate(draft.from)), value: draft.from, onInput: (e) => { draft.from = e.target.value; } })),
         field('pe-to', 'Até', el('input', { id: 'pe-to', type: 'date', ...mark(!isValidDate(draft.to) || draft.to < draft.from), value: draft.to, onInput: (e) => { draft.to = e.target.value; } }))),

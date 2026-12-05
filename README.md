@@ -44,8 +44,8 @@ Para sair ou retirar a permissão do app, use **Ajustes > Conta**. Isso não apa
   100.
 - Se dois aparelhos editarem o mesmo registro, vale a última gravação. Dois lançamentos feitos ao mesmo tempo podem
   passar na validação de sobreposição.
-- Evite excluir registros em dois aparelhos ao mesmo tempo: a exclusão usa o número da linha e pode atingir a linha
-  errada.
+- Evite editar ou excluir registros em dois aparelhos ao mesmo tempo. O app localiza o registro pelo número da linha:
+  se outro aparelho apagar uma linha nesse intervalo, a alteração pode atingir o registro errado.
 - Um turno começa e termina no mesmo dia. Turnos que viram a meia-noite não são aceitos.
 - A data de pagamento antecipa fins de semana, mas não considera feriados.
 - Em Vários dias, só os feriados nacionais vêm desmarcados. Carnaval, Corpus Christi e feriados estaduais e municipais

@@ -7,6 +7,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- "Turma ou local" sugere as turmas já anotadas.
+- Botão "Tentar de novo" quando o login do Google não carrega.
+
+### Corrigido
+- Com o app aberto de um dia para o outro, a data passa para o novo dia. Se já havia algo digitado, a data fica como
+  estava e o app avisa.
+
 ## [0.1.0] - 2026-12-04
 
 Primeira versão. Horas, vale e valor bruto aproximado; o líquido fica para uma versão futura.

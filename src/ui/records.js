@@ -1,5 +1,6 @@
 // Aba Hoje: formulário do turno e turnos do dia.
 import { dayTotals, weekTotals, withPaidMinutes } from '../calc.js';
+import { recentNotes } from '../records.js';
 import { SHIFTS, formatDate, formatTime, isValidDate, parseTime } from '../validate.js';
 import { announcer } from './announce.js';
 import { el } from './dom.js';
@@ -68,7 +69,8 @@ function form(state, controller) {
       field('f-activity', 'Atividade', el('select', {
         id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value), ...invalid['f-activity'],
       }, ...names.map((name) => option(name, draft.activity)))),
-      text('f-note', 'Turma ou local (opcional)', 'text', 'note', { maxlength: 500 }),
+      text('f-note', 'Turma ou local (opcional)', 'text', 'note', { maxlength: 500, list: 'f-notes', autocomplete: 'off' }),
+      el('datalist', { id: 'f-notes' }, ...recentNotes(state.records).map((note) => el('option', { value: note }))),
       el('div', { class: 'row' },
         el('button', { type: 'submit', id: 'f-save' }, state.status === 'saving' ? 'Salvando…' : 'Salvar'),
         // O mesmo id nos dois: depois de cancelar, o foco fica no botão que entra no lugar.

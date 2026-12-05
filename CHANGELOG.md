@@ -7,6 +7,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.1.1] - 2026-12-05
+
 ### Adicionado
 - "Turma ou local" sugere as turmas já anotadas.
 - Botão "Tentar de novo" quando o login do Google não carrega.

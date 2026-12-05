@@ -101,7 +101,8 @@ npm test
 ## Como é feito
 
 HTML, CSS e JavaScript em módulos ES, sem etapa de build. O cálculo fica no JavaScript (`src/`), a interface em `src/ui/`
-e a planilha guarda só os dados brutos, em quatro abas: Lançamentos, Atividades, Parâmetros e Conversão de aula.
+e a planilha guarda só os dados brutos, nas abas Lançamentos, Atividades, Parâmetros, Conversão de aula, Relatórios,
+Folha e Turmas.
 
 ## Contribuindo
 

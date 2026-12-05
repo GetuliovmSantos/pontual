@@ -1,4 +1,5 @@
-// Estrutura da planilha (schemaVersion 1). Mudou aqui: suba SCHEMA_VERSION e escreva a migração.
+// Estrutura da planilha (schemaVersion 2). Mudou aqui: suba SCHEMA_VERSION e confira a migração (drive.js).
+// "since" é a versão em que a aba passou a existir (sem ele, desde a 1).
 import { SHEET_NAMES } from './config.js';
 
 const date = { type: 'DATE', pattern: 'dd/mm/yyyy' };
@@ -20,4 +21,9 @@ export const SHEETS = Object.freeze([
     headers: ['Vigência', 'Minutos reais', 'Minutos pagos'],
     formats: { 0: date },
   },
+  // Dados do cabeçalho e opções dos relatórios, um por linha.
+  { key: 'report', title: SHEET_NAMES.report, headers: ['Chave', 'Valor'], formats: {}, since: 2 },
+  // Horários da folha de frequência: a chave é um dia (ajuste só dele) ou os horários lançados (modelo).
+  { key: 'timesheet', title: SHEET_NAMES.timesheet, headers: ['Chave', 'Entrada 1', 'Saída 1', 'Entrada 2', 'Saída 2'], formats: {}, since: 2 },
+  { key: 'classes', title: SHEET_NAMES.classes, headers: ['Atividade', 'Curso', 'Unidade curricular'], formats: {}, since: 2 },
 ]);

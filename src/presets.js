@@ -45,6 +45,9 @@ export function presetRows(presetId) {
   const since = INITIAL_EFFECTIVE_DATE;
   return {
     records: [],
+    report: [],
+    timesheet: [],
+    classes: [],
     activities: preset.activities,
     params: Object.entries(preset.params).map(([key, value]) => [since, key, value]),
     conversion: preset.conversion.map(([real, paid]) => [since, real, paid]),

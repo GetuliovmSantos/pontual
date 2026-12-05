@@ -7,6 +7,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+- A planilha ganha as abas Relatórios, Folha e Turmas, para os relatórios do fim do mês. Planilhas já criadas recebem as
+  abas na primeira abertura, sem alterar o que já existe (schema 2).
+
 ## [0.1.1] - 2026-12-05
 
 ### Adicionado

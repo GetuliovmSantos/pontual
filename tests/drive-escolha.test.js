@@ -1,4 +1,5 @@
 // Escolha da planilha, "Começar de novo" e reparo.
+import { SCHEMA_VERSION } from '../src/config.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDrive } from '../src/drive.js';
@@ -6,7 +7,7 @@ import { createDrive } from '../src/drive.js';
 const MIME = 'application/vnd.google-apps.spreadsheet';
 const file = (id, props = {}, complete = true) => ({
   id, mimeType: MIME, webViewLink: `link-${id}`,
-  appProperties: { app: 'pontual', ...(complete && { schemaVersion: '1' }), ...props },
+  appProperties: { app: 'pontual', ...(complete && { schemaVersion: String(SCHEMA_VERSION) }), ...props },
 });
 
 function setup({ files = [], hidden = [], stored, sheets, headers = {} } = {}) {
@@ -65,7 +66,7 @@ test('reparo não sobrescreve cabeçalho existente nem renomeia a única aba da 
     sheets: [{ properties: { sheetId: 5, title: 'Lançamentos' } }], headers: { 'Lançamentos': ['Meu cabeçalho'] },
   });
   const { added } = await drive.repair('x');
-  assert.deepEqual(added, ['Atividades', 'Parâmetros', 'Conversão de aula']);
+  assert.deepEqual(added, ['Atividades', 'Parâmetros', 'Conversão de aula', 'Relatórios', 'Folha', 'Turmas']);
   const requests = calls.find((c) => c.url.endsWith(':batchUpdate') && c.body.requests).body.requests;
   assert.ok(!requests.some((r) => r.updateSheetProperties));
   const written = calls.find((c) => c.url.endsWith('values:batchUpdate')).body.data.map((d) => d.range);
@@ -73,10 +74,10 @@ test('reparo não sobrescreve cabeçalho existente nem renomeia a única aba da 
 });
 
 test('reparo devolve o cabeçalho apagado de uma aba que existe', async () => {
-  const titles = ['Lançamentos', 'Atividades', 'Parâmetros', 'Conversão de aula'];
+  const titles = ['Lançamentos', 'Atividades', 'Parâmetros', 'Conversão de aula', 'Relatórios', 'Folha', 'Turmas'];
   const { drive, calls } = setup({
     sheets: titles.map((title, sheetId) => ({ properties: { sheetId, title } })),
-    headers: { 'Lançamentos': ['ID'], Atividades: ['Nome'], 'Parâmetros': ['Vigência'] },
+    headers: { 'Lançamentos': ['ID'], Atividades: ['Nome'], 'Parâmetros': ['Vigência'], 'Relatórios': ['Chave'], Folha: ['Chave'], Turmas: ['Atividade'] },
   });
   await drive.repair('x');
   const data = calls.find((c) => c.url.endsWith('values:batchUpdate')).body.data;

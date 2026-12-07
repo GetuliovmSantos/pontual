@@ -27,6 +27,8 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
 
 - Use o template. O CI precisa estar verde para o merge.
 - Merge por **squash**, com título no padrão Conventional Commits.
+- PR empilhado (um sobre o outro): faça o merge do de baixo, aponte o de cima para a `main`, junte a `main` na branch e
+  confira o `CHANGELOG.md` antes do merge, porque a junção pode repetir entradas.
 
 ## Versões e releases
 
@@ -35,11 +37,30 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
   rodapé do app mostra "vX · atualizado em dd/mm/aaaa", e o CI (`scripts/check-version.mjs`) reprova o PR que esquecer.
   Mudança só em docs, testes ou CI não precisa.
 - `MAJOR.MINOR.PATCH`, começando em `0.1.0`. PATCH: correções. MINOR: funcionalidades compatíveis.
-  MAJOR: mudança de esquema que exige migração da planilha do usuário.
+  MAJOR: mudança de esquema que exige migração da planilha do usuário. Antes da `1.0.0`, uma mudança de esquema com
+  migração automática sobe a MINOR (como a `0.2.0`).
 - A cada release: tire o sufixo `-beta.N` de `APP_VERSION` e do `package.json`, mova "Não lançado" do `CHANGELOG.md` para
   `## [X.Y.Z] - data` (`tests/release.test.js` confere), crie a tag anotada `vX.Y.Z` na `main` e uma Release no GitHub com as notas.
 - `schemaVersion` é independente de `APP_VERSION`: só muda quando a estrutura da planilha muda, e
   toda mudança precisa de migração automática testada.
+
+## Mudar a estrutura da planilha
+
+1. Descreva a aba em `src/schema.js`, com `since` igual à nova versão, e suba `SCHEMA_VERSION`.
+2. Inclua a aba em `src/presets.js` (planilhas novas) e leia-a em `src/sheets.js`.
+3. A migração (`src/drive.js`) só acrescenta: não altere nem apague o que a pessoa já tem.
+4. Teste migração interrompida e repetida (`tests/migracao.test.js`).
+
+## Interface
+
+- Todo botão precisa de `id` estável: a tela é redesenhada e o foco volta pelo `id`.
+- Mensagens usam `notice()` ou `data-announce`, nunca `role="status"`.
+- Confira em 360 px de largura: nenhuma tela deve rolar para o lado.
+
+## Publicação
+
+O push na `main` publica o site pelo GitHub Actions. Se o GitHub Pages falhar, não use "Re-run" (duplica o artefato):
+rode `gh workflow run deploy.yml --ref main`.
 
 ## Testes
 

@@ -18,6 +18,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Ícone da página e cor do navegador no celular.
 - Tocar num turno preenche o horário padrão (manhã 08:00 a 12:00, tarde 13:00 a 17:00, noite 18:45 a 21:45), sem apagar um
   horário digitado. Em Um dia, o Turno passou para antes da Entrada.
+- Ajustes > Parâmetros > Horários dos turnos: cada pessoa define o horário padrão de manhã, tarde e noite.
 
 ### Corrigido
 - PDF da folha de frequência: as linhas de assinatura voltaram, e a página sai sem a data, o endereço e o número que o

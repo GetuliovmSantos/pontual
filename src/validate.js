@@ -3,7 +3,9 @@
 
 export const SHIFTS = Object.freeze(['Manhã', 'Tarde', 'Noite']);
 export const MAX_NOTE_LENGTH = 500;
-// Horário padrão de cada turno, preenchido quando a pessoa toca no turno.
+// Horário padrão de cada turno, preenchido quando a pessoa toca no turno. Cada pessoa pode trocar o seu em
+// Ajustes > Parâmetros; a escolha fica na aba Relatórios da planilha, com estas chaves.
+export const SHIFT_TIME_KEYS = Object.freeze({ 'Manhã': 'horarioManha', Tarde: 'horarioTarde', Noite: 'horarioNoite' });
 export const SHIFT_TIMES = Object.freeze({
   'Manhã': ['08:00', '12:00'],
   Tarde: ['13:00', '17:00'],
@@ -12,10 +14,37 @@ export const SHIFT_TIMES = Object.freeze({
 
 // O horário padrão só entra se os campos estão vazios ou ainda com o padrão de algum turno: o que a pessoa
 // digitou não é apagado. Devolve { start, end } ou null (não mexer).
-export function defaultTimes(shift, { start, end }) {
-  const untouched = (!start && !end) || Object.values(SHIFT_TIMES).some(([a, b]) => a === start && b === end);
-  if (!untouched || !SHIFT_TIMES[shift]) return null;
-  return { start: SHIFT_TIMES[shift][0], end: SHIFT_TIMES[shift][1] };
+export function defaultTimes(shift, { start, end }, table = SHIFT_TIMES) {
+  const untouched = (!start && !end) || Object.values(table).some(([a, b]) => a === start && b === end);
+  if (!untouched || !table[shift]) return null;
+  return { start: table[shift][0], end: table[shift][1] };
+}
+
+// Os horários da pessoa, a partir da aba Relatórios ({ horarioManha: "07:10-12:30" }); o que faltar ou estiver
+// ilegível fica no padrão.
+export function shiftTimes(report = {}) {
+  return Object.fromEntries(Object.entries(SHIFT_TIME_KEYS).map(([shift, key]) => {
+    const [start, end] = String(report[key] ?? '').split('-').map((part) => parseTime(part.trim()));
+    return [shift, start != null && end != null && end > start ? [formatTime(start), formatTime(end)] : [...SHIFT_TIMES[shift]]];
+  }));
+}
+
+// input: { "Manhã": ["07:10", "12:30"], ... }. Par vazio volta ao padrão. Devolve { patch } ou { error }.
+export function parseShiftTimes(input) {
+  const patch = {};
+  for (const [shift, key] of Object.entries(SHIFT_TIME_KEYS)) {
+    const [from = '', to = ''] = (input[shift] ?? []).map((text) => String(text ?? '').trim());
+    if (!from && !to) {
+      patch[key] = '';
+      continue;
+    }
+    const start = parseTime(from);
+    const end = parseTime(to);
+    if (start === null || end === null) return { error: `${shift}: informe a entrada e a saída.` };
+    if (end <= start) return { error: `${shift}: a saída precisa ser depois da entrada.` };
+    patch[key] = `${formatTime(start)}-${formatTime(end)}`;
+  }
+  return { patch };
 }
 // Acima disto o turno provavelmente tem erro de digitação (turnos normais não geram aviso).
 export const LONG_SHIFT_MINUTES = 12 * 60;

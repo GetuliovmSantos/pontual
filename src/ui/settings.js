@@ -2,7 +2,8 @@
 import { conversionAt, paramsAt } from '../calc.js';
 import { PRESETS } from '../presets.js';
 import { ACTIVITY_TYPES, PARAM_FIELDS, formatParam, paramHistory } from '../settings.js';
-import { formatDate, formatTime } from '../validate.js';
+import { SHIFTS, formatDate, formatTime, shiftTimes } from '../validate.js';
+import { advanceOnComplete } from './autoadvance.js';
 import { typeLabel } from './format.js';
 import { el } from './dom.js';
 import { notice, validationNotice } from './notice.js';
@@ -204,6 +205,38 @@ function paramCard(ctx, fieldDef, rows, today) {
   }, el('summary', { id: `pt-${fieldDef.key}` }, summary), body);
 }
 
+// Os horários preenchidos ao tocar num turno em Hoje.
+function shiftTimesCard(ctx) {
+  const { ui, settings } = ctx;
+  const times = shiftTimes(ctx.records.state.report);
+  const ids = SHIFTS.flatMap((shift, i) => [`st-${i}-start`, `st-${i}-end`]);
+  const input = (id, label, value) => {
+    const next = ids[ids.indexOf(id) + 1];
+    const advance = next ? advanceOnComplete(next) : () => {};
+    return field(id, label, el('input', { id, type: 'time', value, onInput: advance }));
+  };
+  return el('details', {
+    class: 'param', open: ui.state.openParams?.turnos === true,
+    onToggle: (event) => ui.quiet({ openParams: { ...ui.state.openParams, turnos: event.target.open } }),
+  }, el('summary', { id: 'pt-turnos' }, `Horários dos turnos: ${SHIFTS.map((s) => `${times[s][0]} a ${times[s][1]}`).join(', ')}`),
+  el('form', {
+    novalidate: true,
+    onSubmit: (event) => {
+      event.preventDefault();
+      requestFocus('st-save');
+      settings.controller.saveShiftTimes(Object.fromEntries(SHIFTS.map((shift, i) => [shift,
+        [document.getElementById(`st-${i}-start`).value, document.getElementById(`st-${i}-end`).value]])));
+    },
+  },
+  el('fieldset', { disabled: settings.state.status === 'saving' },
+    el('legend', { class: 'sr-only' }, 'Horários padrão dos turnos'),
+    el('p', { class: 'hint' }, 'Ao tocar num turno em Hoje, estes horários são preenchidos. Deixe um turno em branco para voltar ao padrão.'),
+    ...SHIFTS.map((shift, i) => el('div', { class: 'cols two' },
+      input(`st-${i}-start`, `${shift}: entrada`, times[shift][0]),
+      input(`st-${i}-end`, `${shift}: saída`, times[shift][1]))),
+    el('button', { type: 'submit', id: 'st-save' }, 'Salvar horários'))));
+}
+
 function paramsTab(ctx) {
   if (!loaded(ctx)) return waiting();
   const today = ctx.today();
@@ -211,6 +244,7 @@ function paramsTab(ctx) {
   return [
     ...feedback(ctx),
     el('p', { class: 'soft' }, 'Ao salvar, o valor novo passa a valer a partir da data escolhida; os meses anteriores continuam com o valor da época.'),
+    shiftTimesCard(ctx),
     ...PARAM_FIELDS.map((fieldDef) => paramCard(ctx, fieldDef, rows, today)),
   ];
 }

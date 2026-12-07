@@ -1,6 +1,6 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { defaultTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
+import { defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
   load: 'Não foi possível carregar os registros.',
@@ -138,7 +138,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     // Toque num turno: escolhe o turno e preenche o horário padrão dele.
     pickShift(shift) {
       controller.change('shift', shift);
-      Object.assign(draft, defaultTimes(shift, draft) ?? {});
+      Object.assign(draft, defaultTimes(shift, draft, shiftTimes(store.get().report)) ?? {});
       return draft;
     },
 

@@ -1,7 +1,7 @@
 // Sub-aba Período (em Hoje): formulário, prévia dia a dia e períodos já lançados.
 import { recentNotes } from '../records.js';
 import { advanceOnComplete } from './autoadvance.js';
-import { SHIFTS, defaultTimes, formatDate, isValidDate, parseTime } from '../validate.js';
+import { SHIFTS, defaultTimes, formatDate, isValidDate, parseTime, shiftTimes } from '../validate.js';
 import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../period.js';
 import { el } from './dom.js';
 import { formatHours } from './format.js';
@@ -73,7 +73,7 @@ function form(ctx, draft) {
             id: `pe-shift-${index}`,
             onChange: (e) => {
               slot.shift = e.target.value;
-              const times = defaultTimes(slot.shift, slot);
+              const times = defaultTimes(slot.shift, slot, shiftTimes(ctx.records.state.report));
               if (!times) return;
               Object.assign(slot, times);
               document.getElementById(`pe-start-${index}`).value = times.start;

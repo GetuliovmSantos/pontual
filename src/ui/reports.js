@@ -260,7 +260,7 @@ function sheetArticle(ctx, result) {
         el('td', { class: 'num' }, hoursDecimal(result.totalMinutes)),
         el('td', { class: 'num' }, hoursDecimal(result.extraMinutes)),
         el('td', { class: 'no-print' }))))),
-    el('footer', { class: 'sheet-sign' },
+    el('div', { class: 'sheet-sign' },
       el('div', {}, el('span', { class: 'sign-line' }), 'Assinatura Gestor Imediato'),
       el('div', {}, el('span', { class: 'sign-line' }), config.nome || 'Assinatura do funcionário')));
 }

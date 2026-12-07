@@ -188,7 +188,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 /* Mês. */
 .month-nav { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: var(--gap); }
 .month-nav strong { text-align: center; flex: 1; }
-.month-nav button { min-width: 2.75rem; font-size: 1.5rem; line-height: 1; }
+/* O símbolo ‹ › fica baixo na linha: o padding de baixo o sobe para o centro do botão. */
+.month-nav button { display: inline-flex; align-items: center; justify-content: center; min-width: 2.75rem; padding: 0 0 0.25rem; font-size: 1.5rem; line-height: 1; }
 
 .summary { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin: 0; }
 .summary dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
@@ -201,7 +202,13 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .big { font-size: 1.75rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .strip-line { margin: 0.25rem 0 0.5rem; }
 .strip details { margin-top: 0.5rem; }
-.strip summary { min-height: 2.75rem; display: flex; align-items: center; cursor: pointer; color: var(--primary); font-weight: 600; }
+.strip summary {
+  display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0.5rem 1rem; cursor: pointer; list-style: none;
+  color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); font-weight: 600;
+}
+.strip summary::-webkit-details-marker { display: none; }
+.strip summary::before { content: "▸"; }
+.strip details[open] > summary::before { content: "▾"; }
 .strip details .card { border: 0; padding: 0; margin: 0; }
 
 .day-list { list-style: none; margin: 0; padding: 0; }
@@ -244,6 +251,10 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .cal-day[aria-pressed="true"] .hrs, .cal-day[aria-pressed="true"] .vale-mark { color: inherit; }
 .cal .week-sum { text-align: center; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 .day-panel { margin-bottom: var(--gap); }
+@media (min-width: 900px) {
+  .cal-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 1fr); gap: 1.5rem; align-items: start; }
+  .cal-layout .day-panel { position: sticky; top: 1rem; }
+}
 .day-panel h3 { margin: 0.5rem 0 0.25rem; font-size: 1.1rem; }
 
 .grid-wrap { overflow-x: auto; }

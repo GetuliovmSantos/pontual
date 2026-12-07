@@ -76,7 +76,6 @@ foi escolhida.
 - O botão **Remover acesso** não foi testado com uma conta Google real. Se ele falhar, retire a permissão em
   <https://myaccount.google.com/connections>.
 - O app não foi testado com leitor de tela nem com o modo de alto contraste do Windows.
-- O arquivo Excel da folha teve a estrutura conferida, mas ainda não foi aberto no Excel nem no LibreOffice.
 - Planilhas atualizadas para a estrutura nova não abrem em versões anteriores do app.
 
 ## Publicar a sua cópia

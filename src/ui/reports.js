@@ -7,9 +7,12 @@ import { advanceOnComplete } from './autoadvance.js';
 import { el } from './dom.js';
 import { monthLabel } from './format.js';
 import { checkLogoFile, readLogo } from './logo.js';
+import { announcer } from './announce.js';
 import { notice, validationNotice } from './notice.js';
 import { requestFocus } from './tabs.js';
+import { timesheetFileName, timesheetXlsx } from '../timesheetxlsx.js';
 
+const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
 const field = (id, label, control, help) => {
@@ -103,7 +106,7 @@ function logoSection(ctx) {
     current ? el('p', {}, el('img', { class: 'logo-preview', src: current, alt: 'Logo escolhido' })) : el('p', { class: 'soft' }, 'Nenhum logo escolhido.'),
     ui.state.logoError ? notice('error', ui.state.logoError) : null,
     field('rep-logo-file', current ? 'Trocar o logo' : 'Escolher o logo', el('input', {
-      id: 'rep-logo-file', type: 'file', accept: 'image/png,image/jpeg,image/webp',
+      id: 'rep-logo-file', type: 'file', accept: 'image/png,image/jpeg',
       onChange: async (event) => {
         const [file] = event.target.files;
         const problem = checkLogoFile(file);
@@ -116,7 +119,7 @@ function logoSection(ctx) {
           ui.set({ logoError: error.message });
         }
       },
-    }), 'PNG, JPG ou WebP, de até 400 KB.'),
+    }), 'PNG ou JPG, de até 400 KB.'),
     current ? button('Remover o logo', () => {
       requestFocus('rep-logo-file');
       logo.forget();
@@ -283,8 +286,14 @@ export function reportsView(ctx) {
         ? notice('warning', 'Confira estes dias:', el('ul', {}, ...grouped.map((w) => el('li', {}, `${shortDate(w.date)}: ${w.text}.`)),
           result.warnings.length > grouped.length ? el('li', {}, `e mais ${result.warnings.length - grouped.length}.`) : null))
         : null,
-      el('div', { class: 'row' }, button('Imprimir ou salvar em PDF', () => ctx.print(), { id: 'rep-print', class: 'btn-primary' })),
-      el('p', { class: 'hint' }, 'Na janela de impressão, escolha "Salvar como PDF" para gerar o arquivo.')),
+      el('div', { class: 'row' },
+        button('Imprimir ou salvar em PDF', () => ctx.print(), { id: 'rep-print', class: 'btn-primary' }),
+        button('Baixar Excel (.xlsx)', () => {
+          const bytes = timesheetXlsx({ result, monthName: monthLabel(state.month), logoDataUrl: ctx.logo.get() });
+          ctx.download(timesheetFileName(state.month), bytes, XLSX_TYPE);
+          announcer.say('Arquivo do Excel gerado.');
+        }, { id: 'rep-xlsx' })),
+      el('p', { class: 'hint' }, 'Na janela de impressão, escolha "Salvar como PDF" para gerar o arquivo. O Excel é gerado aqui no aparelho e não passa por nenhum servidor.')),
     sheetArticle(ctx, result),
   ];
 }

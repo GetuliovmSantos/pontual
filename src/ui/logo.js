@@ -2,14 +2,14 @@
 // Quem usa escolhe a imagem no próprio aparelho, e ela fica só neste navegador (nunca na planilha nem no repositório).
 export const LOGO_KEY = 'pontual.logo';
 export const MAX_LOGO_BYTES = 400 * 1024;
-export const LOGO_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp']);
+export const LOGO_TYPES = Object.freeze(['image/png', 'image/jpeg']);
 
-const DATA_URL = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/;
+const DATA_URL = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/;
 
 // Devolve o motivo da recusa, ou null se o arquivo serve.
 export function checkLogoFile(file) {
   if (!file) return 'Escolha uma imagem.';
-  if (!LOGO_TYPES.includes(file.type)) return 'Use uma imagem PNG, JPG ou WebP.';
+  if (!LOGO_TYPES.includes(file.type)) return 'Use uma imagem PNG ou JPG.';
   if (file.size > MAX_LOGO_BYTES) return 'A imagem é grande demais. Use uma de até 400 KB.';
   return null;
 }

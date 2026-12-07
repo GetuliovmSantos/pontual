@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Adicionado
+- Mês > Relatórios: "Baixar Excel (.xlsx)" gera a folha de frequência do mês no aparelho, com o cabeçalho, o logo, as
+  fórmulas de horas e de hora extra e o espaço das assinaturas. O arquivo não passa por nenhum servidor.
 - Nos campos de horário, ao terminar de digitar (por exemplo, 07:10) o foco passa sozinho para o campo seguinte, depois
   de uma pequena pausa.
 - Mês > Relatórios: folha de frequência do mês, com um dia por linha, entradas e saídas, horas trabalhadas, hora extra
@@ -15,7 +17,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Dados do cabeçalho (empresa, CNPJ, nome, matrícula) guardados na aba Relatórios da planilha.
 - Dois modos para os horários da folha: "Horários reais" ou "Como fui orientado", em que cada período dura as horas
   pagas. Cada dia pode ser ajustado, inclusive para todos os dias com os mesmos horários lançados.
-- Logo da folha escolhido no aparelho e guardado só no navegador (o código é público e o logo é da instituição).
+- Logo da folha (PNG ou JPG) escolhido no aparelho e guardado só no navegador (o código é público e o logo é da instituição).
 
 ### Alterado
 - A semana passa a ir de domingo a sábado em todo o app: calendário, Lista, total da semana em Hoje, atalho "Esta semana"

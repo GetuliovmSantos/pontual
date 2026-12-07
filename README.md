@@ -11,6 +11,9 @@ Privacidade: <https://getuliovmsantos.github.io/pontual/privacy.html>
 - Lança turnos um a um (Hoje > Um dia) ou um período inteiro de uma vez (Hoje > Vários dias), com prévia dia a dia e os
   feriados nacionais desmarcados.
 - Mostra o mês em calendário, lista ou grade, com horas, vales, dias trabalhados e conferências.
+- Monta a folha de frequência do mês (Mês > Relatórios), com o cabeçalho, o logo e as horas e a hora extra de cada dia, para
+  imprimir ou salvar em PDF e para baixar em Excel (.xlsx). O logo é escolhido no aparelho e fica só no navegador: o código é
+  público e o logo pertence à instituição.
 - Consulta qualquer intervalo de datas (Mês > Consulta), com filtro por turma ou atividade.
 - Calcula horas pagas, vale, planejamento, DSR, valor bruto aproximado e data de pagamento. Cada regra tem data de
   vigência, então mudar um valor não altera os meses anteriores.

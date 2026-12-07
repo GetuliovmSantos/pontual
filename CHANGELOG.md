@@ -7,6 +7,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- Mês > Relatórios: folha de frequência do mês, com um dia por linha, entradas e saídas, horas trabalhadas, hora extra
+  (a partir de 9 h no dia, o que passa de 8 h) e total. Imprime ou salva em PDF pela janela de impressão do navegador.
+- Dados do cabeçalho (empresa, CNPJ, nome, matrícula) guardados na aba Relatórios da planilha.
+- Dois modos para os horários da folha: "Horários reais" ou "Como fui orientado", em que cada período dura as horas
+  pagas. Cada dia pode ser ajustado, inclusive para todos os dias com os mesmos horários lançados.
+- Logo da folha escolhido no aparelho e guardado só no navegador (o código é público e o logo é da instituição).
+
 ### Alterado
 - A planilha ganha as abas Relatórios, Folha e Turmas, para os relatórios do fim do mês. Planilhas já criadas recebem as
   abas na primeira abertura, sem alterar o que já existe (schema 2).

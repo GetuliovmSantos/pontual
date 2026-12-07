@@ -318,10 +318,13 @@ function accountTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Sair deste aparelho'),
       el('p', {}, 'O Pontual esquece o acesso à sua conta nesta aba. Suas horas continuam na planilha do seu Google Drive.'),
-      check('so-forget', forget, 'Computador compartilhado: esquecer também a planilha e o tema neste navegador.',
+      check('so-forget', forget, 'Computador compartilhado: esquecer também a planilha, o tema e o logo da folha neste navegador.',
         (value) => ui.set({ signOutForget: value })),
       button('Sair', () => {
-        if (forget) ctx.theme.forget();
+        if (forget) {
+          ctx.theme.forget();
+          ctx.logo.forget();
+        }
         app.signOut({ forget });
       }, { id: 'so-out', class: 'btn-primary' }),
       el('p', { class: 'hint' }, 'A sua conta Google continua conectada neste navegador. Para sair dela, saia também no Google.')),

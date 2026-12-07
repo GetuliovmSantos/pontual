@@ -4,8 +4,9 @@ import { SHIFTS, formatDate, formatTime } from '../validate.js';
 import { calendarView, dayPanel, defaultDay } from './calendar.js';
 import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
-import { dayLabels, formatHours, formatHoursShort, paidText, shiftLabel } from './format.js';
+import { dayLabels, formatHours, formatHoursShort, monthLabel, paidText, shiftLabel } from './format.js';
 import { rangeView } from './range.js';
+import { reportsView } from './reports.js';
 import { hrefFor } from './route.js';
 import { summaryStrip } from './summary.js';
 import { requestFocus, subTabs } from './tabs.js';
@@ -13,13 +14,6 @@ import { requestFocus, subTabs } from './tabs.js';
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-
-const monthLabel = (competence) => {
-  const [year, month] = competence.split('-').map(Number);
-  const label = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    .format(new Date(Date.UTC(year, month - 1, 1)));
-  return label.charAt(0).toUpperCase() + label.slice(1);
-};
 
 const dayLabel = (day) => `${WEEKDAYS[day.weekday]} ${formatDate(day.date).slice(0, 5)}`;
 // "✓" para o olho, "com vale" para o leitor de tela.
@@ -127,9 +121,12 @@ export function monthView(ctx) {
     grade: () => gridView(days, ctx),
     conferencias: () => checksView(items),
     consulta: () => rangeView(ctx, dayRow),
+    relatorios: () => reportsView(ctx),
   }[ctx.route.sub]();
   // A consulta tem as próprias datas: o navegador de mês e o resumo do mês não se aplicam a ela.
   const byMonth = ctx.route.sub !== 'consulta';
+  // A folha é de um mês, mas o resumo do mês não ajuda ali.
+  const withStrip = byMonth && ctx.route.sub !== 'relatorios';
 
   // A grade é uma tabela larga: só aparece como opção em tela larga (a rota continua válida).
   const tabs = [
@@ -138,6 +135,7 @@ export function monthView(ctx) {
     ...(ctx.wide() || ctx.route.sub === 'grade' ? [{ id: 'grade', label: 'Grade' }] : []),
     { id: 'conferencias', label: items.length ? `Conferências (${items.length})` : 'Conferências' },
     { id: 'consulta', label: 'Consulta' },
+    { id: 'relatorios', label: 'Relatórios' },
   ];
 
   return [
@@ -150,7 +148,7 @@ export function monthView(ctx) {
       requestFocus('month-prev');
       controller.setMonth(current);
     }, { id: 'month-current' }),
-    ...(byMonth ? summaryStrip(state, {
+    ...(withStrip ? summaryStrip(state, {
       stats: monthStats(days),
       open: ctx.ui.state.summaryOpen === true,
       onToggle: (open) => ctx.ui.quiet({ summaryOpen: open }),

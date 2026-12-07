@@ -15,6 +15,7 @@ import { announcer } from './announce.js';
 import { hrefFor, parseRoute } from './route.js';
 import { render } from './screens.js';
 import { requestFocus } from './tabs.js';
+import { createLogo } from './logo.js';
 import { createTheme } from './theme.js';
 import { createUpdateBanner } from './update-banner.js';
 
@@ -32,7 +33,7 @@ const settingsStore = createStore({ status: 'idle', errors: [], message: '', fai
 const periodStore = createStore({ status: 'idle', preview: null, errors: [], message: '', failure: null, confirmingBatch: null });
 const uiStore = createStore({
   restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
-  periodDraft: null, monthDay: null, listDay: null, rangeFrom: null, rangeTo: null, rangeFilter: '', summaryOpen: false, advancedOpen: false, openParams: {}, signOutForget: false, revokeOpen: false, revokeAck: false,
+  periodDraft: null, monthDay: null, listDay: null, rangeFrom: null, rangeTo: null, rangeFilter: '', summaryOpen: false, advancedOpen: false, openParams: {}, openReport: {}, reportDraft: null, sheetEdit: null, logoError: null, signOutForget: false, revokeOpen: false, revokeAck: false,
 });
 // Cópia do estado inicial da tela, para zerar ao sair.
 const freshUi = { ...uiStore.get() };
@@ -59,6 +60,8 @@ const ctx = {
     root: document.documentElement,
   }),
   today,
+  print: () => window.print(),
+  logo: createLogo({ storage: shortcutStorage() ?? { getItem: () => null, setItem() { throw new Error('sem armazenamento'); }, removeItem() {} } }),
   reload: () => window.location.reload(),
   navigate: (tab, sub, { replace = false } = {}) => {
     if (replace) window.location.replace(hrefFor(tab, sub));

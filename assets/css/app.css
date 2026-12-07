@@ -271,8 +271,10 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .grid .slot .time { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .grid .slot .what { display: block; font-size: 0.8rem; color: var(--text-soft); overflow-wrap: anywhere; }
 .grid td.none { color: var(--text-soft); }
-.grid tbody tr { cursor: pointer; }
-.grid tbody tr:hover { outline: 2px solid var(--primary); outline-offset: -2px; }
+.grid tbody tr.grid-day { cursor: pointer; }
+.grid tbody tr.grid-day:hover { outline: 2px solid var(--primary); outline-offset: -2px; }
+.grid .grid-detail > td { padding: 0.75rem 1rem 0; background: var(--surface); }
+.grid .grid-detail .day-panel { max-width: 36rem; }
 .grid tr.weekend td { background: var(--weekend-bg); }
 .grid tr.today td { background: var(--today-bg); }
 .grid td.num { text-align: right; font-variant-numeric: tabular-nums; }

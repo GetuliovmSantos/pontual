@@ -56,6 +56,21 @@ button {
 
 button:disabled, input:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
 
+/* Link que leva a outra tela ou página, com a mesma cara dos botões. */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  text-decoration: none;
+}
+a.btn:hover { border-color: var(--primary); }
+
 .btn-primary, button[type="submit"] {
   color: var(--on-primary);
   background: var(--primary);
@@ -124,6 +139,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .param { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 0.5rem; }
 .param > summary { min-height: 2.75rem; padding: 0.75rem 1rem; cursor: pointer; font-weight: 600; }
 .param fieldset { border: 0; margin: 0; padding: 0 1rem 1rem; }
+.param-body { padding: 0 1rem 1rem; }
+.param-body fieldset { padding: 0; }
 
 /* Avisos: sempre com símbolo e palavra, nunca só cor. */
 .notice { margin: var(--gap) 0; padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid currentcolor; }

@@ -8,6 +8,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Adicionado
+- Nos campos de horário, ao terminar de digitar (por exemplo, 07:10) o foco passa sozinho para o campo seguinte, depois
+  de uma pequena pausa.
 - Mês > Relatórios: folha de frequência do mês, com um dia por linha, entradas e saídas, horas trabalhadas, hora extra
   (a partir de 9 h no dia, o que passa de 8 h) e total. Imprime ou salva em PDF pela janela de impressão do navegador.
 - Dados do cabeçalho (empresa, CNPJ, nome, matrícula) guardados na aba Relatórios da planilha.
@@ -16,6 +18,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Logo da folha escolhido no aparelho e guardado só no navegador (o código é público e o logo é da instituição).
 
 ### Alterado
+- Ícone da página (favicon) e cor do navegador no celular.
+- O calendário do mês começa no domingo (domingo a sábado), e o total de cada linha segue essa semana.
+- Links que levam a outra tela ou página (por exemplo, "Lançar um turno" e "Ver o mês") têm a cara dos botões.
+- Espaçamento dentro das seções recolhidas dos Relatórios.
 - A planilha ganha as abas Relatórios, Folha e Turmas, para os relatórios do fim do mês. Planilhas já criadas recebem as
   abas na primeira abertura, sem alterar o que já existe (schema 2).
 

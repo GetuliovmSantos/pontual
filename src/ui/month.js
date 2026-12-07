@@ -162,6 +162,6 @@ export function monthView(ctx) {
       content,
     }),
     busy ? el('p', { 'data-announce': true, class: 'soft' }, 'Atualizando…') : null,
-    el('a', { href: hrefFor('hoje'), id: 'go-launch' }, 'Lançar um turno'),
+    el('a', { href: hrefFor('hoje'), id: 'go-launch', class: 'btn' }, 'Lançar um turno'),
   ].filter(Boolean);
 }

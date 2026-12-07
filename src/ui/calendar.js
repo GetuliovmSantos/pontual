@@ -1,11 +1,11 @@
-// Calendário do mês (segunda a domingo) com o painel do dia escolhido logo abaixo.
+// Calendário do mês (domingo a sábado) com o painel do dia escolhido logo abaixo.
 import { addDays, monthCalendar } from '../calc.js';
 import { formatDate, formatTime } from '../validate.js';
 import { el } from './dom.js';
 import { formatHours, formatHoursShort, paidText } from './format.js';
 import { requestFocus } from './tabs.js';
 
-const WEEKDAYS_SHORT = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const WEEKDAYS_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const WEEKDAYS_LONG = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const WEEKDAYS_ABBR = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -29,7 +29,7 @@ function dayName(day) {
 // Setas movem o dia (±1 e ±7); Home e End vão ao começo e ao fim da semana. Só dentro do mês exibido.
 function targetDate(date, key, days) {
   const index = days.findIndex((d) => d.date === date);
-  const weekday = (days[index].weekday + 6) % 7;
+  const { weekday } = days[index];
   const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -weekday, End: 6 - weekday };
   if (!(key in offsets)) return null;
   const next = addDays(date, offsets[key]);

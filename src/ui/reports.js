@@ -3,6 +3,7 @@ import { formatDate, formatTime } from '../validate.js';
 import {
   MODES, MODE_HELP, buildTimesheet, hoursDecimal,
 } from '../timesheet.js';
+import { advanceOnComplete } from './autoadvance.js';
 import { el } from './dom.js';
 import { monthLabel } from './format.js';
 import { checkLogoFile, readLogo } from './logo.js';
@@ -46,8 +47,8 @@ function headerSection(ctx, config) {
       empresa: config.empresa, cnpj: config.cnpj, nome: config.nome, matricula: config.matricula, orientacao: config.orientacao,
     },
   }).reportDraft;
-  const text = (id, key, label, help) => field(`rep-${id}`, label, el('input', {
-    id: `rep-${id}`, type: 'text', value: draft[key], maxlength: 200, autocomplete: 'off', onInput: (e) => { draft[key] = e.target.value; },
+  const text = (id, key, label, help, extra = {}) => field(`rep-${id}`, label, el('input', {
+    id: `rep-${id}`, type: 'text', value: draft[key], maxlength: 200, autocomplete: 'off', ...extra, onInput: (e) => { draft[key] = e.target.value; },
   }), help);
   const busy = settings.state.status === 'saving';
   return section(ctx, 'header', 'Dados do cabeçalho',
@@ -62,9 +63,9 @@ function headerSection(ctx, config) {
       },
     },
     text('empresa', 'empresa', 'Empresa ou unidade'),
-    text('cnpj', 'cnpj', 'CNPJ'),
+    text('cnpj', 'cnpj', 'CNPJ', undefined, { inputmode: 'numeric' }),
     text('nome', 'nome', 'Nome do funcionário'),
-    text('matricula', 'matricula', 'Matrícula'),
+    text('matricula', 'matricula', 'Matrícula', undefined, { inputmode: 'numeric' }),
     text('orientacao', 'orientacao', 'Orientação recebida (opcional)', 'Uma anotação para você lembrar como a gestão pediu que a folha seja preenchida. Não aparece no PDF.'),
     el('button', { type: 'submit', id: 'rep-save', disabled: busy }, 'Salvar')),
     el('p', { class: 'hint' }, 'Estes dados ficam na aba Relatórios da sua planilha.'));
@@ -132,9 +133,15 @@ const shortDate = (date) => formatDate(date).slice(0, 5);
 function editRow(ctx, day) {
   const { ui, settings } = ctx;
   const edit = ui.state.sheetEdit;
-  const input = (id, key, label) => field(`sh-${id}`, label, el('input', {
-    id: `sh-${id}`, type: 'time', value: edit[key], onInput: (e) => { edit[key] = e.target.value; },
-  }));
+  // Entrada 1, Saída 1, Entrada 2, Saída 2: ao completar um horário, o foco segue para o próximo.
+  const order = ['start1', 'end1', 'start2', 'end2'];
+  const input = (id, key, label) => {
+    const next = order[order.indexOf(key) + 1];
+    const advance = next ? advanceOnComplete(`sh-${next}`) : () => {};
+    return field(`sh-${id}`, label, el('input', {
+      id: `sh-${id}`, type: 'time', value: edit[key], onInput: (e) => { edit[key] = e.target.value; advance(e); },
+    }));
+  };
   const close = () => {
     requestFocus(`sh-edit-${day.date}`);
     ui.set({ sheetEdit: null });

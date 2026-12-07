@@ -3,6 +3,7 @@ import { dayTotals, weekTotals, withPaidMinutes } from '../calc.js';
 import { recentNotes } from '../records.js';
 import { SHIFTS, formatDate, formatTime, isValidDate, parseTime } from '../validate.js';
 import { announcer } from './announce.js';
+import { advanceOnComplete } from './autoadvance.js';
 import { el } from './dom.js';
 import { formatHours, paidText, typeLabel } from './format.js';
 import { hrefFor } from './route.js';
@@ -50,12 +51,15 @@ function form(state, controller) {
   if (draft.activity && !names.includes(draft.activity)) names.push(draft.activity);
 
   // Ao digitar a entrada, o turno sugerido é marcado sem redesenhar a tela.
+  const toEnd = advanceOnComplete('f-end');
   const start = text('f-start', 'Entrada', 'time', 'start', {
     onInput: (e) => {
       const { shift } = controller.change('start', e.target.value);
       document.querySelectorAll('input[name="shift"]').forEach((radio) => { radio.checked = radio.value === shift; });
+      toEnd(e);
     },
   });
+  const toActivity = advanceOnComplete('f-activity');
 
   return el('form', { novalidate: true, onSubmit: (e) => { e.preventDefault(); controller.save(); } },
     el('fieldset', { disabled: state.status !== 'idle' },
@@ -64,7 +68,7 @@ function form(state, controller) {
         id: 'f-date', type: 'date', value: draft.date, onChange: (e) => controller.changeDate(e.target.value), ...invalid['f-date'],
       })),
       start,
-      text('f-end', 'Saída', 'time', 'end'),
+      text('f-end', 'Saída', 'time', 'end', { onInput: (e) => { controller.change('end', e.target.value); toActivity(e); } }),
       shiftChoice(draft, controller),
       field('f-activity', 'Atividade', el('select', {
         id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value), ...invalid['f-activity'],
@@ -150,6 +154,6 @@ export function todayView(ctx) {
     el('div', { class: 'row' },
       button('Atualizar da planilha', () => controller.load().then((ok) => { if (ok) announcer.say('Atualizado.'); }),
         { id: 'rec-reload', disabled: state.status !== 'idle' }),
-      el('a', { href: hrefFor('mes'), id: 'see-month' }, 'Ver o mês')),
+      el('a', { href: hrefFor('mes'), id: 'see-month', class: 'btn' }, 'Ver o mês')),
   ];
 }

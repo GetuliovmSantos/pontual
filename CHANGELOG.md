@@ -22,6 +22,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Alterado
 - Mês > Grade: tocar numa linha abre os detalhes do dia logo abaixo (turnos, "Editar" e "+ Lançar neste dia"), em vez de
   ir direto para o lançamento. Tocar de novo fecha.
+- Detalhes do dia na Grade e na Lista, em tela larga: os turnos ficam lado a lado e ocupam a linha toda.
 - A semana passa a ir de domingo a sábado em todo o app: calendário, Lista, total da semana em Hoje, atalho "Esta semana"
   da Consulta e a ordem dos dias em Vários dias.
 

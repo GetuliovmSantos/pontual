@@ -339,14 +339,19 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 }
 
 /* ---------- Folha de frequência (Mês > Relatórios) ---------- */
-.scroll { overflow-x: auto; }
+/* position: o texto só para leitor de tela (sr-only) é absoluto e, sem isto, escapava da rolagem e alargava a página. */
+.scroll { position: relative; overflow-x: auto; }
+.sheet-editor { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 0.75rem; margin-bottom: var(--gap); }
+.sheet-editor h4 { margin: 0 0 0.5rem; }
+.day-long { display: none; }
+@media (min-width: 640px) { .day-long { display: inline; } .day-short { display: none; } }
 .logo-preview, .sheet-logo { max-width: 12rem; max-height: 5rem; object-fit: contain; }
 .modes { border: 0; padding: 0; margin: 0 0 var(--gap); }
 .sheet { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 1rem; margin-bottom: var(--gap); }
 .sheet-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: var(--gap); }
 .sheet-head h3 { margin: 0 0 0.25rem; }
 .sheet-head p { margin: 0; }
-.sheet-table { width: 100%; min-width: 38rem; border-collapse: collapse; font-size: 0.875rem; }
+.sheet-table { width: 100%; min-width: 30rem; border-collapse: collapse; font-size: 0.875rem; }
 .sheet-table th, .sheet-table td { border: 1px solid var(--border-soft); padding: 0.25rem 0.4rem; text-align: left; }
 .sheet-table thead th { background: var(--weekend-bg); }
 .sheet-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -376,6 +381,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
   .sheet-table tr.warn th:first-child::after { content: ""; }
   .sheet-table tr.future { font-style: normal; }
   .sheet tr { break-inside: avoid; }
+  .day-long { display: inline; }
+  .day-short { display: none; }
   .scroll { overflow: visible; }
 }
 

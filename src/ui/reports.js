@@ -131,8 +131,20 @@ const timeText = (slot, edge) => (slot && slot[edge] !== null ? formatTime(slot[
 const patternText = (key) => key.split('+').map((part) => part.replace('-', ' a ')).join(' e ');
 const dayName = (day) => `${WEEKDAYS[day.weekday]}, ${formatDate(day.date)}`;
 const shortDate = (date) => formatDate(date).slice(0, 5);
+const dayCell = (day) => [
+  el('span', { class: 'day-long' }, dayName(day)),
+  el('span', { class: 'day-short', 'aria-hidden': 'true' }, `${WEEKDAYS[day.weekday].slice(0, 3)}, ${shortDate(day.date)}`),
+];
 
-function editRow(ctx, day) {
+// Leva um elemento à vista (o formulário de ajuste abre fora da tela quando a pessoa toca num dia lá embaixo).
+function bringIntoView(id) {
+  const node = document.getElementById(id);
+  if (!node?.scrollIntoView) return;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  node.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+}
+
+function editor(ctx, day) {
   const { ui, settings } = ctx;
   const edit = ui.state.sheetEdit;
   // Entrada 1, Saída 1, Entrada 2, Saída 2: ao completar um horário, o foco segue para o próximo.
@@ -144,29 +156,38 @@ function editRow(ctx, day) {
       id: `sh-${id}`, type: 'time', value: edit[key], onInput: (e) => { edit[key] = e.target.value; advance(e); },
     }));
   };
+  const back = () => window.requestAnimationFrame(() => bringIntoView(`sh-edit-${day.date}`));
   const close = () => {
     requestFocus(`sh-edit-${day.date}`);
     ui.set({ sheetEdit: null });
+    back();
   };
-  const done = (promise) => promise.then(() => { if (!settings.state.failure && !settings.state.errors?.length) ui.set({ sheetEdit: null }); });
+  const done = (promise) => promise.then(() => {
+    if (!settings.state.failure && !settings.state.errors?.length) {
+      ui.set({ sheetEdit: null });
+      back();
+    }
+  });
   const model = day.key ? `dias com os mesmos horários lançados (${patternText(day.key)})` : null;
   const busy = settings.state.status === 'saving';
 
-  return el('tr', { class: 'sheet-edit no-print' }, el('td', { colspan: 8 },
-    el('form', {
-      novalidate: true,
-      'aria-label': `Horários de ${shortDate(day.date)}`,
-      onSubmit: (event) => {
-        event.preventDefault();
-        requestFocus(`sh-edit-${day.date}`);
-        const forModel = edit.model && day.key;
-        done(settings.controller.saveTimesheetRow({
-          key: forModel ? day.key : day.date,
-          input: { start1: edit.start1, end1: edit.end1, start2: edit.start2, end2: edit.end2 },
-          label: forModel ? `para os ${model}` : `para ${shortDate(day.date)}`,
-        }));
-      },
+  return el('form', {
+    id: 'sh-editor',
+    class: 'sheet-editor no-print',
+    novalidate: true,
+    'aria-label': `Horários de ${dayName(day)}`,
+    onSubmit: (event) => {
+      event.preventDefault();
+      requestFocus(`sh-edit-${day.date}`);
+      const forModel = edit.model && day.key;
+      done(settings.controller.saveTimesheetRow({
+        key: forModel ? day.key : day.date,
+        input: { start1: edit.start1, end1: edit.end1, start2: edit.start2, end2: edit.end2 },
+        label: forModel ? `para os ${model}` : `para ${shortDate(day.date)}`,
+      }));
     },
+  },
+  el('h4', {}, `Horários de ${dayName(day)}`),
     el('div', { class: 'cols two' }, input('start1', 'start1', 'Entrada 1'), input('end1', 'end1', 'Saída 1')),
     el('div', { class: 'cols two' }, input('start2', 'start2', 'Entrada 2'), input('end2', 'end2', 'Saída 2')),
     model ? el('div', { class: 'check' },
@@ -183,7 +204,7 @@ function editRow(ctx, day) {
             label: day.source === 'dia' ? `em ${shortDate(day.date)}` : `nos dias com ${patternText(day.key)}`,
           }));
         }, { id: 'sh-reset', disabled: busy })
-        : null))));
+        : null));
 }
 
 function dayRows(ctx, day) {
@@ -193,7 +214,7 @@ function dayRows(ctx, day) {
   const source = { dia: 'ajustado', modelo: 'modelo' }[day.source];
   const weekend = day.weekday === 0 || day.weekday === 6;
   const row = el('tr', { class: ['sheet-day', weekend && 'weekend', day.future && 'future', day.warnings.length > 0 && 'warn'].filter(Boolean).join(' ') },
-    el('th', { scope: 'row' }, dayName(day)),
+    el('th', { scope: 'row' }, ...dayCell(day)),
     el('td', {}, timeText(first, 'start')), el('td', {}, timeText(first, 'end')),
     el('td', {}, timeText(second, 'start')), el('td', {}, timeText(second, 'end')),
     el('td', { class: 'num' }, day.minutes > 0 ? hoursDecimal(day.minutes) : ''),
@@ -203,15 +224,17 @@ function dayRows(ctx, day) {
         const slot = (i, edge) => timeText(day.slots[i], edge);
         requestFocus('sh-start1');
         ui.set({ sheetEdit: { date: day.date, start1: slot(0, 'start'), end1: slot(0, 'end'), start2: slot(1, 'start'), end2: slot(1, 'end'), model: day.source === 'modelo' } });
+        bringIntoView('sh-editor');
       }, { id: `sh-edit-${day.date}`, 'aria-label': `Editar os horários de ${dayName(day)}`, 'aria-expanded': String(editing) }) : null,
       source ? el('span', { class: 'soft' }, ` ${source}`) : null));
-  return editing ? [row, editRow(ctx, day)] : [row];
+  return [row];
 }
 
 function sheetArticle(ctx, result) {
   const { config } = result;
   const { state } = ctx.records;
   const logo = ctx.logo.get();
+  const editingDay = result.days.find((day) => day.date === ctx.ui.state.sheetEdit?.date);
   const line = (label, value) => (value ? el('p', {}, el('strong', {}, `${label}: `), value) : null);
   return el('article', { class: 'sheet', 'aria-label': `Folha de frequência de ${monthLabel(state.month)}` },
     el('header', { class: 'sheet-head' },
@@ -223,6 +246,7 @@ function sheetArticle(ctx, result) {
         line('Mês/Ano de Referência', monthLabel(state.month).replace(' de ', '/')),
         line('Nome Funcionário', config.nome),
         line('Matrícula', config.matricula))),
+    editingDay ? editor(ctx, editingDay) : null,
     el('div', { class: 'scroll' }, el('table', { class: 'sheet-table' },
       el('thead', {}, el('tr', {},
         ...['Dia', 'Entrada 01', 'Saída 01', 'Entrada 02', 'Saída 02', 'Horas trabalhadas', 'Hora extra'].map((name) => el('th', { scope: 'col' }, name)),

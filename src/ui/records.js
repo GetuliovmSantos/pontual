@@ -19,7 +19,12 @@ function shiftChoice(draft, controller) {
     ...SHIFTS.map((name, index) => el('label', {},
       el('input', {
         type: 'radio', id: `f-shift-${index}`, name: 'shift', value: name, checked: draft.shift === name,
-        onChange: () => controller.change('shift', name),
+        // "click", e não "change": tocar no turno já marcado também preenche o horário.
+        onClick: () => {
+          const { start, end } = controller.pickShift(name);
+          document.getElementById('f-start').value = start;
+          document.getElementById('f-end').value = end;
+        },
       }),
       el('span', {}, name))));
 }
@@ -67,9 +72,9 @@ function form(state, controller) {
       field('f-date', 'Data', el('input', {
         id: 'f-date', type: 'date', value: draft.date, onChange: (e) => controller.changeDate(e.target.value), ...invalid['f-date'],
       })),
+      shiftChoice(draft, controller),
       start,
       text('f-end', 'Saída', 'time', 'end', { onInput: (e) => { controller.change('end', e.target.value); toActivity(e); } }),
-      shiftChoice(draft, controller),
       field('f-activity', 'Atividade', el('select', {
         id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value), ...invalid['f-activity'],
       }, ...names.map((name) => option(name, draft.activity)))),

@@ -9,7 +9,8 @@ Privacidade: <https://getuliovmsantos.github.io/pontual/privacy.html>
 ## O que ele faz
 
 - **Lançar:** um turno por vez (Hoje > Um dia) ou um período inteiro (Hoje > Vários dias), com prévia dia a dia e os
-  feriados nacionais desmarcados. Nos campos de horário, o foco passa sozinho para o próximo.
+  feriados nacionais desmarcados. Nos campos de horário, o foco passa sozinho para o próximo. Tocar num turno
+  preenche o horário padrão dele, que cada pessoa pode mudar em Ajustes > Parâmetros.
 - **Ver o mês:** calendário, lista ou grade, com horas, vales, dias trabalhados e conferências. Tocar num dia mostra os
   turnos dele. A semana vai de domingo a sábado.
 - **Consultar:** qualquer intervalo de datas (Mês > Consulta), com filtro por turma ou atividade.

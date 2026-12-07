@@ -1,6 +1,6 @@
 // Fluxo dos Ajustes: atividades, parâmetros e conversão. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { formatDate } from './validate.js';
+import { formatDate, parseShiftTimes } from './validate.js';
 import { parseSlotInputs, removeTimesheetRow, setReportKeys, setTimesheetRow } from './timesheet.js';
 import {
   PARAM_FIELDS, SettingsError, addActivity, parseConversionPairs, parseParam, setActivityActive, setConversion, setParam,
@@ -113,6 +113,18 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       return perform({ name: 'removeTimesheetRow', arg: { key, label } }, gate, async () => {
         await sheets.updateConfig(sheetId(), 'timesheet', (rows) => removeTimesheetRow(rows, key));
         return `Voltou ao horário sugerido ${label}.`;
+      });
+    },
+
+    // Horários padrão dos turnos (usados ao tocar num turno em Hoje).
+    saveShiftTimes(input, pendingGate) {
+      const parsed = parseShiftTimes(input);
+      if (parsed.error) return invalid([parsed.error]);
+      if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform({ name: 'saveShiftTimes', arg: input }, gate, async () => {
+        await sheets.updateConfig(sheetId(), 'report', (rows) => setReportKeys(rows, parsed.patch));
+        return 'Horários dos turnos salvos.';
       });
     },
 

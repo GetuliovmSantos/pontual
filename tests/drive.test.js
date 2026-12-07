@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDrive, NewerSchemaError } from '../src/drive.js';
+import { SCHEMA_VERSION } from '../src/config.js';
+
+const CURRENT = String(SCHEMA_VERSION);
 
 const file = (id, schemaVersion) => ({
   id,
@@ -28,7 +31,7 @@ function setup({ files = [], stored, failAt, sheets } = {}) {
       return found;
     }
     if (method === 'POST' && url.includes('/drive/v3/files?')) return file('novo');
-    if (method === 'PATCH') return file('novo', '1');
+    if (method === 'PATCH') return file('novo', CURRENT);
     if (url.includes('?fields=sheets.properties')) {
       return { sheets: sheets ?? [{ properties: { sheetId: 0, title: 'Página1' } }] };
     }
@@ -44,18 +47,18 @@ test('sem planilha, locate avisa que não há; com atalho antigo, que ela sumiu'
 });
 
 test('acha a planilha pela busca e guarda o atalho', async () => {
-  const { drive, memory } = setup({ files: [file('a', '1')] });
+  const { drive, memory } = setup({ files: [file('a', CURRENT)] });
   assert.deepEqual(await drive.locate(), { id: 'a', url: 'link-a', ready: true });
   assert.equal(memory.get('pontual.spreadsheetId'), 'a');
 });
 
 test('atalho inválido cai na busca', async () => {
-  const { drive } = setup({ files: [file('a', '1')], stored: 'apagada' });
+  const { drive } = setup({ files: [file('a', CURRENT)], stored: 'apagada' });
   assert.equal((await drive.locate()).id, 'a');
 });
 
 test('create não duplica planilha existente', async () => {
-  const { drive, calls } = setup({ files: [file('a', '1')] });
+  const { drive, calls } = setup({ files: [file('a', CURRENT)] });
   assert.equal((await drive.create('senai')).id, 'a');
   assert.ok(calls.every((c) => c.method === 'GET'));
 });
@@ -66,8 +69,8 @@ test('create marca o arquivo, monta as abas e grava schemaVersion por último', 
   const created = calls.find((c) => c.method === 'POST');
   assert.deepEqual(created.body.appProperties, { app: 'pontual' });
   const values = calls.find((c) => c.url.endsWith('values:batchUpdate')).body;
-  assert.equal(values.data.length, 4);
-  assert.deepEqual(calls.at(-1).body, { appProperties: { schemaVersion: '1' } });
+  assert.equal(values.data.length, 7);
+  assert.deepEqual(calls.at(-1).body, { appProperties: { schemaVersion: CURRENT } });
 });
 
 test('criação incompleta é retomada no mesmo arquivo', async () => {
@@ -86,7 +89,7 @@ test('falha na montagem não marca a planilha como completa', async () => {
 });
 
 test('planilha de versão mais nova é recusada', async () => {
-  await assert.rejects(setup({ files: [file('a', '2')] }).drive.locate(), NewerSchemaError);
+  await assert.rejects(setup({ files: [file('a', '99')] }).drive.locate(), NewerSchemaError);
 });
 
 test('perfil desconhecido não cria arquivo', async () => {
@@ -96,7 +99,7 @@ test('perfil desconhecido não cria arquivo', async () => {
 });
 
 test('arquivar renomeia, remarca, esquece o atalho e não apaga nada', async () => {
-  const { drive, calls, memory } = setup({ files: [file('a', '1')], stored: 'a' });
+  const { drive, calls, memory } = setup({ files: [file('a', CURRENT)], stored: 'a' });
   await drive.archive('a');
   const patch = calls.find((c) => c.method === 'PATCH');
   assert.equal(patch.body.appProperties.app, 'pontual-arquivada');
@@ -115,7 +118,7 @@ test('arquivar com lixeira pede trashed e depois uma nova criação não reaprov
 });
 
 test('lista as planilhas arquivadas', async () => {
-  const { drive, calls } = setup({ files: [{ ...file('z', '1'), name: 'antiga', createdTime: '2026-01-01T00:00:00Z' }] });
+  const { drive, calls } = setup({ files: [{ ...file('z', CURRENT), name: 'antiga', createdTime: '2026-01-01T00:00:00Z' }] });
   assert.deepEqual(await drive.listArchived(), [{ id: 'z', url: 'link-z', name: 'antiga', createdTime: '2026-01-01T00:00:00Z' }]);
   assert.match(decodeURIComponent(calls[0].url), /pontual-arquivada/);
 });
@@ -124,7 +127,7 @@ test('reparar recria só a aba que falta, sem limpar dados', async () => {
   const titles = ['Lançamentos', 'Parâmetros', 'Conversão de aula'];
   const sheets = titles.map((title, sheetId) => ({ properties: { sheetId, title } }));
   const { drive, calls } = setup({ sheets });
-  assert.deepEqual(await drive.repair('a', 'senai'), { added: ['Atividades'] });
+  assert.deepEqual(await drive.repair('a', 'senai'), { added: ['Atividades', 'Relatórios', 'Folha', 'Turmas'] });
   assert.ok(!calls.some((c) => c.url.includes('batchClear')));
   const batch = calls.find((c) => c.url.endsWith('values:batchUpdate')).body.data;
   assert.equal(batch.find((d) => d.range.includes('Atividades')).values.length, 3); // cabeçalho + 2 atividades
@@ -133,8 +136,8 @@ test('reparar recria só a aba que falta, sem limpar dados', async () => {
 });
 
 test('com várias planilhas, vale a escolhida por último; sem escolha, a mais antiga completa', async () => {
-  const withPref = (id, preferred) => ({ ...file(id, '1'), appProperties: { app: 'pontual', schemaVersion: '1', ...(preferred && { preferred }) } });
-  assert.equal((await setup({ files: [file('a', '1'), file('b', '1')] }).drive.locate()).id, 'a');
+  const withPref = (id, preferred) => ({ ...file(id, CURRENT), appProperties: { app: 'pontual', schemaVersion: CURRENT, ...(preferred && { preferred }) } });
+  assert.equal((await setup({ files: [file('a', CURRENT), file('b', CURRENT)] }).drive.locate()).id, 'a');
   assert.equal((await setup({ files: [withPref('a'), withPref('b', '200'), withPref('c', '100')] }).drive.locate()).id, 'b');
 });
 
@@ -147,7 +150,7 @@ test('use marca a planilha como escolhida e guarda o atalho', async () => {
 });
 
 test('listActive devolve só as completas', async () => {
-  const { drive } = setup({ files: [{ ...file('a', '1'), name: 'A' }, file('meio')] });
+  const { drive } = setup({ files: [{ ...file('a', CURRENT), name: 'A' }, file('meio')] });
   assert.deepEqual((await drive.listActive()).map((f) => f.id), ['a']);
 });
 

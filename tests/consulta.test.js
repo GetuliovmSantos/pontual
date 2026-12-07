@@ -70,7 +70,7 @@ test('datas inválidas, invertidas ou longas demais', () => {
 test('atalhos: semana e mês de hoje, quinzenas do mês visto', () => {
   const presets = rangePresets('2026-12-04', '2027-02');
   assert.deepEqual(presets.map((p) => [p.from, p.to]), [
-    ['2026-11-30', '2026-12-06'], ['2026-12-01', '2026-12-31'], ['2027-02-01', '2027-02-15'], ['2027-02-16', '2027-02-28'],
+    ['2026-11-29', '2026-12-05'], ['2026-12-01', '2026-12-31'], ['2027-02-01', '2027-02-15'], ['2027-02-16', '2027-02-28'],
   ]);
   assert.match(presets[2].label, /1ª quinzena de fev/);
 });

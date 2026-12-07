@@ -14,8 +14,8 @@ const field = (id, label, control, help) => {
   return el('div', { class: 'field' }, el('label', { for: id }, label), control, help ? el('span', { class: 'hint', id: `${id}-help` }, help) : null);
 };
 
-// De segunda a domingo, como a pessoa pensa na semana.
-const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+// De domingo a sábado, como o calendário.
+const WEEK_ORDER = [0, 1, 2, 3, 4, 5, 6];
 
 function newDraft(ctx) {
   const first = ctx.records.state.activities.find((a) => a.active);

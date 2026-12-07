@@ -39,7 +39,7 @@ function dayRow(day, ctx) {
   open ? dayPanel({ day, ctx, titled: false }) : null);
 }
 
-// Soma da semana (segunda a domingo), só com os dias deste mês.
+// Soma da semana (domingo a sábado), só com os dias deste mês.
 function weekHeading(group) {
   const short = (day) => formatDate(day.date).slice(0, 5);
   const total = group.reduce((sum, day) => sum + day.paidMinutes, 0);
@@ -51,7 +51,7 @@ function listView(days, ctx) {
   const weeks = [];
   for (const day of days) {
     const index = weeks.length - 1;
-    if (index < 0 || day.weekday === 1) weeks.push([day]);
+    if (index < 0 || day.weekday === 0) weeks.push([day]);
     else weeks[index].push(day);
   }
   const items = weeks.filter((week) => week.some((day) => day.shifts.length))

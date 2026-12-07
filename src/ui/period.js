@@ -1,7 +1,7 @@
 // Sub-aba Período (em Hoje): formulário, prévia dia a dia e períodos já lançados.
 import { recentNotes } from '../records.js';
 import { advanceOnComplete } from './autoadvance.js';
-import { SHIFTS, formatDate, isValidDate, parseTime } from '../validate.js';
+import { SHIFTS, defaultTimes, formatDate, isValidDate, parseTime } from '../validate.js';
 import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../period.js';
 import { el } from './dom.js';
 import { formatHours } from './format.js';
@@ -70,7 +70,15 @@ function form(ctx, draft) {
       el('fieldset', { class: 'slots' }, el('legend', {}, 'Horários de cada dia'),
         ...draft.slots.map((slot, index) => el('div', { class: 'cols three' },
           field(`pe-shift-${index}`, 'Turno', el('select', {
-            id: `pe-shift-${index}`, onChange: (e) => { slot.shift = e.target.value; },
+            id: `pe-shift-${index}`,
+            onChange: (e) => {
+              slot.shift = e.target.value;
+              const times = defaultTimes(slot.shift, slot);
+              if (!times) return;
+              Object.assign(slot, times);
+              document.getElementById(`pe-start-${index}`).value = times.start;
+              document.getElementById(`pe-end-${index}`).value = times.end;
+            },
           }, ...SHIFTS.map((name) => el('option', { value: name, selected: name === slot.shift }, name)))),
           field(`pe-start-${index}`, 'Entrada', el('input', { id: `pe-start-${index}`, type: 'time', ...mark(parseTime(slot.start) === null), value: slot.start, onInput: (e) => { slot.start = e.target.value; advanceOnComplete(`pe-end-${index}`)(e); } })),
           field(`pe-end-${index}`, 'Saída', el('input', { id: `pe-end-${index}`, type: 'time', ...mark(badEnd(slot)), value: slot.end, onInput: (e) => { slot.end = e.target.value; } })),

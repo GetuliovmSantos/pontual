@@ -3,6 +3,20 @@
 
 export const SHIFTS = Object.freeze(['Manhã', 'Tarde', 'Noite']);
 export const MAX_NOTE_LENGTH = 500;
+// Horário padrão de cada turno, preenchido quando a pessoa toca no turno.
+export const SHIFT_TIMES = Object.freeze({
+  'Manhã': ['08:00', '12:00'],
+  Tarde: ['13:00', '17:00'],
+  Noite: ['18:45', '21:45'],
+});
+
+// O horário padrão só entra se os campos estão vazios ou ainda com o padrão de algum turno: o que a pessoa
+// digitou não é apagado. Devolve { start, end } ou null (não mexer).
+export function defaultTimes(shift, { start, end }) {
+  const untouched = (!start && !end) || Object.values(SHIFT_TIMES).some(([a, b]) => a === start && b === end);
+  if (!untouched || !SHIFT_TIMES[shift]) return null;
+  return { start: SHIFT_TIMES[shift][0], end: SHIFT_TIMES[shift][1] };
+}
 // Acima disto o turno provavelmente tem erro de digitação (turnos normais não geram aviso).
 export const LONG_SHIFT_MINUTES = 12 * 60;
 

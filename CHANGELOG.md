@@ -23,10 +23,6 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - A semana passa a ir de domingo a sábado em todo o app: calendário, Lista, total da semana em Hoje, atalho "Esta semana"
   da Consulta e a ordem dos dias em Vários dias.
 
-### Alterado
-- A semana passa a ir de domingo a sábado em todo o app: calendário, Lista, total da semana em Hoje, atalho "Esta semana"
-  da Consulta e a ordem dos dias em Vários dias.
-
 ### Corrigido
 - Mês > Relatórios no celular: a página inteira rolava para o lado por causa de um texto invisível da tabela; o dia aparece
   abreviado ("ter, 01/12"), e o formulário de ajuste abre acima da tabela, na largura da tela, em vez de dentro dela.

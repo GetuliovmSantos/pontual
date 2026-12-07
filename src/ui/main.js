@@ -61,6 +61,17 @@ const ctx = {
   }),
   today,
   print: () => window.print(),
+  // Entrega um arquivo gerado no aparelho como download.
+  download(name, bytes, type) {
+    const url = URL.createObjectURL(new Blob([bytes], { type }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  },
   logo: createLogo({ storage: shortcutStorage() ?? { getItem: () => null, setItem() { throw new Error('sem armazenamento'); }, removeItem() {} } }),
   reload: () => window.location.reload(),
   navigate: (tab, sub, { replace = false } = {}) => {

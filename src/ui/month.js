@@ -75,18 +75,26 @@ function gridView(days, ctx) {
 
   // Região com nome e foco: quem usa teclado consegue rolar a tabela para os lados.
   return [el('div', { class: 'grid-wrap', id: 'grid-region', tabindex: '0', role: 'region', 'aria-label': 'Grade do mês' }, el('table', { class: 'grid' },
-    el('caption', { class: 'soft' }, 'Dias com turno. Toque em uma linha para abrir o dia.'),
+    el('caption', { class: 'soft' }, 'Dias com turno. Toque em uma linha para ver os detalhes.'),
     el('thead', {}, el('tr', {}, ...['Dia', ...SHIFTS, 'Total'].map((h) => el('th', { scope: 'col' }, h)))),
-    // A linha inteira abre o dia; o botão do dia é o caminho do teclado (o clique dele sobe até a linha).
-    el('tbody', {}, ...worked.map((day) => el('tr', {
-      class: [day.weekend && 'weekend', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
-      onClick: () => ctx.openDay(day.date),
-    },
-    el('th', { scope: 'row' }, el('button', {
-      type: 'button', id: `grid-${day.date}`, class: 'day-link', 'aria-label': `Abrir ${dayLabel(day)}`,
-    }, dayLabel(day))),
-    ...SHIFTS.map((name) => cell(day.byShift[name])),
-    el('td', { class: 'num' }, formatHoursShort(day.paidMinutes), ' ', day.vale ? valeMark() : null))))))];
+    // A linha inteira abre e fecha os detalhes; o botão do dia é o caminho do teclado (o clique dele sobe até a linha).
+    el('tbody', {}, ...worked.flatMap((day) => {
+      const open = ctx.ui.state.gridDay === day.date;
+      const row = el('tr', {
+        class: ['grid-day', day.weekend && 'weekend', day.date === ctx.today() && 'today'].filter(Boolean).join(' '),
+        onClick: () => {
+          ctx.ui.set({ gridDay: open ? null : day.date });
+          if (!open) scrollToDayPanel();
+        },
+      },
+      el('th', { scope: 'row' }, el('button', {
+        type: 'button', id: `grid-${day.date}`, class: 'day-link', 'aria-expanded': String(open), 'aria-label': `Detalhes de ${dayLabel(day)}`,
+      }, dayLabel(day), el('span', { class: 'chevron', 'aria-hidden': 'true' }, open ? ' ▾' : ' ▸'))),
+      ...SHIFTS.map((name) => cell(day.byShift[name])),
+      el('td', { class: 'num' }, formatHoursShort(day.paidMinutes), ' ', day.vale ? valeMark() : null));
+      if (!open) return [row];
+      return [row, el('tr', { class: 'grid-detail' }, el('td', { colspan: SHIFTS.length + 2 }, dayPanel({ day, ctx, titled: false })))];
+    }))))];
 }
 
 // ---------- Calendário com o painel do dia ----------

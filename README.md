@@ -8,34 +8,53 @@ Privacidade: <https://getuliovmsantos.github.io/pontual/privacy.html>
 
 ## O que ele faz
 
-- Lança turnos um a um (Hoje > Um dia) ou um período inteiro de uma vez (Hoje > Vários dias), com prévia dia a dia e os
-  feriados nacionais desmarcados.
-- Mostra o mês em calendário, lista ou grade, com horas, vales, dias trabalhados e conferências.
-- Monta a folha de frequência do mês (Mês > Relatórios), com o cabeçalho, o logo e as horas e a hora extra de cada dia, para
-  imprimir ou salvar em PDF e para baixar em Excel (.xlsx). O logo é escolhido no aparelho e fica só no navegador: o código é
-  público e o logo pertence à instituição.
-- Consulta qualquer intervalo de datas (Mês > Consulta), com filtro por turma ou atividade.
-- Calcula horas pagas, vale, planejamento, DSR, valor bruto aproximado e data de pagamento. Cada regra tem data de
+- **Lançar:** um turno por vez (Hoje > Um dia) ou um período inteiro (Hoje > Vários dias), com prévia dia a dia e os
+  feriados nacionais desmarcados. Nos campos de horário, o foco passa sozinho para o próximo.
+- **Ver o mês:** calendário, lista ou grade, com horas, vales, dias trabalhados e conferências. Tocar num dia mostra os
+  turnos dele. A semana vai de domingo a sábado.
+- **Consultar:** qualquer intervalo de datas (Mês > Consulta), com filtro por turma ou atividade.
+- **Gerar a folha de frequência:** do mês, em PDF ou Excel (Mês > Relatórios).
+- **Calcular:** horas pagas, vale, planejamento, DSR, valor bruto aproximado e data de pagamento. Cada regra tem data de
   vigência, então mudar um valor não altera os meses anteriores.
-- Tem um modelo simples, só para anotar horas, e um modelo para docente (hora-aula, planejamento, DSR e vale).
 
-Os valores em dinheiro são aproximados e brutos, antes de INSS e IR. Confira no seu holerite.
+Há um modelo simples, só para anotar horas, e um para docente (hora-aula, planejamento, DSR e vale). Os valores em
+dinheiro são aproximados e brutos, antes de INSS e IR. Confira no seu holerite.
 
 ## Como usar
 
 1. Abra o site e entre com a sua conta Google.
-2. No primeiro acesso, toque em **Começar a anotar minhas horas**. Quem é docente marca **Sou docente**.
+2. No primeiro acesso, escolha **Começar: anotar horas** ou **Começar: docente**.
 3. O Pontual cria a planilha **Pontual — Registro de Horas** no seu Drive.
 4. Se quiser ver valores em dinheiro, preencha o valor da hora em **Ajustes > Parâmetros**.
 
 Para sair ou retirar a permissão do app, use **Ajustes > Conta**. Isso não apaga a planilha.
+
+## Folha de frequência
+
+Em **Mês > Relatórios**:
+
+1. Preencha os **dados do cabeçalho** (empresa, CNPJ, nome e matrícula). Eles ficam na sua planilha.
+2. Escolha **como preencher os horários**:
+   - **Horários reais:** a folha repete o que foi lançado.
+   - **Como fui orientado:** cada período dura as horas pagas. Serve para quando a gestão pede assim, porque a folha
+     calcula as horas pela entrada e pela saída.
+3. Se precisar, ajuste um dia. O ajuste pode valer para todos os dias com os mesmos horários lançados.
+4. Escolha o **logo** (PNG ou JPG, até 400 KB), se quiser.
+5. Use **Imprimir ou salvar em PDF** ou **Baixar Excel (.xlsx)**. Os dois são gerados no seu aparelho.
+
+A hora extra conta a partir de 9 h no dia, e é o que passa de 8 h. A folha tem duas entradas e saídas por dia: com três
+turnos, os dois primeiros são juntos.
+
+O logo não vem com o app porque o código é público e o logo pertence à instituição. A imagem fica só no navegador em que
+foi escolhida.
 
 ## Privacidade
 
 - O app pede apenas o escopo `https://www.googleapis.com/auth/drive.file`, que vale para os arquivos criados ou abertos
   por ele. Ele não lê o resto do seu Drive.
 - O token de acesso fica só na memória da aba. Não há client secret nem refresh token.
-- O navegador guarda o identificador da planilha e a escolha de tema.
+- O navegador guarda o identificador da planilha, a escolha de tema e o logo da folha.
+- Os dados do cabeçalho da folha (empresa, nome, matrícula) ficam na sua planilha.
 - Não há analytics nem rastreadores. O único script de terceiros é o Google Identity Services, usado no login.
 
 ## Limitações conhecidas
@@ -57,6 +76,7 @@ Para sair ou retirar a permissão do app, use **Ajustes > Conta**. Isso não apa
 - O botão **Remover acesso** não foi testado com uma conta Google real. Se ele falhar, retire a permissão em
   <https://myaccount.google.com/connections>.
 - O app não foi testado com leitor de tela nem com o modo de alto contraste do Windows.
+- Planilhas atualizadas para a estrutura nova não abrem em versões anteriores do app.
 
 ## Publicar a sua cópia
 
@@ -104,8 +124,19 @@ npm test
 ## Como é feito
 
 HTML, CSS e JavaScript em módulos ES, sem etapa de build. O cálculo fica no JavaScript (`src/`), a interface em `src/ui/`
-e a planilha guarda só os dados brutos, nas abas Lançamentos, Atividades, Parâmetros, Conversão de aula, Relatórios,
-Folha e Turmas.
+e a planilha guarda só os dados brutos:
+
+| Aba | O que guarda |
+|---|---|
+| Lançamentos | um turno por linha |
+| Atividades | o catálogo de atividades |
+| Parâmetros | regras de cálculo, com data de vigência |
+| Conversão de aula | tabela de horas-aula, com data de vigência |
+| Relatórios | cabeçalho e opções da folha de frequência |
+| Folha | horários ajustados na folha |
+| Turmas | curso e unidade curricular de cada atividade (para o relatório de sala, ainda não feito) |
+
+A folha em Excel é montada no navegador (`src/xlsx.js`), sem biblioteca.
 
 ## Contribuindo
 

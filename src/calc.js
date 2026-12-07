@@ -109,9 +109,9 @@ export function addDays(date, days) {
 
 export const weekdayOf = (date) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
-// A semana vai de segunda a domingo.
+// A semana vai de domingo a sábado.
 export function weekOf(date) {
-  const from = addDays(date, -((weekdayOf(date) + 6) % 7));
+  const from = addDays(date, -weekdayOf(date));
   return { from, to: addDays(from, 6) };
 }
 

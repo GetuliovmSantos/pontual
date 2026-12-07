@@ -1,5 +1,6 @@
 // Sub-aba Período (em Hoje): formulário, prévia dia a dia e períodos já lançados.
 import { recentNotes } from '../records.js';
+import { advanceOnComplete } from './autoadvance.js';
 import { SHIFTS, formatDate, isValidDate, parseTime } from '../validate.js';
 import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../period.js';
 import { el } from './dom.js';
@@ -71,7 +72,7 @@ function form(ctx, draft) {
           field(`pe-shift-${index}`, 'Turno', el('select', {
             id: `pe-shift-${index}`, onChange: (e) => { slot.shift = e.target.value; },
           }, ...SHIFTS.map((name) => el('option', { value: name, selected: name === slot.shift }, name)))),
-          field(`pe-start-${index}`, 'Entrada', el('input', { id: `pe-start-${index}`, type: 'time', ...mark(parseTime(slot.start) === null), value: slot.start, onInput: (e) => { slot.start = e.target.value; } })),
+          field(`pe-start-${index}`, 'Entrada', el('input', { id: `pe-start-${index}`, type: 'time', ...mark(parseTime(slot.start) === null), value: slot.start, onInput: (e) => { slot.start = e.target.value; advanceOnComplete(`pe-end-${index}`)(e); } })),
           field(`pe-end-${index}`, 'Saída', el('input', { id: `pe-end-${index}`, type: 'time', ...mark(badEnd(slot)), value: slot.end, onInput: (e) => { slot.end = e.target.value; } })),
           draft.slots.length > 1
             ? button('Remover', () => {

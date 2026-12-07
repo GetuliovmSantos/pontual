@@ -56,6 +56,21 @@ button {
 
 button:disabled, input:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
 
+/* Link que leva a outra tela ou página, com a mesma cara dos botões. */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  text-decoration: none;
+}
+a.btn:hover { border-color: var(--primary); }
+
 .btn-primary, button[type="submit"] {
   color: var(--on-primary);
   background: var(--primary);
@@ -124,6 +139,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .param { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 0.5rem; }
 .param > summary { min-height: 2.75rem; padding: 0.75rem 1rem; cursor: pointer; font-weight: 600; }
 .param fieldset { border: 0; margin: 0; padding: 0 1rem 1rem; }
+.param-body { padding: 0 1rem 1rem; }
+.param-body fieldset { padding: 0; }
 
 /* Avisos: sempre com símbolo e palavra, nunca só cor. */
 .notice { margin: var(--gap) 0; padding: 0.75rem 1rem; border-radius: var(--radius); border: 1px solid currentcolor; }
@@ -308,6 +325,47 @@ legend { padding: 0 0.5rem; font-weight: 600; }
   .page-mes .tabs button { flex: none; padding-left: 1rem; padding-right: 1rem; font-size: 1rem; }
   .page-ajustes .tabs { display: flex; }
   .page-ajustes .tabs button { padding-left: 1rem; padding-right: 1rem; }
+}
+
+/* ---------- Folha de frequência (Mês > Relatórios) ---------- */
+.scroll { overflow-x: auto; }
+.logo-preview, .sheet-logo { max-width: 12rem; max-height: 5rem; object-fit: contain; }
+.modes { border: 0; padding: 0; margin: 0 0 var(--gap); }
+.sheet { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 1rem; margin-bottom: var(--gap); }
+.sheet-head { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; margin-bottom: var(--gap); }
+.sheet-head h3 { margin: 0 0 0.25rem; }
+.sheet-head p { margin: 0; }
+.sheet-table { width: 100%; min-width: 38rem; border-collapse: collapse; font-size: 0.875rem; }
+.sheet-table th, .sheet-table td { border: 1px solid var(--border-soft); padding: 0.25rem 0.4rem; text-align: left; }
+.sheet-table thead th { background: var(--weekend-bg); }
+.sheet-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.sheet-table tr.weekend { background: var(--weekend-bg); }
+.sheet-table tr.warn th:first-child::after { content: " ⚠"; }
+.sheet-table tr.future { font-style: italic; }
+.sheet-table tfoot th, .sheet-table tfoot td { font-weight: 700; }
+.sheet-actions { white-space: nowrap; }
+.sheet-actions button { min-height: 2rem; padding: 0.15rem 0.6rem; }
+.sheet-edit td { padding: 0.75rem; }
+.sheet-sign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; margin-top: 2.5rem; text-align: center; }
+.sign-line { display: block; border-top: 1px solid var(--text); margin-bottom: 0.25rem; }
+
+/* Impressão e PDF: só a folha, em A4 retrato, sempre em tema claro. */
+@media print {
+  @page { size: A4 portrait; margin: 12mm; }
+  :root { color-scheme: light; }
+  html, body { background: #fff; color: #000; }
+  #update, .skip, footer, #live, .bottom-nav, .no-print, #app > h1, .page > h2,
+  .page > *:not([role="tabpanel"]), [role="tabpanel"] > *:not(.sheet) { display: none !important; }
+  #app { max-width: none; padding: 0; }
+  [role="tabpanel"] { outline: 0; }
+  .sheet { border: 0; padding: 0; margin: 0; }
+  .sheet-table { min-width: 0; font-size: 9pt; }
+  .sheet-table th, .sheet-table td { border-color: #000; padding: 1pt 3pt; }
+  .sheet-table thead th, .sheet-table tr.weekend { background: #e6e6e6; }
+  .sheet-table tr.warn th:first-child::after { content: ""; }
+  .sheet-table tr.future { font-style: normal; }
+  .sheet tr { break-inside: avoid; }
+  .scroll { overflow: visible; }
 }
 
 /* Alto contraste do sistema: o escolhido continua marcado, sem depender das cores do app. */

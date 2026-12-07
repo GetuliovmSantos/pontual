@@ -62,7 +62,7 @@ const screens = {
         text('Se você a apagou por engano, restaure-a na lixeira do Drive e procure de novo. Se entrou com outra conta Google, ela pode estar na outra conta.'),
         el('div', { class: 'row' },
           button('Procurar de novo', () => app.findAgain(), { id: 'btn-find', class: 'btn-primary' }),
-          el('a', { href: TRASH_URL, target: '_blank', rel: 'noopener' }, 'Abrir a lixeira do Drive (abre em nova aba)')),
+          el('a', { href: TRASH_URL, target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir a lixeira do Drive (abre em nova aba)')),
         el('h3', {}, 'Ou comece uma planilha nova'))
       : el('h2', {}, 'Como você vai usar o Pontual?'),
     text('O Pontual vai criar uma planilha no seu Google Drive para guardar as suas horas. Escolha como começar:'),

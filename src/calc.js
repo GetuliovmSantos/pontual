@@ -220,10 +220,10 @@ export function shiftCompetence(competence, delta) {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
-// Calendário do mês em semanas de segunda a domingo. Cada semana tem 7 células (null fora do mês) e o total dela
+// Calendário do mês em semanas de domingo a sábado. Cada semana tem 7 células (null fora do mês) e o total dela
 // só com os dias do mês.
 export function monthCalendar(days) {
-  const lead = (days[0].weekday + 6) % 7;
+  const lead = days[0].weekday;
   const cells = [...Array(lead).fill(null), ...days];
   while (cells.length % 7 !== 0) cells.push(null);
   return Array.from({ length: cells.length / 7 }, (_, index) => {

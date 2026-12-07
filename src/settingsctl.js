@@ -1,6 +1,7 @@
 // Fluxo dos Ajustes: atividades, parâmetros e conversão. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
 import { formatDate } from './validate.js';
+import { parseSlotInputs, removeTimesheetRow, setReportKeys, setTimesheetRow } from './timesheet.js';
 import {
   PARAM_FIELDS, SettingsError, addActivity, parseConversionPairs, parseParam, setActivityActive, setConversion, setParam,
 } from './settings.js';
@@ -81,6 +82,37 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       return perform({ name: 'saveConversion', arg: { date, pairs } }, gate, async () => {
         await sheets.updateConfig(sheetId(), 'conversion', (rows) => setConversion(rows, { date, pairs: parsed.pairs }));
         return `Tabela de conversão salva, valendo a partir de ${formatDate(date)}.`;
+      });
+    },
+
+    // Dados do cabeçalho e opções da folha ("empresa", "modo"...). Valor vazio apaga a linha.
+    saveReport(patch, pendingGate) {
+      if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform({ name: 'saveReport', arg: patch }, gate, async () => {
+        await sheets.updateConfig(sheetId(), 'report', (rows) => setReportKeys(rows, patch));
+        return 'Dados da folha salvos.';
+      });
+    },
+
+    // Horários de um dia (chave = data) ou de todos os dias com os mesmos horários (chave = os horários lançados).
+    saveTimesheetRow({ key, input, label }, pendingGate) {
+      const parsed = parseSlotInputs(input);
+      if (parsed.error) return invalid([parsed.error]);
+      if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform({ name: 'saveTimesheetRow', arg: { key, input, label } }, gate, async () => {
+        await sheets.updateConfig(sheetId(), 'timesheet', (rows) => setTimesheetRow(rows, key, parsed.slots));
+        return `Horários salvos ${label}.`;
+      });
+    },
+
+    removeTimesheetRow({ key, label }, pendingGate) {
+      if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform({ name: 'removeTimesheetRow', arg: { key, label } }, gate, async () => {
+        await sheets.updateConfig(sheetId(), 'timesheet', (rows) => removeTimesheetRow(rows, key));
+        return `Voltou ao horário sugerido ${label}.`;
       });
     },
 

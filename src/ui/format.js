@@ -11,6 +11,14 @@ export const formatMoney = (value) => money.format(value);
 export const TYPE_LABELS = Object.freeze({ Sala: 'Aula em sala', Extra: 'Outra atividade' });
 export const typeLabel = (type) => TYPE_LABELS[type] ?? (type || 'sem tipo');
 
+// "Novembro de 2026".
+export const monthLabel = (competence) => {
+  const [year, month] = competence.split('-').map(Number);
+  const label = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(year, month - 1, 1)));
+  return label.charAt(0).toUpperCase() + label.slice(1);
+};
+
 // Duas durações quando diferem ("5 h 20 min, conta como 6 h"); uma só quando são iguais.
 export function paidText(record) {
   const worked = record.end - record.start;

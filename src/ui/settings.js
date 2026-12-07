@@ -90,7 +90,7 @@ function othersPanel(ctx) {
           : el('div', { class: 'actions' },
             button('Usar esta', () => app.useSheet(sheet.id), { id: `use-${sheet.id}`, disabled: busy }),
             button('Arquivar', () => app.archiveSheet(sheet.id), { id: `arch-${sheet.id}`, disabled: busy }),
-            el('a', { href: sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir no Google'))))),
+            el('a', { href: sheet.url, target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir no Google'))))),
       el('h4', {}, 'Arquivadas'),
       others.archived.length === 0
         ? el('p', { class: 'soft' }, 'Nenhuma planilha arquivada.')
@@ -98,7 +98,7 @@ function othersPanel(ctx) {
           el('strong', {}, sheetLabel(sheet)),
           el('div', { class: 'actions' },
             button('Restaurar e usar', () => ctx.app.restoreSheet(sheet.id), { id: `restore-${sheet.id}`, disabled: busy }),
-            el('a', { href: sheet.url, target: '_blank', rel: 'noopener' }, 'Abrir no Google')))))) : null);
+            el('a', { href: sheet.url, target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir no Google')))))) : null);
 }
 
 // Reparar, trocar e recomeçar ficam recolhidos: usa-se pouco e assusta quem só quer abrir a planilha.
@@ -110,7 +110,7 @@ function sheetTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Sua planilha'),
       el('p', {}, 'Seus registros ficam na planilha "Pontual — Registro de Horas", guardada no seu Google Drive.'),
-      el('a', { href: state.sheet.url, id: 'sheet-open', target: '_blank', rel: 'noopener' }, 'Abrir minha planilha no Google')),
+      el('a', { href: state.sheet.url, id: 'sheet-open', target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir minha planilha no Google')),
     el('details', {
       class: 'advanced', open: ui.state.advancedOpen === true,
       onToggle: (event) => ui.quiet({ advancedOpen: event.target.open }),
@@ -318,10 +318,13 @@ function accountTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Sair deste aparelho'),
       el('p', {}, 'O Pontual esquece o acesso à sua conta nesta aba. Suas horas continuam na planilha do seu Google Drive.'),
-      check('so-forget', forget, 'Computador compartilhado: esquecer também a planilha e o tema neste navegador.',
+      check('so-forget', forget, 'Computador compartilhado: esquecer também a planilha, o tema e o logo da folha neste navegador.',
         (value) => ui.set({ signOutForget: value })),
       button('Sair', () => {
-        if (forget) ctx.theme.forget();
+        if (forget) {
+          ctx.theme.forget();
+          ctx.logo.forget();
+        }
         app.signOut({ forget });
       }, { id: 'so-out', class: 'btn-primary' }),
       el('p', { class: 'hint' }, 'A sua conta Google continua conectada neste navegador. Para sair dela, saia também no Google.')),
@@ -329,7 +332,7 @@ function accountTab(ctx) {
       el('h3', {}, 'Remover o acesso do Pontual'),
       el('p', {}, 'O Google tira a permissão do Pontual. A planilha continua no seu Drive e não é apagada. Para usar de novo, é só entrar e permitir outra vez.'),
       revokePanel(ctx),
-      el('p', {}, el('a', { href: PERMISSIONS_URL, target: '_blank', rel: 'noopener' }, 'Ver as permissões na sua conta Google (abre em nova aba)'))),
+      el('p', {}, el('a', { href: PERMISSIONS_URL, target: '_blank', rel: 'noopener', class: 'btn' }, 'Ver as permissões na sua conta Google (abre em nova aba)'))),
     el('p', {}, el('a', { href: 'privacy.html' }, 'Política de privacidade')),
   ];
 }

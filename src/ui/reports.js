@@ -1,0 +1,264 @@
+// Mês > Relatórios: folha de frequência do mês, para conferir, ajustar os horários e imprimir ou salvar em PDF.
+import { formatDate, formatTime } from '../validate.js';
+import {
+  MODES, MODE_HELP, buildTimesheet, hoursDecimal,
+} from '../timesheet.js';
+import { advanceOnComplete } from './autoadvance.js';
+import { el } from './dom.js';
+import { monthLabel } from './format.js';
+import { checkLogoFile, readLogo } from './logo.js';
+import { notice, validationNotice } from './notice.js';
+import { requestFocus } from './tabs.js';
+
+const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
+const field = (id, label, control, help) => {
+  if (help) control.setAttribute('aria-describedby', `${id}-help`);
+  return el('div', { class: 'field' }, el('label', { for: id }, label), control, help ? el('span', { class: 'hint', id: `${id}-help` }, help) : null);
+};
+
+// Mensagens das gravações (as mesmas dos Ajustes: o estado é um só).
+function feedback(ctx) {
+  const { state, controller } = ctx.settings;
+  return [
+    state.errors?.length > 0 && validationNotice('Corrija antes de salvar:', state.errors),
+    state.failure && notice('error', state.failure.text, el('div', { class: 'row' },
+      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'rep-retry' }))),
+    state.message && notice('success', state.message),
+    state.status === 'saving' && el('p', { 'data-announce': true, class: 'soft' }, 'Salvando…'),
+  ];
+}
+
+// Recolhidos como os parâmetros: o que está aberto continua aberto ao redesenhar.
+function section(ctx, id, title, ...content) {
+  const { ui } = ctx;
+  return el('details', {
+    class: 'param', open: ui.state.openReport?.[id] === true,
+    onToggle: (event) => ui.quiet({ openReport: { ...ui.state.openReport, [id]: event.target.open } }),
+  }, el('summary', { id: `rep-sum-${id}` }, title), el('div', { class: 'param-body' }, ...content));
+}
+
+// ---------- Dados do cabeçalho ----------
+
+function headerSection(ctx, config) {
+  const { ui, settings } = ctx;
+  const draft = ui.state.reportDraft ?? ui.quiet({
+    reportDraft: {
+      empresa: config.empresa, cnpj: config.cnpj, nome: config.nome, matricula: config.matricula, orientacao: config.orientacao,
+    },
+  }).reportDraft;
+  const text = (id, key, label, help, extra = {}) => field(`rep-${id}`, label, el('input', {
+    id: `rep-${id}`, type: 'text', value: draft[key], maxlength: 200, autocomplete: 'off', ...extra, onInput: (e) => { draft[key] = e.target.value; },
+  }), help);
+  const busy = settings.state.status === 'saving';
+  return section(ctx, 'header', 'Dados do cabeçalho',
+    el('form', {
+      novalidate: true,
+      onSubmit: (event) => {
+        event.preventDefault();
+        requestFocus('rep-save');
+        settings.controller.saveReport({ ...draft }).then(() => {
+          if (!settings.state.failure && !settings.state.errors?.length) ui.quiet({ reportDraft: null });
+        });
+      },
+    },
+    text('empresa', 'empresa', 'Empresa ou unidade'),
+    text('cnpj', 'cnpj', 'CNPJ', undefined, { inputmode: 'numeric' }),
+    text('nome', 'nome', 'Nome do funcionário'),
+    text('matricula', 'matricula', 'Matrícula', undefined, { inputmode: 'numeric' }),
+    text('orientacao', 'orientacao', 'Orientação recebida (opcional)', 'Uma anotação para você lembrar como a gestão pediu que a folha seja preenchida. Não aparece no PDF.'),
+    el('button', { type: 'submit', id: 'rep-save', disabled: busy }, 'Salvar')),
+    el('p', { class: 'hint' }, 'Estes dados ficam na aba Relatórios da sua planilha.'));
+}
+
+// ---------- Como preencher os horários ----------
+
+function modeSection(ctx, config) {
+  const { settings } = ctx;
+  const busy = settings.state.status === 'saving';
+  return section(ctx, 'mode', `Como preencher os horários: ${MODES.find(([id]) => id === config.modo)[1]}`,
+    el('fieldset', { class: 'modes', disabled: busy },
+      el('legend', {}, 'Horários na folha'),
+      ...MODES.map(([id, label]) => el('div', { class: 'check' },
+        el('input', {
+          type: 'radio', name: 'rep-mode', id: `rep-mode-${id}`, value: id, checked: config.modo === id,
+          onChange: () => { requestFocus(`rep-mode-${id}`); settings.controller.saveReport({ modo: id }); },
+        }),
+        el('label', { for: `rep-mode-${id}` }, label)))),
+    el('p', { class: 'soft', id: 'rep-mode-help' }, MODE_HELP[config.modo]),
+    config.modo === 'orientado'
+      ? el('p', { class: 'hint' }, 'Cada dia pode ser ajustado na folha abaixo. Ao ajustar, dá para usar o mesmo horário em todos os dias que repetem os mesmos turnos.')
+      : el('p', { class: 'hint' }, 'Para a folha seguir a duração das horas pagas, escolha "Como fui orientado".'));
+}
+
+// ---------- Logo ----------
+
+function logoSection(ctx) {
+  const { ui, logo } = ctx;
+  const current = logo.get();
+  return section(ctx, 'logo', 'Logo da folha',
+    el('p', { class: 'soft' }, 'O código do Pontual é público e o logo pertence à instituição. Por isso o logo não vem junto com o app: '
+      + 'você escolhe a imagem uma vez, e ela fica só neste navegador, sem ir para a planilha nem para o repositório. '
+      + 'Em outro aparelho, é preciso escolher de novo.'),
+    current ? el('p', {}, el('img', { class: 'logo-preview', src: current, alt: 'Logo escolhido' })) : el('p', { class: 'soft' }, 'Nenhum logo escolhido.'),
+    ui.state.logoError ? notice('error', ui.state.logoError) : null,
+    field('rep-logo-file', current ? 'Trocar o logo' : 'Escolher o logo', el('input', {
+      id: 'rep-logo-file', type: 'file', accept: 'image/png,image/jpeg,image/webp',
+      onChange: async (event) => {
+        const [file] = event.target.files;
+        const problem = checkLogoFile(file);
+        requestFocus('rep-logo-file');
+        if (problem) return ui.set({ logoError: problem });
+        try {
+          const saved = logo.set(await readLogo(file));
+          ui.set({ logoError: saved ? null : 'O navegador não deixou guardar a imagem. Veja se ele bloqueia o armazenamento do site.' });
+        } catch (error) {
+          ui.set({ logoError: error.message });
+        }
+      },
+    }), 'PNG, JPG ou WebP, de até 400 KB.'),
+    current ? button('Remover o logo', () => {
+      requestFocus('rep-logo-file');
+      logo.forget();
+      ui.set({ logoError: null });
+    }, { id: 'rep-logo-remove' }) : null);
+}
+
+// ---------- Folha ----------
+
+const timeText = (slot, edge) => (slot && slot[edge] !== null ? formatTime(slot[edge]) : '');
+const dayName = (day) => `${WEEKDAYS[day.weekday]}, ${formatDate(day.date)}`;
+const shortDate = (date) => formatDate(date).slice(0, 5);
+
+function editRow(ctx, day) {
+  const { ui, settings } = ctx;
+  const edit = ui.state.sheetEdit;
+  // Entrada 1, Saída 1, Entrada 2, Saída 2: ao completar um horário, o foco segue para o próximo.
+  const order = ['start1', 'end1', 'start2', 'end2'];
+  const input = (id, key, label) => {
+    const next = order[order.indexOf(key) + 1];
+    const advance = next ? advanceOnComplete(`sh-${next}`) : () => {};
+    return field(`sh-${id}`, label, el('input', {
+      id: `sh-${id}`, type: 'time', value: edit[key], onInput: (e) => { edit[key] = e.target.value; advance(e); },
+    }));
+  };
+  const close = () => {
+    requestFocus(`sh-edit-${day.date}`);
+    ui.set({ sheetEdit: null });
+  };
+  const done = (promise) => promise.then(() => { if (!settings.state.failure && !settings.state.errors?.length) ui.set({ sheetEdit: null }); });
+  const model = day.key ? `os dias com os mesmos horários lançados (${day.key})` : null;
+  const busy = settings.state.status === 'saving';
+
+  return el('tr', { class: 'sheet-edit no-print' }, el('td', { colspan: 8 },
+    el('form', {
+      novalidate: true,
+      'aria-label': `Horários de ${shortDate(day.date)}`,
+      onSubmit: (event) => {
+        event.preventDefault();
+        requestFocus(`sh-edit-${day.date}`);
+        const forModel = edit.model && day.key;
+        done(settings.controller.saveTimesheetRow({
+          key: forModel ? day.key : day.date,
+          input: { start1: edit.start1, end1: edit.end1, start2: edit.start2, end2: edit.end2 },
+          label: forModel ? `para ${model}` : `para ${shortDate(day.date)}`,
+        }));
+      },
+    },
+    el('div', { class: 'cols two' }, input('start1', 'start1', 'Entrada 1'), input('end1', 'end1', 'Saída 1')),
+    el('div', { class: 'cols two' }, input('start2', 'start2', 'Entrada 2'), input('end2', 'end2', 'Saída 2')),
+    model ? el('div', { class: 'check' },
+      el('input', { type: 'checkbox', id: 'sh-model', checked: edit.model, onChange: (e) => { edit.model = e.target.checked; } }),
+      el('label', { for: 'sh-model' }, `Usar também em ${model}`)) : null,
+    el('div', { class: 'row' },
+      el('button', { type: 'submit', id: 'sh-save', disabled: busy }, 'Salvar horários'),
+      button('Cancelar', close, { id: 'sh-cancel', disabled: busy }),
+      day.source === 'dia' || day.source === 'modelo'
+        ? button('Voltar ao sugerido', () => {
+          requestFocus(`sh-edit-${day.date}`);
+          done(settings.controller.removeTimesheetRow({
+            key: day.source === 'dia' ? day.date : day.key,
+            label: day.source === 'dia' ? `em ${shortDate(day.date)}` : `nos dias com ${day.key}`,
+          }));
+        }, { id: 'sh-reset', disabled: busy })
+        : null))));
+}
+
+function dayRows(ctx, day) {
+  const { ui } = ctx;
+  const editing = ui.state.sheetEdit?.date === day.date;
+  const [first, second] = day.slots;
+  const source = { dia: 'ajustado', modelo: 'modelo' }[day.source];
+  const weekend = day.weekday === 0 || day.weekday === 6;
+  const row = el('tr', { class: ['sheet-day', weekend && 'weekend', day.future && 'future', day.warnings.length > 0 && 'warn'].filter(Boolean).join(' ') },
+    el('th', { scope: 'row' }, dayName(day)),
+    el('td', {}, timeText(first, 'start')), el('td', {}, timeText(first, 'end')),
+    el('td', {}, timeText(second, 'start')), el('td', {}, timeText(second, 'end')),
+    el('td', { class: 'num' }, day.minutes > 0 ? hoursDecimal(day.minutes) : ''),
+    el('td', { class: 'num' }, day.extraMinutes > 0 ? hoursDecimal(day.extraMinutes) : ''),
+    el('td', { class: 'no-print sheet-actions' },
+      day.shifts > 0 || day.source ? button('Editar', () => {
+        const slot = (i, edge) => timeText(day.slots[i], edge);
+        requestFocus('sh-start1');
+        ui.set({ sheetEdit: { date: day.date, start1: slot(0, 'start'), end1: slot(0, 'end'), start2: slot(1, 'start'), end2: slot(1, 'end'), model: day.source === 'modelo' } });
+      }, { id: `sh-edit-${day.date}`, 'aria-label': `Editar os horários de ${dayName(day)}`, 'aria-expanded': String(editing) }) : null,
+      source ? el('span', { class: 'soft' }, ` ${source}`) : null));
+  return editing ? [row, editRow(ctx, day)] : [row];
+}
+
+function sheetArticle(ctx, result) {
+  const { config } = result;
+  const { state } = ctx.records;
+  const logo = ctx.logo.get();
+  const line = (label, value) => (value ? el('p', {}, el('strong', {}, `${label}: `), value) : null);
+  return el('article', { class: 'sheet', 'aria-label': `Folha de frequência de ${monthLabel(state.month)}` },
+    el('header', { class: 'sheet-head' },
+      logo ? el('img', { class: 'sheet-logo', src: logo, alt: '' }) : null,
+      el('div', {},
+        el('h3', {}, 'REGISTRO DE FREQ. MANUAL'),
+        line('Empresa', config.empresa),
+        line('CNPJ', config.cnpj),
+        line('Mês/Ano de Referência', monthLabel(state.month).replace(' de ', '/')),
+        line('Nome Funcionário', config.nome),
+        line('Matrícula', config.matricula))),
+    el('div', { class: 'scroll' }, el('table', { class: 'sheet-table' },
+      el('thead', {}, el('tr', {},
+        ...['Dia', 'Entrada 01', 'Saída 01', 'Entrada 02', 'Saída 02', 'Horas trabalhadas', 'Hora extra'].map((name) => el('th', { scope: 'col' }, name)),
+        el('th', { scope: 'col', class: 'no-print' }, el('span', { class: 'sr-only' }, 'Ações')))),
+      el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day))),
+      el('tfoot', {}, el('tr', {},
+        el('th', { scope: 'row', colspan: 5 }, 'Total do mês'),
+        el('td', { class: 'num' }, hoursDecimal(result.totalMinutes)),
+        el('td', { class: 'num' }, hoursDecimal(result.extraMinutes)),
+        el('td', { class: 'no-print' }))))),
+    el('footer', { class: 'sheet-sign' },
+      el('div', {}, el('span', { class: 'sign-line' }), 'Assinatura Gestor Imediato'),
+      el('div', {}, el('span', { class: 'sign-line' }), config.nome || 'Assinatura do funcionário')));
+}
+
+export function reportsView(ctx) {
+  const state = ctx.records.state;
+  const result = buildTimesheet({
+    records: state.records, params: state.params, conversion: state.conversion, month: state.month,
+    report: state.report, rows: state.timesheet, today: ctx.today(),
+  });
+  const { config } = result;
+  const grouped = result.warnings.slice(0, 8);
+
+  return [
+    el('div', { class: 'no-print' },
+      el('p', { class: 'soft' }, `Folha de frequência de ${monthLabel(state.month)}, montada com os turnos lançados. Confira, ajuste os horários se precisar e imprima ou salve em PDF.`),
+      ...feedback(ctx),
+      headerSection(ctx, config),
+      modeSection(ctx, config),
+      logoSection(ctx),
+      result.futureDays > 0 ? notice('warning', `${result.futureDays} dias têm turnos ainda no futuro: eles entram na folha, como estão lançados.`) : null,
+      grouped.length > 0
+        ? notice('warning', 'Confira estes dias:', el('ul', {}, ...grouped.map((w) => el('li', {}, `${shortDate(w.date)}: ${w.text}.`)),
+          result.warnings.length > grouped.length ? el('li', {}, `e mais ${result.warnings.length - grouped.length}.`) : null))
+        : null,
+      el('div', { class: 'row' }, button('Imprimir ou salvar em PDF', () => ctx.print(), { id: 'rep-print', class: 'btn-primary' })),
+      el('p', { class: 'hint' }, 'Na janela de impressão, escolha "Salvar como PDF" para gerar o arquivo.')),
+    sheetArticle(ctx, result),
+  ];
+}

@@ -1,0 +1,149 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildTimesheet, hoursDecimal, parseSlotInputs, patternKey, removeTimesheetRow, reportConfig, setReportKeys, setTimesheetRow,
+} from '../src/timesheet.js';
+
+const SINCE = 36526; // 01/01/2000
+const params = [[SINCE, 'noiteMinutosHoraAula', 45], [SINCE, 'noiteArredonda', 1]];
+const conversion = [[SINCE, 320, 360]];
+const time = (text) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3));
+
+let n = 0;
+const shift = (date, name, type, start, end) => ({
+  id: `r${n += 1}`, date, shift: name, activity: 'Atividade', type, start: time(start), end: time(end), note: '',
+});
+const sheet = (records, extra = {}) => buildTimesheet({
+  records, params, conversion, month: '2026-11', report: {}, rows: [], today: '2026-11-30', ...extra,
+});
+const day = (result, date) => result.days.find((d) => d.date === date);
+const hhmm = (slots) => slots.map((s) => [s.start, s.end]);
+
+test('o mês tem um dia da folha para cada dia do calendário, mesmo sem turnos', () => {
+  const result = sheet([]);
+  assert.equal(result.days.length, 30);
+  assert.equal(day(result, '2026-11-01').weekday, 0);
+  assert.deepEqual(day(result, '2026-11-01').slots, []);
+  assert.equal(result.totalMinutes, 0);
+  assert.equal(sheet([], { month: '2028-02' }).days.length, 29);
+});
+
+test('horários reais: a folha repete os turnos lançados', () => {
+  const result = sheet([shift('2026-11-03', 'Manhã', 'Extra', '08:00', '12:00'), shift('2026-11-03', 'Tarde', 'Extra', '13:00', '17:00')]);
+  const d = day(result, '2026-11-03');
+  assert.deepEqual(hhmm(d.slots), [[480, 720], [780, 1020]]);
+  assert.deepEqual([d.minutes, d.extraMinutes, d.source, d.warnings], [480, 0, 'sugerido', []]);
+});
+
+test('como fui orientado: cada período dura as horas pagas, mantendo a entrada', () => {
+  const records = [
+    shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), // 5 h 20 min, paga 6 h pela tabela
+    shift('2026-11-05', 'Noite', 'Sala', '18:00', '21:00'), // 3 h reais, 4 horas-aula
+  ];
+  const result = sheet(records, { report: { modo: 'orientado' } });
+  assert.deepEqual(hhmm(day(result, '2026-11-04').slots), [[430, 790]]);
+  assert.deepEqual(hhmm(day(result, '2026-11-05').slots), [[1080, 1320]]);
+  assert.equal(day(result, '2026-11-04').minutes, 360);
+  assert.deepEqual(day(result, '2026-11-04').warnings, []);
+});
+
+test('com três turnos, os dois primeiros viram um período e há aviso', () => {
+  const records = [
+    shift('2026-11-10', 'Manhã', 'Extra', '08:00', '12:00'),
+    shift('2026-11-10', 'Tarde', 'Extra', '13:00', '17:00'),
+    shift('2026-11-10', 'Noite', 'Sala', '18:00', '21:00'),
+  ];
+  const d = day(sheet(records, { report: { modo: 'orientado' } }), '2026-11-10');
+  assert.deepEqual(hhmm(d.slots), [[480, 960], [1080, 1320]]);
+  assert.equal(d.minutes, 720);
+  assert.equal(d.extraMinutes, 240);
+  assert.match(d.warnings[0], /mais de dois turnos/);
+});
+
+test('hora extra: a partir de 9 h no dia, o que passa de 8 h', () => {
+  const extra = (start, end) => day(sheet([shift('2026-11-03', 'Manhã', 'Extra', start, end)]), '2026-11-03').extraMinutes;
+  assert.equal(extra('08:00', '16:00'), 0);
+  assert.equal(extra('08:00', '16:30'), 0);
+  assert.equal(extra('08:00', '17:00'), 60);
+  assert.equal(extra('08:00', '18:00'), 120);
+  const custom = sheet([shift('2026-11-03', 'Manhã', 'Extra', '08:00', '17:00')], { report: { jornadaHoras: '7', extraAPartirDeHoras: '8' } });
+  assert.equal(day(custom, '2026-11-03').extraMinutes, 120);
+});
+
+test('ajuste do dia vale mais que o modelo, e o modelo vale mais que a sugestão', () => {
+  const records = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-11', 'Manhã', 'Sala', '07:10', '12:30')];
+  const key = patternKey(records.slice(0, 1));
+  assert.equal(key, '07:10-12:30');
+  const rows = [[key, '06:30', '12:30', '', ''], ['2026-11-11', '06:00', '12:00', '', '']];
+  const result = sheet(records, { rows, report: { modo: 'orientado' } });
+  assert.deepEqual([day(result, '2026-11-04').source, hhmm(day(result, '2026-11-04').slots)], ['modelo', [[390, 750]]]);
+  assert.deepEqual([day(result, '2026-11-11').source, hhmm(day(result, '2026-11-11').slots)], ['dia', [[360, 720]]]);
+});
+
+test('avisos: soma diferente das horas pagas, períodos que se sobrepõem e horário ilegível', () => {
+  const records = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30')];
+  const orientado = { modo: 'orientado' };
+  const diff = day(sheet(records, { rows: [['2026-11-04', '07:00', '12:00', '', '']], report: orientado }), '2026-11-04');
+  assert.match(diff.warnings[0], /5,00 h e as horas pagas são 6,00 h/);
+  const overlap = day(sheet(records, { rows: [['2026-11-04', '07:00', '12:00', '11:00', '13:00']], report: orientado }), '2026-11-04');
+  assert.ok(overlap.warnings.some((text) => /se sobrepõem/.test(text)));
+  const broken = day(sheet(records, { rows: [['2026-11-04', 'abc', '12:00', '', '']] }), '2026-11-04');
+  assert.ok(broken.warnings.some((text) => /ilegível/.test(text)));
+  assert.equal(broken.minutes, 0);
+});
+
+test('horários digitados à mão na planilha como fração do dia também valem', () => {
+  const records = [shift('2026-11-04', 'Manhã', 'Extra', '08:00', '12:00')];
+  const d = day(sheet(records, { rows: [['2026-11-04', 0.3333333333333333, 0.5, '', '']] }), '2026-11-04');
+  assert.deepEqual(hhmm(d.slots), [[480, 720]]);
+});
+
+test('turnos de outros meses não entram, e dias futuros são contados', () => {
+  const records = [shift('2026-10-30', 'Manhã', 'Extra', '08:00', '12:00'), shift('2026-11-25', 'Manhã', 'Extra', '08:00', '12:00')];
+  const result = sheet(records, { today: '2026-11-20' });
+  assert.equal(result.totalMinutes, 240);
+  assert.equal(result.futureDays, 1);
+  assert.equal(day(result, '2026-11-25').future, true);
+});
+
+test('totais e horas em decimal, como na folha', () => {
+  const records = [shift('2026-11-03', 'Manhã', 'Extra', '08:00', '17:00'), shift('2026-11-04', 'Manhã', 'Extra', '08:00', '12:30')];
+  const result = sheet(records);
+  assert.deepEqual([result.totalMinutes, result.extraMinutes], [810, 60]);
+  assert.equal(hoursDecimal(810), '13,50');
+  assert.equal(hoursDecimal(0), '0,00');
+});
+
+test('dados do cabeçalho e opções, com os padrões', () => {
+  assert.deepEqual(reportConfig(), {
+    empresa: '', cnpj: '', nome: '', matricula: '', orientacao: '', modo: 'real', jornada: 8, extraAPartirDe: 9,
+  });
+  const config = reportConfig({ empresa: ' Escola X ', matricula: 4984, modo: 'orientado', jornadaHoras: '7,5' });
+  assert.deepEqual([config.empresa, config.matricula, config.modo, config.jornada], ['Escola X', '4984', 'orientado', 7.5]);
+  assert.equal(reportConfig({ modo: 'qualquer' }).modo, 'real');
+});
+
+test('horários digitados: pares completos, saída depois da entrada e segundo período depois do primeiro', () => {
+  assert.deepEqual(parseSlotInputs({ start1: '08:00', end1: '12:00', start2: '', end2: '' }).slots, [{ start: 480, end: 720 }]);
+  assert.equal(parseSlotInputs({ start1: '08:00', end1: '12:00', start2: '13:00', end2: '17:00' }).slots.length, 2);
+  for (const input of [
+    { start1: '', end1: '', start2: '', end2: '' },
+    { start1: '08:00', end1: '', start2: '', end2: '' },
+    { start1: '12:00', end1: '08:00' },
+    { start1: '8h', end1: '12:00' },
+    { start1: '08:00', end1: '12:00', start2: '11:00', end2: '13:00' },
+    { start1: '08:00', end1: '12:00', start2: '13:00', end2: '' },
+  ]) assert.ok(parseSlotInputs(input).error, JSON.stringify(input));
+});
+
+test('abas Relatórios e Folha: gravar, trocar e apagar linhas', () => {
+  let rows = setReportKeys([], { empresa: 'A', nome: 'B' });
+  rows = setReportKeys(rows, { empresa: 'C', nome: '', cnpj: '1' });
+  assert.deepEqual(rows, [['empresa', 'C'], ['cnpj', '1']]);
+
+  let sheetRows = setTimesheetRow([], '07:10-12:30', [{ start: 390, end: 750 }]);
+  sheetRows = setTimesheetRow(sheetRows, '2026-11-04', [{ start: 480, end: 720 }, { start: 780, end: 1020 }]);
+  sheetRows = setTimesheetRow(sheetRows, '2026-11-04', [{ start: 481, end: 720 }]);
+  assert.deepEqual(sheetRows, [['2026-11-04', '08:01', '12:00', '', ''], ['07:10-12:30', '06:30', '12:30', '', '']]);
+  assert.deepEqual(removeTimesheetRow(sheetRows, '2026-11-04'), [['07:10-12:30', '06:30', '12:30', '', '']]);
+});

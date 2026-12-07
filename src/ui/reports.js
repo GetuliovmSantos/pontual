@@ -127,6 +127,8 @@ function logoSection(ctx) {
 // ---------- Folha ----------
 
 const timeText = (slot, edge) => (slot && slot[edge] !== null ? formatTime(slot[edge]) : '');
+// "07:10-12:30+18:00-21:00" -> "07:10 a 12:30 e 18:00 a 21:00".
+const patternText = (key) => key.split('+').map((part) => part.replace('-', ' a ')).join(' e ');
 const dayName = (day) => `${WEEKDAYS[day.weekday]}, ${formatDate(day.date)}`;
 const shortDate = (date) => formatDate(date).slice(0, 5);
 
@@ -147,7 +149,7 @@ function editRow(ctx, day) {
     ui.set({ sheetEdit: null });
   };
   const done = (promise) => promise.then(() => { if (!settings.state.failure && !settings.state.errors?.length) ui.set({ sheetEdit: null }); });
-  const model = day.key ? `os dias com os mesmos horários lançados (${day.key})` : null;
+  const model = day.key ? `dias com os mesmos horários lançados (${patternText(day.key)})` : null;
   const busy = settings.state.status === 'saving';
 
   return el('tr', { class: 'sheet-edit no-print' }, el('td', { colspan: 8 },
@@ -161,7 +163,7 @@ function editRow(ctx, day) {
         done(settings.controller.saveTimesheetRow({
           key: forModel ? day.key : day.date,
           input: { start1: edit.start1, end1: edit.end1, start2: edit.start2, end2: edit.end2 },
-          label: forModel ? `para ${model}` : `para ${shortDate(day.date)}`,
+          label: forModel ? `para os ${model}` : `para ${shortDate(day.date)}`,
         }));
       },
     },
@@ -169,7 +171,7 @@ function editRow(ctx, day) {
     el('div', { class: 'cols two' }, input('start2', 'start2', 'Entrada 2'), input('end2', 'end2', 'Saída 2')),
     model ? el('div', { class: 'check' },
       el('input', { type: 'checkbox', id: 'sh-model', checked: edit.model, onChange: (e) => { edit.model = e.target.checked; } }),
-      el('label', { for: 'sh-model' }, `Usar também em ${model}`)) : null,
+      el('label', { for: 'sh-model' }, `Usar também nos ${model}`)) : null,
     el('div', { class: 'row' },
       el('button', { type: 'submit', id: 'sh-save', disabled: busy }, 'Salvar horários'),
       button('Cancelar', close, { id: 'sh-cancel', disabled: busy }),
@@ -178,7 +180,7 @@ function editRow(ctx, day) {
           requestFocus(`sh-edit-${day.date}`);
           done(settings.controller.removeTimesheetRow({
             key: day.source === 'dia' ? day.date : day.key,
-            label: day.source === 'dia' ? `em ${shortDate(day.date)}` : `nos dias com ${day.key}`,
+            label: day.source === 'dia' ? `em ${shortDate(day.date)}` : `nos dias com ${patternText(day.key)}`,
           }));
         }, { id: 'sh-reset', disabled: busy })
         : null))));

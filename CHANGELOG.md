@@ -17,6 +17,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Nos campos de horário, ao terminar de digitar o foco passa sozinho para o campo seguinte, depois de uma pequena pausa.
 - Ícone da página e cor do navegador no celular.
 
+### Corrigido
+- PDF da folha de frequência: as linhas de assinatura voltaram, e a página sai sem a data, o endereço e o número que o
+  navegador acrescentava.
+
 ### Alterado
 - A planilha ganha as abas Relatórios, Folha e Turmas (schema 2). Planilhas já criadas recebem as abas na primeira
   abertura, sem alterar o que existe.

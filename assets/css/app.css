@@ -379,14 +379,17 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 
 /* Impressão e PDF: só a folha, em A4 retrato, sempre em tema claro. */
 @media print {
-  @page { size: A4 portrait; margin: 12mm; }
+  /* Margem zero: o navegador não acrescenta data, endereço e número de página. A margem fica na folha. */
+  @page { size: A4 portrait; margin: 0; }
   :root { color-scheme: light; }
   html, body { background: #fff; color: #000; }
-  #update, .skip, footer, #live, .bottom-nav, .no-print, #app > h1, .page > h2,
+  #update, .skip, body > footer, #live, .bottom-nav, .no-print, #app > h1, .page > h2,
   .page > *:not([role="tabpanel"]), [role="tabpanel"] > *:not(.sheet) { display: none !important; }
   #app { max-width: none; padding: 0; }
+  .page { border: 0; padding: 0; }
   [role="tabpanel"] { outline: 0; }
-  .sheet { border: 0; padding: 0; margin: 0; }
+  .sheet { border: 0; padding: 12mm; margin: 0; }
+  .sheet-sign { break-inside: avoid; margin-top: 14mm; }
   .sheet-table { min-width: 0; font-size: 9pt; }
   .sheet-table th, .sheet-table td { border-color: #000; padding: 1pt 3pt; }
   .sheet-table thead th, .sheet-table tr.weekend { background: #e6e6e6; }

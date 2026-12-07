@@ -1,13 +1,12 @@
 // Aba Mês: navegador de mês, faixa de resumo e as visões Calendário, Lista, Grade e Conferências.
 import { monthDays, monthStats, shiftCompetence } from '../calc.js';
 import { SHIFTS, formatDate, formatTime } from '../validate.js';
-import { calendarView, dayPanel, defaultDay } from './calendar.js';
+import { calendarView, dayPanel, defaultDay, scrollToDayPanel } from './calendar.js';
 import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
 import { dayLabels, formatHours, formatHoursShort, monthLabel, paidText, shiftLabel } from './format.js';
 import { rangeView } from './range.js';
 import { reportsView } from './reports.js';
-import { hrefFor } from './route.js';
 import { summaryStrip } from './summary.js';
 import { requestFocus, subTabs } from './tabs.js';
 
@@ -96,13 +95,17 @@ function calendarTab(days, state, ctx) {
   const monthDay = ctx.ui.state.monthDay;
   const selected = days.some((d) => d.date === monthDay) ? monthDay : defaultDay(days, ctx.today());
   const day = days.find((d) => d.date === selected);
-  return [
+  // Em tela larga o painel do dia fica ao lado do calendário.
+  return [el('div', { class: 'cal-layout' },
     calendarView({
       days, selected, today: ctx.today(), monthName: monthLabel(state.month).toLowerCase(),
-      onSelect: (date) => ctx.ui.set({ monthDay: date }),
+      onSelect: (date, { scroll = false } = {}) => {
+        ctx.ui.set({ monthDay: date });
+        // Dia sem turno só é marcado: o painel mostra que está vazio, sem puxar a tela.
+        if (scroll && days.find((d) => d.date === date)?.shifts.length > 0) scrollToDayPanel();
+      },
     }),
-    dayPanel({ day, ctx }),
-  ];
+    dayPanel({ day, ctx }))];
 }
 
 export function monthView(ctx) {
@@ -162,6 +165,5 @@ export function monthView(ctx) {
       content,
     }),
     busy ? el('p', { 'data-announce': true, class: 'soft' }, 'Atualizando…') : null,
-    el('a', { href: hrefFor('hoje'), id: 'go-launch', class: 'btn' }, 'Lançar um turno'),
   ].filter(Boolean);
 }

@@ -17,7 +17,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   pagas. Cada dia pode ser ajustado, inclusive para todos os dias com os mesmos horários lançados.
 - Logo da folha escolhido no aparelho e guardado só no navegador (o código é público e o logo é da instituição).
 
+### Corrigido
+- Mês > Relatórios no celular: a página inteira rolava para o lado por causa de um texto invisível da tabela; o dia aparece
+  abreviado ("ter, 01/12"), e o formulário de ajuste abre acima da tabela, na largura da tela, em vez de dentro dela.
+
 ### Alterado
+- Mês > Calendário: ao tocar num dia com turnos, a tela desce até o painel do dia; dia sem turno só fica marcado. Em tela
+  larga, o painel fica ao lado do calendário. Saiu o link "Lançar um turno" (o "+ Lançar neste dia" e a aba Hoje já levam lá).
+- "Ver detalhes" do resumo do mês tem cara de botão, com seta. As setas do mês estão centralizadas.
 - Ícone da página (favicon) e cor do navegador no celular.
 - O calendário do mês começa no domingo (domingo a sábado), e o total de cada linha segue essa semana.
 - Links que levam a outra tela ou página (por exemplo, "Lançar um turno" e "Ver o mês") têm a cara dos botões.

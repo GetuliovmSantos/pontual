@@ -13,6 +13,14 @@ const button = (label, onClick, props = {}) => el('button', { type: 'button', on
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 export const calId = (date) => `cal-${date}`;
 
+// Leva o painel do dia à vista se ele estiver fora da tela. "nearest": em tela larga, com o painel ao lado, não rola.
+export function scrollToDayPanel(doc = document) {
+  const panel = doc.querySelector('.day-panel');
+  if (!panel?.scrollIntoView) return;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  panel.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+}
+
 // Dia que o painel mostra quando a pessoa ainda não escolheu: hoje, o primeiro dia com turno ou o dia 1.
 export function defaultDay(days, today) {
   return (days.find((d) => d.date === today) ?? days.find((d) => d.shifts.length > 0) ?? days[0]).date;
@@ -55,7 +63,7 @@ export function calendarView({ days, selected, today, monthName, onSelect }) {
       'aria-label': dayName(day),
       ...(day.date === today ? { 'aria-current': 'date' } : {}),
       tabindex: isSelected ? '0' : '-1',
-      onClick: () => onSelect(day.date),
+      onClick: () => onSelect(day.date, { scroll: true }),
       onKeyDown: (event) => {
         const next = targetDate(day.date, event.key, days);
         if (!next) return;

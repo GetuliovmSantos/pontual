@@ -7,38 +7,32 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
-### Adicionado
-- Mês > Relatórios: folha de frequência do mês, com um dia por linha, entradas e saídas, horas trabalhadas, hora extra (a
-  partir de 9 h no dia, o que passa de 8 h) e total. Imprime ou salva em PDF e baixa em Excel (.xlsx), tudo no aparelho.
-- Dados do cabeçalho (empresa, CNPJ, nome, matrícula) guardados na planilha.
-- Dois modos para os horários da folha: "Horários reais" ou "Como fui orientado", em que cada período dura as horas
-  pagas. Cada dia pode ser ajustado, inclusive para todos os dias com os mesmos horários lançados.
-- Logo da folha (PNG ou JPG) escolhido no aparelho e guardado só no navegador.
-- Nos campos de horário, ao terminar de digitar o foco passa sozinho para o campo seguinte, depois de uma pequena pausa.
-- Ícone da página e cor do navegador no celular.
-- Folha, "Horários reais": cada turno aparece com a sua entrada e saída; num mês com três turnos no mesmo dia, há uma
-  terceira coluna. O ajuste manual de horários existe só em "Como fui orientado".
-- A regra da hora extra aparece na tela dos relatórios.
-- Tocar num turno preenche o horário padrão (manhã 08:00 a 12:00, tarde 13:00 a 17:00, noite 18:45 a 21:45), sem apagar um
-  horário digitado. Em Um dia, o Turno passou para antes da Entrada.
-- Ajustes > Parâmetros > Horários dos turnos: cada pessoa define o horário padrão de manhã, tarde e noite.
+## [0.2.0] - 2026-12-08
 
-### Corrigido
-- Folha: ajuste que sobrou de um dia sem turno não entra mais nas horas e vira aviso.
-- Avisos de "salvo" não acompanham a pessoa para outra tela; os horários dos turnos digitados não se perdem quando há erro.
-- Tela de erro com "Sair e entrar de novo"; "Reparar" recria as atividades do modelo certo; textos mais claros.
-- PDF da folha de frequência: as linhas de assinatura voltaram, e a página sai sem a data, o endereço e o número que o
-  navegador acrescentava.
+Folha de frequência do mês, em PDF e Excel.
+
+### Adicionado
+- Mês > Relatórios: folha de frequência com um dia por linha, entradas e saídas, horas trabalhadas, hora extra (a partir
+  de 9 h no dia, o que passa de 8 h) e total. Imprime ou salva em PDF e baixa em Excel (.xlsx), tudo no aparelho.
+- Dois modos para os horários: "Horários reais", com cada turno como foi lançado (com três turnos no dia, há uma terceira
+  coluna), ou "Como fui orientado", em que cada período dura as horas pagas e pode ser ajustado.
+- Dados do cabeçalho (empresa, CNPJ, nome, matrícula) guardados na planilha; logo (PNG ou JPG) escolhido no aparelho e
+  guardado só no navegador.
+- Tocar num turno preenche o horário padrão, sem apagar um horário digitado; cada pessoa define o seu em Ajustes >
+  Parâmetros.
+- Nos campos de horário, o foco passa sozinho para o campo seguinte. Ícone da página.
 
 ### Alterado
 - A planilha ganha as abas Relatórios, Folha e Turmas (schema 2). Planilhas já criadas recebem as abas na primeira
-  abertura, sem alterar o que existe.
+  abertura, sem alterar o que existe. Versões anteriores do app não abrem uma planilha atualizada.
 - A semana vai de domingo a sábado em todo o app.
-- Mês > Calendário: ao tocar num dia com turnos, a tela desce até o painel do dia. Em tela larga, o painel fica ao lado.
-- Mês > Grade: tocar numa linha abre os detalhes do dia, em vez de ir direto para o lançamento.
-- Detalhes do dia na Grade e na Lista, em tela larga, com os turnos lado a lado.
-- Saiu o link "Lançar um turno" do Mês: "+ Lançar neste dia" e a aba Hoje levam ao mesmo lugar.
-- Links de ação e "Ver detalhes" têm a cara dos botões; setas do mês centralizadas.
+- Mês > Calendário: tocar num dia com turnos desce até o painel do dia; em tela larga, o painel fica ao lado.
+- Mês > Grade e Lista: tocar num dia abre os detalhes ali mesmo, com os turnos lado a lado em tela larga.
+- Em Um dia, o Turno vem antes da Entrada. Links de ação com cara de botão.
+
+### Corrigido
+- Avisos de "salvo" não acompanham a pessoa para outra tela.
+- Tela de erro com "Sair e entrar de novo"; "Reparar" recria as atividades do modelo certo; textos mais claros.
 
 ## [0.1.1] - 2026-12-05
 

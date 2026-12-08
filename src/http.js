@@ -2,7 +2,7 @@
 
 export class ApiError extends Error {
   constructor(status, detail) {
-    super(`O Google respondeu com erro ${status}${detail ? `: ${detail}` : ''}`);
+    super(`O Google não conseguiu atender ao pedido (erro ${status}).${detail ? ` Detalhe técnico: ${detail}` : ''}`);
     this.name = 'ApiError';
     this.status = status;
   }

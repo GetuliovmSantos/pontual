@@ -90,7 +90,9 @@ const screens = {
   ],
 
   error: ({ state, app }) => [
-    notice('error', state.error, el('div', { class: 'row' }, button('Tentar de novo', () => app.retry(), { id: 'btn-retry' }))),
+    notice('error', state.error, el('div', { class: 'row' },
+      button('Tentar de novo', () => app.retry(), { id: 'btn-retry' }),
+      button('Sair e entrar de novo', () => app.signOut(), { id: 'btn-error-out' }))),
   ],
 
   // Sem o login do Google o app não começa: recarregar é a forma de tentar outra vez.

@@ -33,7 +33,7 @@ const settingsStore = createStore({ status: 'idle', errors: [], message: '', fai
 const periodStore = createStore({ status: 'idle', preview: null, errors: [], message: '', failure: null, confirmingBatch: null });
 const uiStore = createStore({
   restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
-  periodDraft: null, monthDay: null, listDay: null, gridDay: null, rangeFrom: null, rangeTo: null, rangeFilter: '', summaryOpen: false, advancedOpen: false, openParams: {}, openReport: {}, reportDraft: null, sheetEdit: null, logoError: null, signOutForget: false, revokeOpen: false, revokeAck: false,
+  periodDraft: null, monthDay: null, listDay: null, gridDay: null, rangeFrom: null, rangeTo: null, rangeFilter: '', summaryOpen: false, advancedOpen: false, openParams: {}, openReport: {}, reportDraft: null, sheetEdit: null, shiftDraft: null, logoError: null, signOutForget: false, revokeOpen: false, revokeAck: false,
 });
 // Cópia do estado inicial da tela, para zerar ao sair.
 const freshUi = { ...uiStore.get() };
@@ -102,7 +102,13 @@ routeStore.subscribe(() => window.scrollTo(0, 0));
 recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 settingsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 periodStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
-window.addEventListener('hashchange', () => routeStore.set(parseRoute(window.location.hash)));
+window.addEventListener('hashchange', () => {
+  Object.assign(settingsStore.get(), { message: '', errors: [] });
+  Object.assign(periodStore.get(), { message: '' });
+  Object.assign(recordsStore.get(), { message: '' });
+  uiStore.get().shiftDraft = null;
+  routeStore.set(parseRoute(window.location.hash));
+});
 // O endereço é usado pelas rotas, então "Pular para o conteúdo" só move o foco.
 document.getElementById('skip').addEventListener('click', (event) => {
   event.preventDefault();

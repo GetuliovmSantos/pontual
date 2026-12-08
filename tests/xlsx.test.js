@@ -159,3 +159,14 @@ test('logo inválido não impede gerar a folha', () => {
   assert.ok(!files.has('xl/drawings/drawing1.xml'));
   assert.ok(files.has('xl/worksheets/sheet1.xml'));
 });
+
+test('folha com três pares: colunas, fórmulas, mesclagens e assinaturas se ajustam', () => {
+  const three = [...records, { id: 'd', date: '2026-11-03', shift: 'Noite', activity: 'Aula', type: 'Extra', start: 1125, end: 1305, note: '' }];
+  const data = buildTimesheet({ records: three, params: [], conversion: [], month: '2026-11', report: {}, rows: [] });
+  const xml = sheetOf(unzip(timesheetXlsx({ result: data, monthName: 'Novembro de 2026' })));
+  assert.match(xml, /Entrada 03/);
+  assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\+\(G6-F6\)\)\*24,2\)<\/f><v>12<\/v>/);
+  assert.match(xml, /<f>IF\(H6&gt;=9,H6-8,0\)<\/f><v>4<\/v>/);
+  assert.match(xml, /<mergeCell ref="B1:I1"\/>.*<mergeCell ref="A2:H2"\/>.*<mergeCell ref="A34:G34"\/>/s);
+  assert.match(xml, /<mergeCell ref="H37:I37"\/>/);
+});

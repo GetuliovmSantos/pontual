@@ -388,13 +388,22 @@ legend { padding: 0 0.5rem; font-weight: 600; }
   #app { max-width: none; padding: 0; }
   .page { border: 0; padding: 0; }
   [role="tabpanel"] { outline: 0; }
-  .sheet { border: 0; padding: 12mm; margin: 0; }
-  .sheet-sign { break-inside: avoid; margin-top: 14mm; }
+  .sheet { border: 0; padding: 10mm 12mm; margin: 0; }
+  .sheet-sign { break-inside: avoid; margin-top: 11mm; }
   .sheet-table { min-width: 0; font-size: 9pt; }
-  .sheet-table th, .sheet-table td { border-color: #000; padding: 1pt 3pt; }
+  .sheet-table th, .sheet-table td { border-color: #000; padding: 1pt 2.5pt; }
+  .sheet-table thead th { white-space: normal; }
+  /* O dia numa linha só: quebrado, a folha de três colunas passava para a segunda página. */
+  .sheet-table tbody th { white-space: nowrap; }
   .sheet-table thead th, .sheet-table tr.weekend { background: #e6e6e6; }
   .sheet-table tr.warn th:first-child::after { content: ""; }
   .sheet-table tr.future { font-style: normal; }
+  /* Cabeçalho compacto e logo sempre ao lado: um nome de empresa longo não pode empurrar as assinaturas. */
+  .sheet-head { flex-wrap: nowrap; margin-bottom: 3mm; }
+  .sheet-head > div { min-width: 0; }
+  .sheet-head img { flex: none; }
+  .sheet-head h3 { font-size: 13pt; }
+  .sheet-head p { font-size: 10pt; line-height: 1.35; }
   .sheet tr { break-inside: avoid; }
   .day-long { display: inline; }
   .day-short { display: none; }

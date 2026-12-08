@@ -121,12 +121,17 @@ function sheetTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Reparar planilha'),
       el('p', {}, 'Se alguém apagou uma aba da planilha, isto recria as abas e os cabeçalhos que faltam. Não apaga nem altera seus lançamentos e parâmetros.'),
-      button('Reparar planilha', () => ctx.app.repair(), { id: 'sh-repair' })),
+      button('Reparar planilha', () => {
+        // Planejamento ou hora-aula noturna ligados: a planilha segue o modelo de docente.
+        const rows = records.params ?? [];
+        const teaching = rows.some(([, key, value]) => (key === 'planejamentoPercentual' || key === 'noiteMinutosHoraAula') && value > 0);
+        ctx.app.repair(teaching ? 'senai' : 'generic');
+      }, { id: 'sh-repair' })),
     ui.state.restartOpen
       ? restartPanel(ctx, turnCount)
       : el('div', { class: 'card' },
         el('h3', {}, 'Começar de novo'),
-        el('p', {}, 'Escolheu o modelo errado ou quer zerar? A planilha atual é arquivada (nunca apagada) e o Pontual cria outra.'),
+        el('p', {}, 'Escolheu o modelo errado ou quer zerar? A planilha atual é arquivada e o Pontual cria outra. Ela só vai para a lixeira se você pedir.'),
         button('Começar de novo…', () => {
           requestFocus(`rp-${ui.state.restartPreset}`);
           ui.set({ restartOpen: true });
@@ -210,10 +215,14 @@ function shiftTimesCard(ctx) {
   const { ui, settings } = ctx;
   const times = shiftTimes(ctx.records.state.report);
   const ids = SHIFTS.flatMap((shift, i) => [`st-${i}-start`, `st-${i}-end`]);
+  const draft = ui.state.shiftDraft ?? {};
   const input = (id, label, value) => {
     const next = ids[ids.indexOf(id) + 1];
     const advance = next ? advanceOnComplete(next) : () => {};
-    return field(id, label, el('input', { id, type: 'time', value, onInput: advance }));
+    return field(id, label, el('input', {
+      id, type: 'time', value: draft[id] ?? value,
+      onInput: (e) => { ui.quiet({ shiftDraft: { ...ui.state.shiftDraft, [id]: e.target.value } }); advance(e); },
+    }));
   };
   return el('details', {
     class: 'param', open: ui.state.openParams?.turnos === true,
@@ -224,8 +233,11 @@ function shiftTimesCard(ctx) {
     onSubmit: (event) => {
       event.preventDefault();
       requestFocus('st-save');
-      settings.controller.saveShiftTimes(Object.fromEntries(SHIFTS.map((shift, i) => [shift,
-        [document.getElementById(`st-${i}-start`).value, document.getElementById(`st-${i}-end`).value]])));
+      const typed = Object.fromEntries(SHIFTS.map((shift, i) => [shift,
+        [document.getElementById(`st-${i}-start`).value, document.getElementById(`st-${i}-end`).value]]));
+      settings.controller.saveShiftTimes(typed).then(() => {
+        if (!settings.state.failure && !settings.state.errors?.length) ui.set({ shiftDraft: null });
+      });
     },
   },
   el('fieldset', { disabled: settings.state.status === 'saving' },

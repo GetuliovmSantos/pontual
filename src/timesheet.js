@@ -10,7 +10,8 @@ export const MODES = Object.freeze([
 ]);
 
 export const MODE_HELP = Object.freeze({
-  real: 'A folha repete os horários lançados.',
+  real: 'A folha repete os horários lançados; num mês com três turnos no mesmo dia, aparece uma terceira entrada e saída. '
+    + 'Para mudar um horário, edite o turno em Hoje.',
   orientado: 'A folha calcula as horas pela entrada e pela saída. Como a hora-aula pode ser paga com duração diferente do relógio '
     + '(07:10 a 12:30 são 5 h 20 min, pagas como 6 h), cada turno aparece com a duração das horas pagas, e não com o horário real. '
     + 'Use esta forma quando a sua gestão pediu assim.',
@@ -56,16 +57,13 @@ function slotsFromRow(row) {
 
 export const slotsToCells = (slots) => [0, 1].flatMap((i) => (slots[i] ? [formatTime(slots[i].start), formatTime(slots[i].end)] : ['', '']));
 
-// A folha tem duas entradas e saídas: com mais de dois turnos, os primeiros são juntos e o último fica à parte.
-function groupShifts(shifts) {
-  return shifts.length <= 2 ? shifts.map((shift) => [shift]) : [shifts.slice(0, -1), [shifts.at(-1)]];
-}
-
+// Horários reais: um par por turno, como foi lançado (há no máximo um turno por Manhã, Tarde e Noite).
+// Como fui orientado: o modelo da gestão tem dois pares, então com três turnos os primeiros são juntados e cada par
+// dura as horas pagas.
 function suggestSlots(shifts, mode) {
-  return groupShifts(shifts).map((group) => {
-    const minutes = group.reduce((sum, shift) => sum + (mode === 'orientado' ? shift.paid : shift.end - shift.start), 0);
-    return { start: group[0].start, end: group[0].start + minutes };
-  });
+  if (mode !== 'orientado') return shifts.map((shift) => ({ start: shift.start, end: shift.end }));
+  const groups = shifts.length <= 2 ? shifts.map((shift) => [shift]) : [shifts.slice(0, -1), [shifts.at(-1)]];
+  return groups.map((group) => ({ start: group[0].start, end: group[0].start + group.reduce((total, shift) => total + shift.paid, 0) }));
 }
 
 const valid = (slot) => slot.start !== null && slot.end !== null && slot.end > slot.start;
@@ -74,8 +72,8 @@ const pad = (n) => String(n).padStart(2, '0');
 
 export const hoursDecimal = (minutes) => (minutes / 60).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-// "rows": linhas da aba Folha ([chave, entrada 1, saída 1, entrada 2, saída 2]). Vale o ajuste do dia; sem ele, o modelo
-// dos mesmos horários; sem os dois, a sugestão do modo escolhido.
+// "rows": linhas da aba Folha ([chave, entrada 1, saída 1, entrada 2, saída 2]), usadas só em "Como fui orientado".
+// Vale o ajuste do dia; sem ele, o modelo dos mesmos horários; sem os dois, a sugestão. Em "Horários reais" não há ajuste.
 export function buildTimesheet({ records, params, conversion, month, report, rows = [], today = '0000-00-00' }) {
   const config = reportConfig(report);
   const [year, monthNumber] = month.split('-').map(Number);
@@ -86,20 +84,24 @@ export function buildTimesheet({ records, params, conversion, month, report, row
     const date = `${month}-${pad(index + 1)}`;
     const shifts = paid.filter((r) => r.date === date).sort((a, b) => a.start - b.start);
     const key = shifts.length ? patternKey(shifts) : null;
-    const own = stored.get(date) ?? null;
-    const model = key ? stored.get(key) ?? null : null;
-    const row = own ?? model;
-    const source = own ? 'dia' : model ? 'modelo' : shifts.length ? 'sugerido' : null;
+    const adjustable = config.modo === 'orientado';
+    const own = adjustable ? stored.get(date) ?? null : null;
+    const model = adjustable && key ? stored.get(key) ?? null : null;
+    // Ajuste que sobrou de um dia cujos turnos foram excluídos: não entra na folha.
+    const leftover = own !== null && shifts.length === 0;
+    const row = leftover ? null : own ?? model;
+    const source = leftover ? 'sobra' : own ? 'dia' : model ? 'modelo' : shifts.length ? 'sugerido' : null;
     const slots = row ? slotsFromRow(row) : suggestSlots(shifts, config.modo);
 
     const warnings = [];
+    if (leftover) warnings.push('há um ajuste guardado, mas o dia não tem turno lançado: ele não entra na folha');
     const worked = shifts.reduce((total, shift) => total + shift.end - shift.start, 0);
     const paidTotal = shifts.reduce((total, shift) => total + shift.paid, 0);
     const minutes = sum(slots);
     if (slots.some((slot) => !valid(slot))) warnings.push('há um horário ilegível ou com a saída antes da entrada');
-    if (slots.length === 2 && valid(slots[0]) && valid(slots[1]) && slots[1].start < slots[0].end) warnings.push('os dois períodos se sobrepõem');
+    if (slots.some((slot, i) => i > 0 && valid(slot) && valid(slots[i - 1]) && slot.start < slots[i - 1].end)) warnings.push('os períodos se sobrepõem');
     if (slots.some((slot) => slot.end > 1440)) warnings.push('passa da meia-noite');
-    if (shifts.length > 2 && !row) warnings.push('mais de dois turnos: a folha tem só duas entradas e saídas, e os primeiros foram juntos');
+    if (adjustable && shifts.length > 2 && !row) warnings.push('mais de dois turnos: a folha tem só duas entradas e saídas, e os primeiros foram juntados');
     const expected = config.modo === 'orientado' ? paidTotal : worked;
     if (shifts.length > 0 && slots.every(valid) && minutes !== expected) {
       warnings.push(`a folha soma ${hoursDecimal(minutes)} h e ${config.modo === 'orientado' ? 'as horas pagas são' : 'os turnos somam'} ${hoursDecimal(expected)} h`);
@@ -115,12 +117,18 @@ export function buildTimesheet({ records, params, conversion, month, report, row
   return {
     config,
     days,
+    // Quantas entradas e saídas a folha do mês precisa: duas (o modelo), ou três se algum dia tiver três turnos reais.
+    pairs: Math.max(2, ...days.map((day) => day.slots.length)),
     totalMinutes: days.reduce((total, day) => total + day.minutes, 0),
     extraMinutes: days.reduce((total, day) => total + day.extraMinutes, 0),
     futureDays: days.filter((day) => day.future).length,
     warnings: days.flatMap((day) => day.warnings.map((text) => ({ date: day.date, text }))),
   };
 }
+
+// A regra da hora extra, para a pessoa ler na tela.
+export const extraRuleText = (config) => `Hora extra: nos dias com ${String(config.extraAPartirDe).replace('.', ',')} h ou mais na folha, `
+  + `conta o que passa de ${String(config.jornada).replace('.', ',')} h.`;
 
 // Entradas digitadas ({ start1, end1, start2, end2 }) -> { slots } ou { error }.
 export function parseSlotInputs(input) {

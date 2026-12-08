@@ -39,12 +39,13 @@ Em **Mês > Relatórios**:
    - **Horários reais:** a folha repete o que foi lançado.
    - **Como fui orientado:** cada período dura as horas pagas. Serve para quando a gestão pede assim, porque a folha
      calcula as horas pela entrada e pela saída.
-3. Se precisar, ajuste um dia. O ajuste pode valer para todos os dias com os mesmos horários lançados.
+3. Em **Como fui orientado**, ajuste um dia se precisar. O ajuste pode valer para todos os dias com os mesmos horários
+   lançados. Em **Horários reais**, para mudar um horário, edite o turno.
 4. Escolha o **logo** (PNG ou JPG, até 400 KB), se quiser.
 5. Use **Imprimir ou salvar em PDF** ou **Baixar Excel (.xlsx)**. Os dois são gerados no seu aparelho.
 
-A hora extra conta a partir de 9 h no dia, e é o que passa de 8 h. A folha tem duas entradas e saídas por dia: com três
-turnos, os dois primeiros são juntos.
+A hora extra conta a partir de 9 h no dia, e é o que passa de 8 h. O modelo tem duas entradas e saídas por dia: com três
+turnos, "Horários reais" abre uma terceira coluna, e "Como fui orientado" junta os dois primeiros.
 
 O logo não vem com o app porque o código é público e o logo pertence à instituição. A imagem fica só no navegador em que
 foi escolhida.

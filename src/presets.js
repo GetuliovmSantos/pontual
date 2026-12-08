@@ -7,7 +7,7 @@ export const INITIAL_EFFECTIVE_DATE = 36526;
 const generic = {
   label: 'Anotar horas de trabalho',
   short: 'anotar horas',
-  description: 'Para registrar as horas que você trabalhou, sem cálculo de pagamento.',
+  description: 'Para registrar as horas que você trabalhou. Se informar o valor da hora, o app também estima o bruto.',
   params: {
     valorHora: 0,
     planejamentoPercentual: 0,

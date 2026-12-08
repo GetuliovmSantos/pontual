@@ -53,7 +53,6 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 </cellXfs>
 </styleSheet>`;
 
-const COLUMNS = ['Dia', 'Entrada 01', 'Saída 01', 'Entrada 02', 'Saída 02', 'Horas trabalhadas', 'Hora extra'];
 const round2 = (minutes) => Math.round((minutes / 60) * 100) / 100;
 
 // O logo cabe na célula do topo: cabe em 220 x 70 pixels, sem ampliar.
@@ -73,8 +72,17 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   const last = first + days.length - 1;
   const totalRow = last + 1;
   const signRow = totalRow + 3;
+  // Colunas: A é o dia; depois um par entrada/saída por período; as duas últimas são horas e hora extra.
+  const pairs = Array.from({ length: result.pairs }, (unused, i) => ({ start: columnName(1 + i * 2), end: columnName(2 + i * 2) }));
+  const hoursIndex = 1 + result.pairs * 2;
+  const hours = columnName(hoursIndex);
+  const extra = columnName(hoursIndex + 1);
+  const beforeExtra = columnName(hoursIndex);
+  const beforeHours = columnName(hoursIndex - 1);
+  const titles = ['Dia', ...pairs.flatMap((unused, i) => [`Entrada 0${i + 1}`, `Saída 0${i + 1}`]), 'Horas trabalhadas', 'Hora extra'];
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (unused, i) => columnName(from + i));
   const extraRule = (row) => ({
-    formula: `IF(F${row}>=${config.extraAPartirDe},F${row}-${config.jornada},0)`,
+    formula: `IF(${hours}${row}>=${config.extraAPartirDe},${hours}${row}-${config.jornada},0)`,
   });
 
   const header = [
@@ -88,48 +96,49 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   const rows = [];
   const row = (number, cells, height) => rows.push(`<row r="${number}"${height ? ` ht="${height}" customHeight="1"` : ''}>${cells.join('')}</row>`);
 
-  row(1, [cell('A1', 0, ''), cell('B1', S.title, 'REGISTRO DE FREQ. MANUAL'), ...[2, 3, 4, 5, 6].map((i) => cell(`${columnName(i)}1`, S.title, ''))],
+  row(1, [cell('A1', 0, ''), cell('B1', S.title, 'REGISTRO DE FREQ. MANUAL'), ...range(2, hoursIndex + 1).map((c) => cell(`${c}1`, S.title, ''))],
     logo ? Math.max(30, Math.round(logo.height * 0.75) + 8) : 30);
   row(2, [
     cell('A2', S.block, header.join('\n')),
-    ...[1, 2, 3, 4, 5].map((i) => cell(`${columnName(i)}2`, S.block, '')),
-    cell('G2', S.monthTotal, { formula: `SUM(F${first}:F${last})`, value: round2(result.totalMinutes) }),
+    ...range(1, hoursIndex).map((c) => cell(`${c}2`, S.block, '')),
+    cell(`${extra}2`, S.monthTotal, { formula: `SUM(${hours}${first}:${hours}${last})`, value: round2(result.totalMinutes) }),
   ], 15 * header.length + 6);
-  row(3, COLUMNS.map((name, i) => cell(`${columnName(i)}3`, S.head, name)), 32);
+  row(3, titles.map((name, i) => cell(`${columnName(i)}3`, S.head, name)), 32);
 
   days.forEach((day, index) => {
     const r = first + index;
     const weekend = day.weekday === 0 || day.weekday === 6;
-    const [one, two] = day.slots;
     const time = (slot, edge) => (slot && slot[edge] !== null ? slot[edge] / 1440 : '');
     row(r, [
       cell(`A${r}`, weekend ? S.weekText : S.text, `${WEEKDAYS[day.weekday]}, ${formatDate(day.date)}`),
-      cell(`B${r}`, weekend ? S.weekTime : S.time, time(one, 'start')),
-      cell(`C${r}`, weekend ? S.weekTime : S.time, time(one, 'end')),
-      cell(`D${r}`, weekend ? S.weekTime : S.time, time(two, 'start')),
-      cell(`E${r}`, weekend ? S.weekTime : S.time, time(two, 'end')),
+      ...pairs.flatMap((pair, i) => [
+        cell(`${pair.start}${r}`, weekend ? S.weekTime : S.time, time(day.slots[i], 'start')),
+        cell(`${pair.end}${r}`, weekend ? S.weekTime : S.time, time(day.slots[i], 'end')),
+      ]),
       // ROUND: a soma das frações de dia pode dar 8,9999999 e a hora extra deixaria de contar.
-      cell(`F${r}`, weekend ? S.weekHours : S.hours, { formula: `ROUND(((C${r}-B${r})+(E${r}-D${r}))*24,2)`, value: round2(day.minutes) }),
-      cell(`G${r}`, weekend ? S.weekHours : S.hours, { ...extraRule(r), value: round2(day.extraMinutes) }),
+      cell(`${hours}${r}`, weekend ? S.weekHours : S.hours, {
+        formula: `ROUND((${pairs.map((pair) => `(${pair.end}${r}-${pair.start}${r})`).join('+')})*24,2)`, value: round2(day.minutes),
+      }),
+      cell(`${extra}${r}`, weekend ? S.weekHours : S.hours, { ...extraRule(r), value: round2(day.extraMinutes) }),
     ]);
   });
 
   row(totalRow, [
     cell(`A${totalRow}`, S.totalLabel, 'Total do mês'),
-    ...[1, 2, 3, 4].map((i) => cell(`${columnName(i)}${totalRow}`, S.totalLabel, '')),
-    cell(`F${totalRow}`, S.totalHours, { formula: `SUM(F${first}:F${last})`, value: round2(result.totalMinutes) }),
-    cell(`G${totalRow}`, S.totalHours, { formula: `SUM(G${first}:G${last})`, value: round2(result.extraMinutes) }),
+    ...range(1, hoursIndex - 1).map((c) => cell(`${c}${totalRow}`, S.totalLabel, '')),
+    cell(`${hours}${totalRow}`, S.totalHours, { formula: `SUM(${hours}${first}:${hours}${last})`, value: round2(result.totalMinutes) }),
+    cell(`${extra}${totalRow}`, S.totalHours, { formula: `SUM(${extra}${first}:${extra}${last})`, value: round2(result.extraMinutes) }),
   ]);
   row(signRow, [
     cell(`A${signRow}`, S.sign, 'Assinatura Gestor Imediato'), cell(`B${signRow}`, S.sign, ''),
-    cell(`F${signRow}`, S.sign, config.nome || 'Assinatura do funcionário'), cell(`G${signRow}`, S.sign, ''),
+    cell(`${beforeExtra}${signRow}`, S.sign, config.nome || 'Assinatura do funcionário'), cell(`${extra}${signRow}`, S.sign, ''),
   ]);
 
-  const merges = ['B1:G1', 'A2:F2', `A${totalRow}:E${totalRow}`, `A${signRow}:B${signRow}`, `F${signRow}:G${signRow}`];
+  const merges = [`B1:${extra}1`, `A2:${beforeExtra}2`, `A${totalRow}:${beforeHours}${totalRow}`, `A${signRow}:B${signRow}`, `${beforeExtra}${signRow}:${extra}${signRow}`];
   const xml = '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
     + '<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
-    + '<cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="5" width="11" customWidth="1"/>'
-    + '<col min="6" max="6" width="14" customWidth="1"/><col min="7" max="7" width="22" customWidth="1"/></cols>'
+    + `<cols><col min="1" max="1" width="30" customWidth="1"/><col min="2" max="${hoursIndex}" width="11" customWidth="1"/>`
+    + `<col min="${hoursIndex + 1}" max="${hoursIndex + 1}" width="14" customWidth="1"/><col min="${hoursIndex + 2}" max="${hoursIndex + 2}" width="22" customWidth="1"/></cols>`
     + `<sheetData>${rows.join('')}</sheetData>`
     + `<mergeCells count="${merges.length}">${merges.map((ref) => `<mergeCell ref="${ref}"/>`).join('')}</mergeCells>`
     + '<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/>'

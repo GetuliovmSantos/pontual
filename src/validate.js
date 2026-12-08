@@ -104,7 +104,7 @@ export function validateRecord(input, { records, activities }) {
   if (start === null) errors.push('Informe a entrada no formato HH:MM.');
   if (end === null) errors.push('Informe a saída no formato HH:MM.');
   if (start !== null && end !== null && end <= start) {
-    errors.push('A saída precisa ser depois da entrada, no mesmo dia.');
+    errors.push('A saída precisa ser depois da entrada. Cada turno começa e termina no mesmo dia.');
   }
   if (note.length > MAX_NOTE_LENGTH) errors.push(`A observação passa de ${MAX_NOTE_LENGTH} caracteres.`);
 

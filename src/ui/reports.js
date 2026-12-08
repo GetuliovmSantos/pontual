@@ -1,7 +1,7 @@
 // Mês > Relatórios: folha de frequência do mês, para conferir, ajustar os horários e imprimir ou salvar em PDF.
 import { formatDate, formatTime } from '../validate.js';
 import {
-  MODES, MODE_HELP, buildTimesheet, hoursDecimal,
+  MODES, MODE_HELP, buildTimesheet, extraRuleText, hoursDecimal,
 } from '../timesheet.js';
 import { advanceOnComplete } from './autoadvance.js';
 import { el } from './dom.js';
@@ -91,7 +91,8 @@ function modeSection(ctx, config) {
     el('p', { class: 'soft', id: 'rep-mode-help' }, MODE_HELP[config.modo]),
     config.modo === 'orientado'
       ? el('p', { class: 'hint' }, 'Cada dia pode ser ajustado na folha abaixo. Ao ajustar, dá para usar o mesmo horário em todos os dias que repetem os mesmos turnos.')
-      : el('p', { class: 'hint' }, 'Para a folha seguir a duração das horas pagas, escolha "Como fui orientado".'));
+      : el('p', { class: 'hint' }, 'Para a folha seguir a duração das horas pagas, escolha "Como fui orientado".'),
+    el('p', { class: 'hint' }, extraRuleText(config)));
 }
 
 // ---------- Logo ----------
@@ -199,30 +200,28 @@ function editor(ctx, day) {
     el('div', { class: 'row' },
       el('button', { type: 'submit', id: 'sh-save', disabled: busy }, 'Salvar horários'),
       button('Cancelar', close, { id: 'sh-cancel', disabled: busy }),
-      day.source === 'dia' || day.source === 'modelo'
+      ['dia', 'modelo', 'sobra'].includes(day.source)
         ? button('Voltar ao sugerido', () => {
           requestFocus(`sh-edit-${day.date}`);
           done(settings.controller.removeTimesheetRow({
-            key: day.source === 'dia' ? day.date : day.key,
-            label: day.source === 'dia' ? `em ${shortDate(day.date)}` : `nos dias com ${patternText(day.key)}`,
+            key: day.source === 'modelo' ? day.key : day.date,
+            label: day.source === 'modelo' ? `nos dias com ${patternText(day.key)}` : `em ${shortDate(day.date)}`,
           }));
         }, { id: 'sh-reset', disabled: busy })
         : null));
 }
 
-function dayRows(ctx, day) {
+function dayRows(ctx, day, { pairs, adjustable }) {
   const { ui } = ctx;
   const editing = ui.state.sheetEdit?.date === day.date;
-  const [first, second] = day.slots;
-  const source = { dia: 'ajustado', modelo: 'modelo' }[day.source];
+  const source = { dia: 'ajustado', modelo: 'modelo', sobra: 'ajuste sem turno' }[day.source];
   const weekend = day.weekday === 0 || day.weekday === 6;
   const row = el('tr', { class: ['sheet-day', weekend && 'weekend', day.future && 'future', day.warnings.length > 0 && 'warn'].filter(Boolean).join(' ') },
     el('th', { scope: 'row' }, ...dayCell(day)),
-    el('td', {}, timeText(first, 'start')), el('td', {}, timeText(first, 'end')),
-    el('td', {}, timeText(second, 'start')), el('td', {}, timeText(second, 'end')),
+    ...Array.from({ length: pairs }, (unused, i) => [el('td', {}, timeText(day.slots[i], 'start')), el('td', {}, timeText(day.slots[i], 'end'))]).flat(),
     el('td', { class: 'num' }, day.minutes > 0 ? hoursDecimal(day.minutes) : ''),
     el('td', { class: 'num' }, day.extraMinutes > 0 ? hoursDecimal(day.extraMinutes) : ''),
-    el('td', { class: 'no-print sheet-actions' },
+    !adjustable ? null : el('td', { class: 'no-print sheet-actions' },
       day.shifts > 0 || day.source ? button('Editar', () => {
         const slot = (i, edge) => timeText(day.slots[i], edge);
         requestFocus('sh-start1');
@@ -237,7 +236,10 @@ function sheetArticle(ctx, result) {
   const { config } = result;
   const { state } = ctx.records;
   const logo = ctx.logo.get();
-  const editingDay = result.days.find((day) => day.date === ctx.ui.state.sheetEdit?.date);
+  // Ajuste de horário só existe em "Como fui orientado".
+  const adjustable = config.modo === 'orientado';
+  const columns = { pairs: result.pairs, adjustable };
+  const editingDay = adjustable ? result.days.find((day) => day.date === ctx.ui.state.sheetEdit?.date) : null;
   const line = (label, value) => (value ? el('p', {}, el('strong', {}, `${label}: `), value) : null);
   return el('article', { class: 'sheet', 'aria-label': `Folha de frequência de ${monthLabel(state.month)}` },
     el('header', { class: 'sheet-head' },
@@ -252,14 +254,15 @@ function sheetArticle(ctx, result) {
     editingDay ? editor(ctx, editingDay) : null,
     el('div', { class: 'scroll' }, el('table', { class: 'sheet-table' },
       el('thead', {}, el('tr', {},
-        ...['Dia', 'Entrada 01', 'Saída 01', 'Entrada 02', 'Saída 02', 'Horas trabalhadas', 'Hora extra'].map((name) => el('th', { scope: 'col' }, name)),
-        el('th', { scope: 'col', class: 'no-print' }, el('span', { class: 'sr-only' }, 'Ações')))),
-      el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day))),
+        ...['Dia', ...Array.from({ length: result.pairs }, (unused, i) => [`Entrada 0${i + 1}`, `Saída 0${i + 1}`]).flat(), 'Horas trabalhadas', 'Hora extra']
+          .map((name) => el('th', { scope: 'col' }, name)),
+        adjustable ? el('th', { scope: 'col', class: 'no-print' }, el('span', { class: 'sr-only' }, 'Ações')) : null)),
+      el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day, columns))),
       el('tfoot', {}, el('tr', {},
-        el('th', { scope: 'row', colspan: 5 }, 'Total do mês'),
+        el('th', { scope: 'row', colspan: 1 + result.pairs * 2 }, 'Total do mês'),
         el('td', { class: 'num' }, hoursDecimal(result.totalMinutes)),
         el('td', { class: 'num' }, hoursDecimal(result.extraMinutes)),
-        el('td', { class: 'no-print' }))))),
+        adjustable ? el('td', { class: 'no-print' }) : null)))),
     el('div', { class: 'sheet-sign' },
       el('div', {}, el('span', { class: 'sign-line' }), 'Assinatura Gestor Imediato'),
       el('div', {}, el('span', { class: 'sign-line' }), config.nome || 'Assinatura do funcionário')));

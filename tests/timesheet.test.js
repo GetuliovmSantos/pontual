@@ -87,14 +87,14 @@ test('avisos: soma diferente das horas pagas, períodos que se sobrepõem e hor�
   assert.match(diff.warnings[0], /5,00 h e as horas pagas são 6,00 h/);
   const overlap = day(sheet(records, { rows: [['2026-11-04', '07:00', '12:00', '11:00', '13:00']], report: orientado }), '2026-11-04');
   assert.ok(overlap.warnings.some((text) => /se sobrepõem/.test(text)));
-  const broken = day(sheet(records, { rows: [['2026-11-04', 'abc', '12:00', '', '']] }), '2026-11-04');
+  const broken = day(sheet(records, { rows: [['2026-11-04', 'abc', '12:00', '', '']], report: orientado }), '2026-11-04');
   assert.ok(broken.warnings.some((text) => /ilegível/.test(text)));
   assert.equal(broken.minutes, 0);
 });
 
 test('horários digitados à mão na planilha como fração do dia também valem', () => {
   const records = [shift('2026-11-04', 'Manhã', 'Extra', '08:00', '12:00')];
-  const d = day(sheet(records, { rows: [['2026-11-04', 0.3333333333333333, 0.5, '', '']] }), '2026-11-04');
+  const d = day(sheet(records, { rows: [['2026-11-04', 0.3333333333333333, 0.5, '', '']], report: { modo: 'orientado' } }), '2026-11-04');
   assert.deepEqual(hhmm(d.slots), [[480, 720]]);
 });
 
@@ -146,4 +146,32 @@ test('abas Relatórios e Folha: gravar, trocar e apagar linhas', () => {
   sheetRows = setTimesheetRow(sheetRows, '2026-11-04', [{ start: 481, end: 720 }]);
   assert.deepEqual(sheetRows, [['2026-11-04', '08:01', '12:00', '', ''], ['07:10-12:30', '06:30', '12:30', '', '']]);
   assert.deepEqual(removeTimesheetRow(sheetRows, '2026-11-04'), [['07:10-12:30', '06:30', '12:30', '', '']]);
+});
+
+test('horários reais com três turnos: três pares verdadeiros, sem juntar nada', () => {
+  const records = [
+    shift('2026-11-10', 'Manhã', 'Extra', '07:10', '12:30'),
+    shift('2026-11-10', 'Tarde', 'Extra', '13:30', '17:30'),
+    shift('2026-11-10', 'Noite', 'Extra', '18:45', '21:45'),
+    shift('2026-11-11', 'Manhã', 'Extra', '08:00', '12:00'),
+  ];
+  const result = sheet(records);
+  assert.equal(result.pairs, 3);
+  assert.deepEqual(hhmm(day(result, '2026-11-10').slots), [[430, 750], [810, 1050], [1125, 1305]]);
+  assert.equal(day(result, '2026-11-10').minutes, 320 + 240 + 180);
+  assert.deepEqual(day(result, '2026-11-10').warnings, []);
+  assert.equal(sheet(records.slice(3)).pairs, 2, 'sem três turnos, a folha segue o modelo');
+  assert.equal(sheet(records, { report: { modo: 'orientado' } }).pairs, 2, 'orientado continua com dois pares');
+});
+
+test('ajuste só vale em "como fui orientado"; sem turno no dia, ele não entra e vira aviso', () => {
+  const records = [shift('2026-11-04', 'Manhã', 'Extra', '08:00', '12:00')];
+  const rows = [['2026-11-04', '07:00', '13:00', '', ''], ['2026-11-05', '08:00', '12:00', '', '']];
+  const real = sheet(records, { rows });
+  assert.deepEqual([day(real, '2026-11-04').source, real.totalMinutes], ['sugerido', 240]);
+  const oriented = sheet(records, { rows, report: { modo: 'orientado' } });
+  assert.equal(day(oriented, '2026-11-04').source, 'dia');
+  assert.deepEqual([day(oriented, '2026-11-05').source, day(oriented, '2026-11-05').minutes], ['sobra', 0]);
+  assert.match(day(oriented, '2026-11-05').warnings[0], /não tem turno lançado/);
+  assert.equal(oriented.totalMinutes, 360);
 });

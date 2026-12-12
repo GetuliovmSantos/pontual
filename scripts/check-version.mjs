@@ -19,7 +19,7 @@ export function checkVersion({ changedFiles, baseConfig, currentConfig }) {
     return {
       ok: false,
       message: `O app mudou (${touched.length} arquivo(s), por exemplo ${touched[0]}), mas a versão continua ${current}.\n`
-        + 'Suba APP_VERSION e APP_UPDATED em src/config.js e a "version" do package.json (ex.: 0.1.0-beta.2), '
+        + 'Suba APP_VERSION e APP_UPDATED em src/config.js e a "version" do package.json (ex.: 0.3.0-beta.2), '
         + 'para o rodapé do app mostrar que a tela é a nova.',
     };
   }

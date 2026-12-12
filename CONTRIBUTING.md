@@ -25,7 +25,9 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
 
 ## Pull Requests
 
-- Use o template. O CI precisa estar verde para o merge.
+- Use o template, inclusive a seção "Não conferido": diga o que ficou de fora ou não foi testado de verdade. "Não consegui
+  conferir" é uma resposta válida; esconder a lacuna não é.
+- O CI precisa estar verde para o merge.
 - Merge por **squash**, com título no padrão Conventional Commits.
 - PR empilhado (um sobre o outro): faça o merge do de baixo, aponte o de cima para a `main`, junte a `main` na branch e
   confira o `CHANGELOG.md` antes do merge, porque a junção pode repetir entradas.
@@ -36,13 +38,22 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
   (`X.Y.Z-beta.N` até a release): `APP_VERSION` e `APP_UPDATED` em `src/config.js` e a `version` do `package.json`. O
   rodapé do app mostra "vX · atualizado em dd/mm/aaaa", e o CI (`scripts/check-version.mjs`) reprova o PR que esquecer.
   Mudança só em docs, testes ou CI não precisa.
-- `MAJOR.MINOR.PATCH`, começando em `0.1.0`. PATCH: correções. MINOR: funcionalidades compatíveis.
+- `MAJOR.MINOR.PATCH`, ainda na série `0.x`. PATCH: correções. MINOR: funcionalidades compatíveis.
   MAJOR: mudança de esquema que exige migração da planilha do usuário. Antes da `1.0.0`, uma mudança de esquema com
   migração automática sobe a MINOR (como a `0.2.0`).
 - A cada release: tire o sufixo `-beta.N` de `APP_VERSION` e do `package.json`, mova "Não lançado" do `CHANGELOG.md` para
   `## [X.Y.Z] - data` (`tests/release.test.js` confere), crie a tag anotada `vX.Y.Z` na `main` e uma Release no GitHub com as notas.
 - `schemaVersion` é independente de `APP_VERSION`: só muda quando a estrutura da planilha muda, e
   toda mudança precisa de migração automática testada.
+- Defeito achado depois de lançar: não retire a versão. Publique a correção logo e, se der, acrescente "problema conhecido" e
+  o contorno nas notas da Release antiga.
+
+## Travas
+
+As regras inegociáveis têm teste (`tests/travas.test.js` e `tests/workflows.test.js`): só endereços do Google no código e no
+CSP, escopo OAuth só `drive.file`, token fora do armazenamento do navegador, sem `innerHTML`, nenhum arquivo de planilha ou
+chave versionado, actions por SHA. Se um deles falhar, corrija o código. Só mude a regra de propósito, explicando a
+decisão no PR. Regra nova que só existe na memória das pessoas é candidata a virar uma trava.
 
 ## Mudar a estrutura da planilha
 
@@ -56,6 +67,7 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
 - Todo botão precisa de `id` estável: a tela é redesenhada e o foco volta pelo `id`.
 - Mensagens usam `notice()` ou `data-announce`, nunca `role="status"`.
 - Confira em 360 px de largura: nenhuma tela deve rolar para o lado.
+- Confira também o que sai impresso (PDF) e o arquivo do Excel abrindo de verdade, não só a tela.
 
 ## Publicação
 

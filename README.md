@@ -117,7 +117,8 @@ python -m http.server 5500 --bind 127.0.0.1
 
 ## Testes
 
-Requer Node.js 22 ou mais recente. Não há dependências para instalar.
+Requer Node.js 22 ou mais recente. Não há dependências para instalar. Além dos testes de cálculo e de interface, há
+"travas" que reprovam o que quebra as regras de privacidade (`tests/travas.test.js`).
 
 ```bash
 npm test
@@ -140,9 +141,9 @@ e a planilha guarda só os dados brutos:
 
 A folha em Excel é montada no navegador (`src/xlsx.js`), sem biblioteca.
 
-## Contribuindo
+## Contribuindo e segurança
 
-Veja [CONTRIBUTING.md](CONTRIBUTING.md).
+Veja [CONTRIBUTING.md](CONTRIBUTING.md). Para relatar uma falha de segurança, veja [SECURITY.md](SECURITY.md).
 
 ## Licença
 

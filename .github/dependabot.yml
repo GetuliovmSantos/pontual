@@ -1,0 +1,11 @@
+# O Pontual não tem dependências de código (só `npm test`, que usa o Node). O que muda de versão são as actions do
+# GitHub usadas no CI e no deploy, que estão fixadas por SHA: o Dependabot abre o PR com a versão nova.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(ci)"

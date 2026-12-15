@@ -198,3 +198,31 @@ test('gravar ou apagar o ajuste de uma data troca as chaves antigas da mesma dat
   assert.deepEqual(rows.map((r) => r[0]).sort(), ['2026-11-04@07:10-12:30+13:00-17:00', '2026-11-05']);
   assert.deepEqual(removeTimesheetRow(rows, '2026-11-04').map((r) => r[0]), ['2026-11-05']);
 });
+
+test('período livre cruza o mês: um dia por linha, só os turnos do intervalo, extra dia a dia', () => {
+  const records = [
+    shift('2026-10-20', 'Manhã', 'Sala', '07:10', '12:30'), // fora
+    shift('2026-10-21', 'Manhã', 'Sala', '07:10', '12:30'),
+    shift('2026-11-15', 'Tarde', 'Sala', '13:00', '17:00'),
+    shift('2026-11-16', 'Manhã', 'Sala', '07:10', '12:30'), // fora
+  ];
+  const result = sheet(records, { month: undefined, from: '2026-10-21', to: '2026-11-15' });
+  assert.equal(result.days.length, 26);
+  assert.equal(result.days[0].date, '2026-10-21');
+  assert.equal(result.days.at(-1).date, '2026-11-15');
+  assert.equal(result.days.filter((d) => d.shifts > 0).length, 2);
+  assert.deepEqual(result.period, { from: '2026-10-21', to: '2026-11-15', wholeMonth: false });
+});
+
+test('período de um dia e período do mês inteiro marcam wholeMonth', () => {
+  assert.equal(sheet([], { month: undefined, from: '2026-11-04', to: '2026-11-04' }).days.length, 1);
+  assert.equal(sheet([]).period.wholeMonth, true);
+  assert.equal(sheet([], { month: undefined, from: '2026-11-01', to: '2026-11-30' }).period.wholeMonth, true);
+  assert.equal(sheet([], { month: undefined, from: '2026-11-01', to: '2026-11-29' }).period.wholeMonth, false);
+});
+
+test('período atravessa o ano', () => {
+  const result = sheet([shift('2027-01-02', 'Manhã', 'Sala', '07:10', '12:30')], { month: undefined, from: '2026-12-28', to: '2027-01-03' });
+  assert.equal(result.days.length, 7);
+  assert.equal(result.days.filter((d) => d.shifts > 0).length, 1);
+});

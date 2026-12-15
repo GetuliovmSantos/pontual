@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- Folha de frequência por período livre: escolha "De" e "Até" (por exemplo, 21/10 a 15/11, até 62 dias) em Mês >
+  Relatórios, com atalhos de mês inteiro e quinzenas. O cabeçalho mostra "Período", o total vira "Total do período" e o
+  arquivo do Excel leva as datas no nome. A conta (horas pagas, hora extra por dia) é a mesma do mês.
+
 ## [0.2.1] - 2026-12-15
 
 Confirmação antes de salvar e correções de uso.

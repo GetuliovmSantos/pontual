@@ -1,7 +1,7 @@
 // Folha de frequência do mês (funções puras, sem rede e sem DOM).
 // Datas são "aaaa-mm-dd"; horários e durações são minutos. Os horários da folha podem diferir dos lançados:
 // quem escolhe o modo "orientado" fecha cada entrada e saída com as horas pagas, como a gestão pediu.
-import { withPaidMinutes } from './calc.js';
+import { addDays, withPaidMinutes } from './calc.js';
 import { formatTime, parseTime } from './validate.js';
 
 export const MODES = Object.freeze([
@@ -80,14 +80,26 @@ export const hoursDecimal = (minutes) => (minutes / 60).toLocaleString('pt-BR', 
 
 // "rows": linhas da aba Folha ([chave, entrada 1, saída 1, entrada 2, saída 2]), usadas só em "Como fui orientado".
 // Vale o ajuste do dia; sem ele, o modelo dos mesmos horários; sem os dois, a sugestão. Em "Horários reais" não há ajuste.
-export function buildTimesheet({ records, params, conversion, month, report, rows = [], today = '0000-00-00' }) {
+// Maior período da folha: acima disso o PDF e o Excel ficam longos demais para conferir.
+export const MAX_SHEET_DAYS = 62;
+
+const monthEnd = (month) => {
+  const [year, number] = month.split('-').map(Number);
+  return `${month}-${pad(new Date(Date.UTC(year, number, 0)).getUTCDate())}`;
+};
+
+// O período é "from" a "to" (datas aaaa-mm-dd); sem eles, o mês inteiro de "month" (aaaa-mm).
+export function buildTimesheet({ records, params, conversion, month, from, to, report, rows = [], today = '0000-00-00' }) {
   const config = reportConfig(report);
-  const [year, monthNumber] = month.split('-').map(Number);
-  const paid = withPaidMinutes(records.filter((r) => r.date.startsWith(month)), params, conversion);
+  const start = from ?? `${month}-01`;
+  const end = to ?? monthEnd(month);
+  const paid = withPaidMinutes(records.filter((r) => r.date >= start && r.date <= end), params, conversion);
   const stored = new Map(rows.filter((row) => String(row[0] ?? '') !== '').map((row) => [String(row[0]), row]));
 
-  const days = Array.from({ length: new Date(Date.UTC(year, monthNumber, 0)).getUTCDate() }, (unused, index) => {
-    const date = `${month}-${pad(index + 1)}`;
+  const dates = [];
+  for (let date = start; date <= end; date = addDays(date, 1)) dates.push(date);
+
+  const days = dates.map((date) => {
     const shifts = paid.filter((r) => r.date === date).sort((a, b) => a.start - b.start);
     const key = shifts.length ? patternKey(shifts) : null;
     const adjustable = config.modo === 'orientado';
@@ -129,6 +141,7 @@ export function buildTimesheet({ records, params, conversion, month, report, row
 
   return {
     config,
+    period: { from: start, to: end, wholeMonth: start.endsWith('-01') && end === monthEnd(start.slice(0, 7)) },
     days,
     // Quantas entradas e saídas a folha do mês precisa: duas (o modelo), ou três se algum dia tiver três turnos reais.
     pairs: Math.max(2, ...days.map((day) => day.slots.length)),

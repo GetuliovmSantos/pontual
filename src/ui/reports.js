@@ -246,7 +246,7 @@ const periodTitle = (period) => (period.wholeMonth ? monthLabel(period.from.slic
 
 function periodBox(ctx, result, error) {
   const { ui, records, today } = ctx;
-  const shown = error ? { from: ui.state.sheetFrom ?? '', to: ui.state.sheetTo ?? '' } : result.period;
+  const shown = error ? { sheetFrom: ui.state.sheetFrom ?? '', sheetTo: ui.state.sheetTo ?? '' } : { sheetFrom: result.period.from, sheetTo: result.period.to };
   const pick = (patch, id) => { requestFocus(id); ui.set(patch); };
   const date = (id, label, key, other) => field(id, label, el('input', {
     id, type: 'date', value: shown[key],

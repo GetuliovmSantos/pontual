@@ -7,6 +7,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.2.1] - 2026-12-15
+
+Confirmação antes de salvar e correções de uso.
+
 ### Adicionado
 - Antes de salvar, o app pergunta quando algo parece erro: data longe de hoje ou de outro ano, turno marcado que não combina
   com o horário (ex.: Tarde às 07:10, o que pode mudar o pagamento) e turno ou dia de 12 h ou mais. Um segundo toque em

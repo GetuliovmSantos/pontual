@@ -40,7 +40,13 @@ export function reportConfig(report = {}) {
 // Os horários lançados no dia, como chave de "modelo": serve para os dias que repetem o mesmo conjunto de turnos.
 export const patternKey = (shifts) => shifts.map((s) => `${formatTime(s.start)}-${formatTime(s.end)}`).join('+');
 
-const isDateKey = (key) => /^\d{4}-\d{2}-\d{2}$/.test(key);
+// A chave de um ajuste do dia é a data, com os turnos lançados naquele momento ("2026-12-03@07:10-12:30+13:00-17:00"): se os
+// turnos mudarem depois, o ajuste fica "desatualizado" em vez de valer para outra coisa. Chaves só com a data (antigas) valem sempre.
+const isDateKey = (key) => /^\d{4}-\d{2}-\d{2}(@.*)?$/.test(key);
+const datePart = (key) => key.split('@')[0];
+
+// "07:10-12:30+18:00-21:00" -> "07:10 a 12:30 e 18:00 a 21:00".
+export const patternText = (key) => key.split('+').map((part) => part.replace('-', ' a ')).join(' e ');
 
 // Célula de horário: texto "HH:MM" (como o app grava) ou fração do dia (digitada à mão na planilha).
 function toMinutes(cell) {
@@ -85,16 +91,23 @@ export function buildTimesheet({ records, params, conversion, month, report, row
     const shifts = paid.filter((r) => r.date === date).sort((a, b) => a.start - b.start);
     const key = shifts.length ? patternKey(shifts) : null;
     const adjustable = config.modo === 'orientado';
-    const own = adjustable ? stored.get(date) ?? null : null;
+    const exact = adjustable && key ? stored.get(`${date}@${key}`) ?? null : null;
+    const legacy = adjustable ? stored.get(date) ?? null : null;
+    const staleKey = adjustable && !exact && !legacy ? [...stored.keys()].find((k) => k.startsWith(`${date}@`)) ?? null : null;
+    const own = exact ?? legacy;
     const model = adjustable && key ? stored.get(key) ?? null : null;
-    // Ajuste que sobrou de um dia cujos turnos foram excluídos: não entra na folha.
-    const leftover = own !== null && shifts.length === 0;
-    const row = leftover ? null : own ?? model;
-    const source = leftover ? 'sobra' : own ? 'dia' : model ? 'modelo' : shifts.length ? 'sugerido' : null;
+    // Ajuste que não vale mais: o dia ficou sem turno, ou os turnos mudaram depois dele. Não entra na folha.
+    const leftover = (own !== null || staleKey !== null) && shifts.length === 0;
+    const outdated = staleKey !== null && shifts.length > 0;
+    const row = leftover || outdated ? null : own ?? model;
+    const source = leftover ? 'sobra' : outdated ? 'desatualizado' : own ? 'dia' : model ? 'modelo' : shifts.length ? 'sugerido' : null;
     const slots = row ? slotsFromRow(row) : suggestSlots(shifts, config.modo);
 
     const warnings = [];
     if (leftover) warnings.push('há um ajuste guardado, mas o dia não tem turno lançado: ele não entra na folha');
+    if (outdated) {
+      warnings.push(`os turnos mudaram depois do ajuste (antes ${patternText(staleKey.slice(date.length + 1))}, agora ${patternText(key)}): o ajuste não entra na folha`);
+    }
     const worked = shifts.reduce((total, shift) => total + shift.end - shift.start, 0);
     const paidTotal = shifts.reduce((total, shift) => total + shift.paid, 0);
     const minutes = sum(slots);
@@ -165,10 +178,14 @@ export function setReportKeys(rows, patch) {
 }
 
 export function setTimesheetRow(rows, key, slots) {
-  const next = rows.filter((row) => String(row[0] ?? '') !== '' && String(row[0]) !== key);
+  // Um dia tem um ajuste só: ao gravar, saem as chaves antigas da mesma data (só a data, ou com outros turnos).
+  const same = (k) => (isDateKey(key) && isDateKey(k) ? datePart(k) === datePart(key) : k === key);
+  const next = rows.filter((row) => String(row[0] ?? '') !== '' && !same(String(row[0])));
   next.push([key, ...slotsToCells(slots)]);
   // Datas primeiro, depois os modelos: a planilha fica legível para quem abrir.
   return next.sort((a, b) => (isDateKey(String(a[0])) === isDateKey(String(b[0])) ? String(a[0]).localeCompare(String(b[0])) : isDateKey(String(a[0])) ? -1 : 1));
 }
 
-export const removeTimesheetRow = (rows, key) => rows.filter((row) => String(row[0] ?? '') !== '' && String(row[0]) !== key);
+// Para uma data, apaga o ajuste do dia seja qual for a chave (só a data, ou com os turnos).
+export const removeTimesheetRow = (rows, key) => rows.filter((row) => String(row[0] ?? '') !== ''
+  && (isDateKey(key) && isDateKey(String(row[0])) ? datePart(String(row[0])) !== datePart(key) : String(row[0]) !== key));

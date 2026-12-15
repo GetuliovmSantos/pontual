@@ -46,8 +46,10 @@ export function parseShiftTimes(input) {
   }
   return { patch };
 }
-// Acima disto o turno provavelmente tem erro de digitação (turnos normais não geram aviso).
+// A partir disto (um turno ou o dia todo) o app pede confirmação antes de salvar: provável erro de digitação.
 export const LONG_SHIFT_MINUTES = 12 * 60;
+// Data a mais que isto de hoje (ou em outro ano) também pede confirmação.
+export const FAR_DATE_DAYS = 45;
 
 export function formatDuration(minutes) {
   const rounded = Math.round(minutes);
@@ -84,6 +86,34 @@ export function suggestShift(startMinutes) {
   return startMinutes < 18 * 60 ? SHIFTS[1] : SHIFTS[2];
 }
 
+const DAY_MS = 86400000;
+
+// Coisas que parecem erro, mas a pessoa pode ter feito de propósito: o app pergunta antes de salvar, não bloqueia.
+// input: { id, date, shift, start: "HH:MM", end: "HH:MM" }; records: o que já está na planilha; today: "aaaa-mm-dd".
+export function confirmChecks(input, records, today) {
+  const items = [];
+  const start = parseTime(input.start);
+  const end = parseTime(input.end);
+  if (isValidDate(input.date) && isValidDate(today)) {
+    const apart = Math.abs(Date.parse(`${input.date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY_MS;
+    if (input.date.slice(0, 4) !== today.slice(0, 4) || apart > FAR_DATE_DAYS) {
+      items.push(`A data ${formatDate(input.date)} está longe de hoje (${formatDate(today)}).`);
+    }
+  }
+  if (start === null || end === null) return items;
+  const guess = suggestShift(start);
+  if (SHIFTS.includes(input.shift) && guess !== input.shift) {
+    items.push(`${formatTime(start)} parece turno ${guess}, mas o turno marcado é ${input.shift}. O turno pode mudar o pagamento.`);
+  }
+  if (end - start >= LONG_SHIFT_MINUTES) {
+    items.push(`Este turno tem ${formatDuration(end - start)}.`);
+  } else {
+    const others = records.filter((r) => r.date === input.date && r.id !== input.id).reduce((sum, r) => sum + (r.end - r.start), 0);
+    if (others + end - start >= LONG_SHIFT_MINUTES) items.push(`Com este turno, o dia passa a ter ${formatDuration(others + end - start)}.`);
+  }
+  return items;
+}
+
 // input: { id, date, shift, activity, start: "HH:MM", end: "HH:MM", note }
 export function validateRecord(input, { records, activities }) {
   const errors = [];
@@ -115,9 +145,10 @@ export function validateRecord(input, { records, activities }) {
     }
     const clash = sameDay.find((r) => start < r.end && end > r.start);
     if (clash) {
-      errors.push(`O horário se sobrepõe ao registro de ${formatTime(clash.start)} a ${formatTime(clash.end)}.`);
+      errors.push(`O horário se sobrepõe ao registro de ${formatTime(clash.start)} a ${formatTime(clash.end)} (${clash.shift}). `
+        + `Comece às ${formatTime(clash.end)} ou depois, ou termine até ${formatTime(clash.start)}.`);
     }
-    if (end - start > LONG_SHIFT_MINUTES) warnings.push(`Este turno tem ${formatDuration(end - start)}. Confira os horários.`);
+    if (end - start >= LONG_SHIFT_MINUTES) warnings.push(`Este turno tem ${formatDuration(end - start)}. Confira os horários.`);
   }
 
   const record = errors.length ? null : {

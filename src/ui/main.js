@@ -105,7 +105,7 @@ periodStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 window.addEventListener('hashchange', () => {
   Object.assign(settingsStore.get(), { message: '', errors: [] });
   Object.assign(periodStore.get(), { message: '' });
-  Object.assign(recordsStore.get(), { message: '' });
+  Object.assign(recordsStore.get(), { message: '', undo: null });
   uiStore.get().shiftDraft = null;
   routeStore.set(parseRoute(window.location.hash));
 });

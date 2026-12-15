@@ -1,7 +1,7 @@
 // Aba Ajustes: planilha, atividades, parâmetros, conversão de aula, aparência e conta.
 import { conversionAt, paramsAt } from '../calc.js';
 import { PRESETS } from '../presets.js';
-import { ACTIVITY_TYPES, PARAM_FIELDS, formatParam, paramHistory } from '../settings.js';
+import { ACTIVITY_TYPES, PARAM_FIELDS, countNote, formatParam, paramHistory } from '../settings.js';
 import { SHIFTS, formatDate, formatTime, shiftTimes } from '../validate.js';
 import { advanceOnComplete } from './autoadvance.js';
 import { typeLabel } from './format.js';
@@ -170,6 +170,70 @@ function activitiesTab(ctx) {
       field('a-type', 'Tipo', el('select', { id: 'a-type', name: 'type' }, ...ACTIVITY_TYPES.map((type) => el('option', { value: type }, typeLabel(type))))),
       el('button', { type: 'submit', id: 'a-add' }, 'Adicionar'))),
     el('p', { class: 'hint' }, 'O nome não pode ser trocado depois, porque os turnos já lançados usam o nome. Para "trocar", desative a atividade e crie outra.'),
+  ];
+}
+
+// ---------- Turmas ----------
+
+const blankClass = () => ({ original: null, name: '', course: '', unit: '', code: '' });
+
+function classesTab(ctx) {
+  if (!loaded(ctx)) return waiting();
+  const { controller, state: settings } = ctx.settings;
+  const { ui } = ctx;
+  const busy = settings.status === 'saving';
+  const classes = ctx.records.state.classes;
+  const { records } = ctx.records.state;
+  const draft = ui.state.classDraft ?? ui.quiet({ classDraft: blankClass() }).classDraft;
+  const ask = ui.state.classAsk;
+  const finish = (promise) => promise.then(() => {
+    if (!ctx.settings.state.failure && !ctx.settings.state.errors?.length) ui.set({ classDraft: null, classAsk: null });
+  });
+  const text = (id, key, label, help, extra = {}) => field(id, label, el('input', {
+    id, type: 'text', value: draft[key], maxlength: 80, autocomplete: 'off', onInput: (e) => { draft[key] = e.target.value; }, ...extra,
+  }), help);
+  return [
+    ...feedback(ctx),
+    el('p', { class: 'soft' }, 'Turma é o texto do campo "Turma ou local" dos turnos. Cadastre o curso e a unidade curricular de cada turma: o relatório de horas em sala usa esses dados.'),
+    classes.length === 0 ? el('p', {}, 'Nenhuma turma cadastrada.') : el('ul', { class: 'records' },
+      ...classes.map((item, index) => {
+        const used = countNote(records, item.name);
+        return el('li', { class: 'record' },
+          el('strong', {}, item.name),
+          el('div', {}, `${item.course} · ${item.unit}${item.code ? ` · ID ${item.code}` : ''}`),
+          el('div', { class: 'soft' }, `${used} turno${used === 1 ? '' : 's'} lançado${used === 1 ? '' : 's'}`),
+          el('div', { class: 'actions' },
+            button('Editar', () => {
+              requestFocus('t-name');
+              ui.set({ classDraft: { original: item.name, name: item.name, course: item.course, unit: item.unit, code: item.code }, classAsk: null });
+            }, { id: `cls-edit-${index}`, disabled: busy, 'aria-label': `Editar a turma ${item.name}` }),
+            button('Remover do cadastro', () => finish(controller.removeClass({ name: item.name })),
+              { id: `cls-del-${index}`, disabled: busy, 'aria-label': `Remover a turma ${item.name} do cadastro` })));
+      })),
+    ask && notice('warning', `Trocar também o nome nos ${ask.count} turno${ask.count === 1 ? '' : 's'} que usam "${ask.input.original}"?`,
+      el('div', { class: 'row' },
+        button('Trocar nos turnos', () => finish(controller.saveClass({ ...ask.input, renameRecords: true })), { id: 't-ask-yes', disabled: busy }),
+        button('Só no cadastro', () => finish(controller.saveClass({ ...ask.input, renameRecords: false })), { id: 't-ask-no', disabled: busy }),
+        button('Cancelar', () => { requestFocus('t-name'); ui.set({ classAsk: null }); }, { id: 't-ask-cancel' }))),
+    el('form', {
+      novalidate: true,
+      onSubmit: (event) => {
+        event.preventDefault();
+        const input = { ...draft };
+        const renamed = input.original !== null && input.original.trim() !== input.name.trim();
+        const count = renamed ? countNote(records, input.original) : 0;
+        if (count > 0) { requestFocus('t-ask-yes'); ui.set({ classAsk: { input, count } }); return; }
+        finish(controller.saveClass(input));
+      },
+    }, el('fieldset', { disabled: busy },
+      el('legend', {}, draft.original === null ? 'Nova turma' : `Editando "${draft.original}"`),
+      text('t-name', 'name', 'Nome da turma', 'O mesmo texto que você digita em "Turma ou local".'),
+      text('t-course', 'course', 'Curso'),
+      text('t-unit', 'unit', 'Unidade curricular'),
+      text('t-code', 'code', 'ID da turma (opcional)'),
+      el('div', { class: 'row' },
+        el('button', { type: 'submit', id: 't-save' }, draft.original === null ? 'Adicionar' : 'Salvar turma'),
+        draft.original === null ? null : button('Cancelar edição', () => { requestFocus('t-name'); ui.set({ classDraft: null, classAsk: null }); }, { id: 't-cancel' })))),
   ];
 }
 
@@ -386,6 +450,7 @@ function accountTab(ctx) {
 const TABS = [
   { id: 'planilha', label: 'Planilha', view: sheetTab },
   { id: 'atividades', label: 'Atividades', view: activitiesTab },
+  { id: 'turmas', label: 'Turmas', view: classesTab },
   { id: 'parametros', label: 'Parâmetros', view: paramsTab },
   { id: 'conversao', label: 'Conversão', view: conversionTab },
   { id: 'aparencia', label: 'Aparência', view: appearanceTab },

@@ -86,3 +86,19 @@ test('falha de rede mantém o digitado em "failure" e permite repetir após reco
   assert.equal(store.get().failure, null);
   assert.equal(tabs.params.length, 2);
 });
+
+test('turma: salvar com troca de nome nos turnos chama renameNote e confirma a contagem', async () => {
+  const { settings, store, tabs } = setup();
+  tabs.classes = [['T1', 'C', 'U', '']];
+  const renames = [];
+  const sheets = { updateConfig: async (id, key, t) => { tabs[key] = t(tabs[key]); }, renameNote: async (id, from, to) => { renames.push([from, to]); return 3; } };
+  const again = (await import('../src/settingsctl.js')).createSettings({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} }, sheets, store, sheetId: () => 'x', records: { load: async () => {} },
+  });
+  await again.saveClass({ original: 'T1', name: 'T1 nova', course: 'C', unit: 'U', code: '', renameRecords: true });
+  assert.deepEqual(tabs.classes, [['T1 nova', 'C', 'U', '']]);
+  assert.deepEqual(renames, [['T1', 'T1 nova']]);
+  assert.match(store.get().message, /nome trocado em 3 turnos/);
+  await again.saveClass({ original: 'T1 nova', name: 'T1 outra', course: 'C', unit: 'U', code: '', renameRecords: false });
+  assert.equal(renames.length, 1, 'sem a troca, os turnos não são tocados');
+});

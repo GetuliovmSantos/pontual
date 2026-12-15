@@ -7,6 +7,7 @@ const FAILURE_TEXT = {
   save: 'Não foi possível confirmar o salvamento. Toque em "Tentar de novo": se o turno já estiver salvo, ele não será repetido.',
   remove: 'Não foi possível confirmar a exclusão.',
   undoRemove: 'Não foi possível desfazer a exclusão.',
+  renameNotes: 'Não foi possível trocar o nome nos outros turnos.',
 };
 
 // Turmas ou locais já anotados, do mais recente para o mais antigo, sem repetir. A referência automática de período
@@ -80,7 +81,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       seenDay = today();
       store.set({
         status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
-        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, confirm: null, undo: null,
+        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, confirm: null, undo: null, renameAsk: null,
       });
       return controller.load();
     },
@@ -220,7 +221,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return perform('saving', { name: 'save' }, gate, async () => {
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
         const data = await sheets.load(spreadsheetId);
-        const { errors, record } = validateRecord(input, data); const warnings = []; // avisos de turno longo viram a confirmação (confirmChecks)
+        const { errors, record } = validateRecord(input, data);
         if (errors.length) {
           store.set({ ...data, errors, status: 'idle', confirm: null });
           return;
@@ -234,6 +235,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
           return;
         }
         asked = null;
+        const before = isNew ? null : data.records.find((r) => r.id === record.id);
         const saved = { ...record, updatedAt: now() };
         await sheets.save(spreadsheetId, saved, { isNew });
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
@@ -241,8 +243,14 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia. O Mês passa a mostrar o mês do
         // turno salvo, para ele não "sumir" quando a data é de outro mês.
         const when = `${formatDate(saved.date)}, ${formatTime(saved.start)} a ${formatTime(saved.end)}`;
+        // Mudou o nome da turma de um turno que já existia: pergunta se troca nos outros turnos com o nome antigo.
+        const oldNote = String(before?.note ?? '').trim();
+        const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === b.toLowerCase();
+        const others = oldNote && !/^Período \d/.test(oldNote) && !sameNote(saved.note, oldNote)
+          ? records.filter((r) => sameNote(r.note, oldNote)).length : 0;
         resetForm(saved.date, {
-          warnings, message: `Salvo na planilha: ${when}.`, status: 'idle', confirm: null, undo: null, month: saved.date.slice(0, 7),
+          renameAsk: others > 0 ? { from: oldNote, to: saved.note, count: others } : null,
+          warnings: [], message: `Salvo na planilha: ${when}.`, status: 'idle', confirm: null, undo: null, month: saved.date.slice(0, 7),
         });
       });
     },
@@ -259,6 +267,22 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         if (store.get().editingId === recordId) resetForm(store.get().date, patch);
         else store.set(patch);
       });
+    },
+
+    // Troca o nome da turma nos outros turnos que tinham o nome antigo (depois de editar um turno).
+    renameNotes(pendingGate) {
+      const { renameAsk } = store.get();
+      if (isBusy() || !renameAsk) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform('saving', { name: 'renameNotes' }, gate, async () => {
+        const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
+        const data = await sheets.load(spreadsheetId);
+        store.set({ ...data, renameAsk: null, message: `Nome trocado em ${changed} turno${changed === 1 ? '' : 's'}.`, status: 'idle' });
+      });
+    },
+
+    dismissRename() {
+      store.set({ renameAsk: null });
     },
 
     // Devolve à planilha o registro que acabou de ser excluído (mesmo ID, mesmos dados).

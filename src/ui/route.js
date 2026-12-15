@@ -2,7 +2,7 @@
 export const TABS = Object.freeze({
   mes: { label: 'Mês', subs: ['calendario', 'lista', 'grade', 'conferencias', 'consulta', 'relatorios'] },
   hoje: { label: 'Hoje', subs: ['turno', 'periodo'] },
-  ajustes: { label: 'Ajustes', subs: ['planilha', 'atividades', 'parametros', 'conversao', 'aparencia', 'conta'] },
+  ajustes: { label: 'Ajustes', subs: ['planilha', 'atividades', 'turmas', 'parametros', 'conversao', 'aparencia', 'conta'] },
 });
 
 // O calendário é a visão padrão do mês; a grade só é oferecida em tela larga, mas a rota dela sempre vale.

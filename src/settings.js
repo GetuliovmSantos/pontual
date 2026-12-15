@@ -137,6 +137,39 @@ export function setActivityActive(rows, name, active) {
   return rows.map((row) => (row[0] === name ? [row[0], row[1], active ? 'Sim' : 'Não'] : [...row]));
 }
 
+// Turmas: linhas [nome, curso, unidade curricular, ID da turma]. O nome é o texto de "Turma ou local" dos turnos.
+export const MAX_CLASS_TEXT = 80;
+const sameName = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
+
+export function validateClass({ name, course, unit, code }, rows, original = null) {
+  const errors = [];
+  const fields = [['nome da turma', name], ['curso', course], ['unidade curricular', unit]];
+  fields.forEach(([label, value]) => {
+    if (!clean(value)) errors.push(`Informe o ${label}.`);
+    else if (clean(value).length > MAX_CLASS_TEXT) errors.push(`O ${label} passa de ${MAX_CLASS_TEXT} caracteres.`);
+  });
+  if (clean(code).length > MAX_CLASS_TEXT) errors.push(`O ID da turma passa de ${MAX_CLASS_TEXT} caracteres.`);
+  if (clean(name) && rows.some((r) => sameName(r[0], name) && !(original !== null && sameName(r[0], original)))) {
+    errors.push('Já existe uma turma com esse nome.');
+  }
+  return errors;
+}
+
+// Sem "original": turma nova. Com "original": troca os dados daquela turma (inclusive o nome).
+export function saveClass(rows, input, original = null) {
+  const errors = validateClass(input, rows, original);
+  if (errors.length) throw new SettingsError(errors[0]);
+  const next = [clean(input.name), clean(input.course), clean(input.unit), clean(input.code)];
+  if (original === null) return [...rows.map((row) => [...row]), next];
+  if (!rows.some((r) => sameName(r[0], original))) throw new SettingsError('A turma não está mais na planilha.');
+  return rows.map((row) => (sameName(row[0], original) ? next : [...row]));
+}
+
+export const removeClass = (rows, name) => rows.filter((row) => !sameName(row[0], name)).map((row) => [...row]);
+
+// Quantos registros usam esse nome em "Turma ou local".
+export const countNote = (records, name) => records.filter((r) => sameName(r.note, name)).length;
+
 // Conversão de aula: linhas [vigência, minutos reais, minutos pagos].
 export function parseConversionPairs(pairs) {
   const errors = [];

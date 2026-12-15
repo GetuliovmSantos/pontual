@@ -3,7 +3,7 @@ import { ReauthRequiredError } from './auth.js';
 import { formatDate, parseShiftTimes } from './validate.js';
 import { parseSlotInputs, removeTimesheetRow, setReportKeys, setTimesheetRow } from './timesheet.js';
 import {
-  PARAM_FIELDS, SettingsError, addActivity, parseConversionPairs, parseParam, setActivityActive, setConversion, setParam,
+  PARAM_FIELDS, SettingsError, addActivity, parseConversionPairs, parseParam, removeClass, saveClass, setActivityActive, setConversion, setParam,
 } from './settings.js';
 
 const FAILURE_TEXT = 'Não foi possível confirmar o salvamento na planilha.';
@@ -57,6 +57,29 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       return perform({ name: 'setActivityActive', arg: { name, active } }, gate, async () => {
         await sheets.updateConfig(sheetId(), 'activities', (rows) => setActivityActive(rows, name, active));
         return active ? `"${name}" ativada.` : `"${name}" desativada: continua nos turnos já lançados.`;
+      });
+    },
+
+    // Turma nova (sem "original") ou edição de uma existente. "renameRecords": troca também o nome nos turnos já lançados.
+    saveClass({ original = null, name, course, unit, code, renameRecords = false }, pendingGate) {
+      if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      const arg = { original, name, course, unit, code, renameRecords };
+      return perform({ name: 'saveClass', arg }, gate, async () => {
+        await sheets.updateConfig(sheetId(), 'classes', (rows) => saveClass(rows, { name, course, unit, code }, original));
+        const renamed = original !== null && renameRecords && original.trim() !== name.trim()
+          ? await sheets.renameNote(sheetId(), original, name.trim()) : 0;
+        const done = original === null ? 'adicionada' : 'salva';
+        return `Turma "${name.trim()}" ${done}${renamed ? `; nome trocado em ${renamed} turno${renamed === 1 ? '' : 's'}` : ''}.`;
+      });
+    },
+
+    removeClass({ name }, pendingGate) {
+      if (isBusy()) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform({ name: 'removeClass', arg: { name } }, gate, async () => {
+        await sheets.updateConfig(sheetId(), 'classes', (rows) => removeClass(rows, name));
+        return `Turma "${name}" removida do cadastro: os turnos já lançados continuam como estão.`;
       });
     },
 

@@ -84,7 +84,7 @@ function form(state, controller) {
         id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value), ...invalid['f-activity'],
       }, ...names.map((name) => option(name, draft.activity)))),
       text('f-note', 'Turma ou local (opcional)', 'text', 'note', { maxlength: 500, list: 'f-notes', autocomplete: 'off' }),
-      el('datalist', { id: 'f-notes' }, ...recentNotes(state.records).map((note) => el('option', { value: note }))),
+      el('datalist', { id: 'f-notes' }, ...[...new Set([...state.classes.map((c) => c.name), ...recentNotes(state.records)])].map((note) => el('option', { value: note }))),
       el('div', { class: 'row' },
         el('button', { type: 'submit', id: 'f-save' }, state.status === 'saving' ? 'Salvando…' : pending ? 'Confirmar e salvar' : 'Salvar'),
         // O mesmo id nos dois: depois de cancelar, o foco fica no botão que entra no lugar.
@@ -158,6 +158,10 @@ export function todayView(ctx) {
     state.message && notice('success', state.message, state.undo
       ? el('div', { class: 'row' }, button('Desfazer', () => { requestFocus('day-title'); controller.undoRemove(); }, { id: 'rec-undo', disabled: state.status !== 'idle' }))
       : null),
+    state.renameAsk && notice('warning', `Trocar também o nome nos outros ${state.renameAsk.count} turno${state.renameAsk.count === 1 ? '' : 's'} que tinham "${state.renameAsk.from}"?`,
+      el('div', { class: 'row' },
+        button('Trocar nos outros turnos', () => { requestFocus('day-title'); controller.renameNotes(); }, { id: 'rec-rename-yes', disabled: state.status !== 'idle' }),
+        button('Só neste turno', () => { requestFocus('day-title'); controller.dismissRename(); }, { id: 'rec-rename-no' }))),
     state.status === 'removing' && el('p', { 'data-announce': true }, 'Excluindo…'),
     el('h3', { class: 'section-title', id: 'day-title', tabindex: '-1' }, `Turnos de ${formatDate(state.date)}`),
     day.length

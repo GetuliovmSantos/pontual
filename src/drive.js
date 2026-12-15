@@ -193,7 +193,15 @@ export function createDrive({ request, storage, now = () => new Date() }) {
       ];
     });
     if (requests.length > 0) await request(`${sheetsBase(id)}:batchUpdate`, { method: 'POST', body: { requests } });
-    await writeValues(id, news.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers] })));
+    const data = news.map((s) => ({ range: `'${s.title}'!A1`, values: [s.headers] }));
+    // Schema 3: a aba Turmas (já existente) ganhou a coluna "ID da turma". Só o cabeçalho muda; as linhas ficam como estão.
+    const classes = SHEETS.find((s) => s.key === 'classes');
+    if (from >= 2 && from < 3 && titles.has(classes.title)) {
+      const header = await headerOf(id, classes.title);
+      if (header.join('|') === 'Atividade|Curso|Unidade curricular') data.push({ range: `'${classes.title}'!A1`, values: [classes.headers] });
+      else if (header.some((cell) => cell !== '') && !header[3]) data.push({ range: `'${classes.title}'!D1`, values: [[classes.headers[3]]] });
+    }
+    await writeValues(id, data);
     await request(fileUrl(id), { method: 'PATCH', body: { appProperties: { schemaVersion: String(SCHEMA_VERSION) } } });
   }
 

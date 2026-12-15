@@ -7,6 +7,16 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- Ajustes > Turmas: cadastro de cada turma com curso, unidade curricular (obrigatórios) e ID da turma (opcional). O nome da
+  turma é o texto de "Turma ou local" dos turnos, que passa a sugerir primeiro as turmas cadastradas.
+- Ao mudar o nome de uma turma (em Ajustes ou ao editar um turno), o app pergunta se troca também nos outros turnos que
+  tinham o nome antigo, mostrando quantos são.
+
+### Alterado
+- Planilha (schema 3): a aba Turmas ganha a coluna "ID da turma". Planilhas anteriores são atualizadas sozinhas na primeira
+  abertura; só o cabeçalho muda, as linhas ficam como estão.
+
 ### Corrigido
 - PDF da folha com mais de uma página: a linha de total aparece só no fim, e não repetida no rodapé de cada página.
 

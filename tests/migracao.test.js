@@ -59,7 +59,7 @@ test('planilha da versão 1 ganha as três abas novas sem tocar nas antigas', as
   assert.equal((await google.drive.locate()).ready, true);
   assert.deepEqual([...google.tabs.keys()], [...OLD_TABS, ...NEW_TABS]);
   OLD_TABS.forEach((title) => assert.deepEqual(google.tabs.get(title), [`cabeçalho de ${title}`]));
-  assert.deepEqual(google.tabs.get('Turmas'), ['Atividade', 'Curso', 'Unidade curricular']);
+  assert.deepEqual(google.tabs.get('Turmas'), ['Turma', 'Curso', 'Unidade curricular', 'ID da turma']);
   assert.equal(google.file.appProperties.schemaVersion, String(SCHEMA_VERSION));
   assert.equal(google.writes.at(-1).method, 'PATCH');
   assert.ok(!google.writes.some((w) => w.url.includes('batchClear') || w.method === 'DELETE'));
@@ -102,7 +102,7 @@ test('abas novas: leitura e gravação usam a largura de cada uma', async () => 
   const request = async (url, { method = 'GET', body } = {}) => {
     calls.push({ url: decodeURIComponent(url), method, body });
     if (url.includes('values:batchGet')) {
-      return { valueRanges: [{}, {}, {}, {}, { values: [['empresa', 'Escola X'], ['']] }, { values: [['2026-11-03', '08:00', '12:00']] }, { values: [['Aula', 'Curso A', 'Unidade 1']] }] };
+      return { valueRanges: [{}, {}, {}, {}, { values: [['empresa', 'Escola X'], ['']] }, { values: [['2026-11-03', '08:00', '12:00']] }, { values: [['Aula', 'Curso A', 'Unidade 1', 'T1']] }] };
     }
     return {};
   };
@@ -110,10 +110,44 @@ test('abas novas: leitura e gravação usam a largura de cada uma', async () => 
   const data = await sheets.load('x');
   assert.deepEqual(data.report, { empresa: 'Escola X' });
   assert.deepEqual(data.timesheet, [['2026-11-03', '08:00', '12:00', '', '']]);
-  assert.deepEqual(data.classes, [{ activity: 'Aula', course: 'Curso A', unit: 'Unidade 1' }]);
+  assert.deepEqual(data.classes, [{ name: 'Aula', course: 'Curso A', unit: 'Unidade 1', code: 'T1' }]);
   await sheets.updateConfig('x', 'timesheet', () => [['k', '1', '2', '3', '4']]);
   assert.match(calls.at(-1).url, /'Folha'!A2:E2\?/);
   assert.deepEqual(calls.at(-1).body.values, [['k', '1', '2', '3', '4']]);
   await sheets.updateConfig('x', 'report', () => [['empresa', 'Y']]);
   assert.match(calls.at(-1).url, /'Relatórios'!A2:B2\?/);
+});
+
+test('planilha da versão 2 ganha a coluna "ID da turma" e mantém as linhas de Turmas', async () => {
+  const google = fakeGoogle({ version: '2', extraTabs: { Relatórios: ['Chave', 'Valor'], Folha: ['x'], Turmas: ['Atividade', 'Curso', 'Unidade curricular'] } });
+  await google.drive.locate();
+  assert.deepEqual(google.tabs.get('Turmas'), ['Turma', 'Curso', 'Unidade curricular', 'ID da turma']);
+  assert.equal(google.file.appProperties.schemaVersion, '3');
+  const done = google.writes.length;
+  await google.drive.locate();
+  assert.equal(google.writes.length, done, 'repetir não grava de novo');
+});
+
+test('versão 2 com cabeçalho de Turmas editado pela pessoa: só acrescenta a coluna D', async () => {
+  const google = fakeGoogle({ version: '2', extraTabs: { Relatórios: ['Chave', 'Valor'], Folha: ['x'], Turmas: ['Minha turma', 'Meu curso', 'Minha UC'] } });
+  await google.drive.locate();
+  assert.deepEqual(google.tabs.get('Turmas').slice(0, 1), ['ID da turma']); // o fake grava a linha inteira do intervalo
+  assert.equal(google.writes.find((w) => w.url.endsWith('values:batchUpdate')).body.data.at(-1).range, "'Turmas'!D1");
+});
+
+test('trocar o nome da turma grava só as células que mudam, sem diferenciar maiúsculas', async () => {
+  const calls = [];
+  const request = async (url, { method = 'GET', body } = {}) => {
+    calls.push({ url: decodeURIComponent(url), method, body });
+    return decodeURIComponent(url).includes("'Lançamentos'!H2:H") ? { values: [['Turma X'], [''], ['turma x '], ['Outra']] } : {};
+  };
+  const sheets = createSheets({ request });
+  assert.equal(await sheets.renameNote('x', 'Turma X', 'Turma Y'), 2);
+  const write = calls.at(-1);
+  assert.match(write.url, /values:batchUpdate$/);
+  assert.deepEqual(write.body.data, [
+    { range: "'Lançamentos'!H2", values: [['Turma Y']] }, { range: "'Lançamentos'!H4", values: [['Turma Y']] },
+  ]);
+  assert.equal(await sheets.renameNote('x', 'Não existe', 'Z'), 0);
+  assert.equal(calls.at(-1).method, 'GET');
 });

@@ -57,9 +57,9 @@ test('atividade inativa não vale para registro novo', () => {
   assert.match(check({ activity: 'Antiga' }).errors[0], /atividade/);
 });
 
-test('turno normal, mesmo de 8h ou 12h, não gera aviso', () => {
+test('turno normal, até 11h59, não gera aviso', () => {
   assert.deepEqual(check({ date: '2026-10-02', start: '10:00', end: '18:20' }).warnings, []);
-  assert.deepEqual(check({ date: '2026-10-02', start: '08:00', end: '20:00' }).warnings, []);
+  assert.deepEqual(check({ date: '2026-10-02', start: '08:00', end: '19:59' }).warnings, []);
 });
 
 test('turno acima de 12h gera aviso com a duração, não erro', () => {
@@ -78,4 +78,21 @@ test('conversões de data e hora', () => {
   assert.equal(isValidDate('2028-02-29'), true);
   assert.equal(isValidDate('0202-01-01'), false);
   assert.deepEqual([430, 780, 1080].map(suggestShift), ['Manhã', 'Tarde', 'Noite']);
+});
+
+test('confirmChecks: data longe, turno que não combina com o horário, turno ou dia de 12 h', async () => {
+  const { confirmChecks } = await import('../src/validate.js');
+  const base = { id: 'n', date: '2026-10-02', shift: 'Tarde', start: '13:10', end: '18:30' };
+  assert.deepEqual(confirmChecks(base, [], '2026-10-01'), []);
+  assert.equal(confirmChecks({ ...base, date: '2025-10-02' }, [], '2026-10-01').length, 1);
+  assert.equal(confirmChecks({ ...base, date: '2026-12-01' }, [], '2026-10-01').length, 1);
+  assert.match(confirmChecks({ ...base, start: '07:10', end: '12:30' }, [], '2026-10-01')[0], /parece turno Manhã.*marcado é Tarde/);
+  assert.equal(confirmChecks({ ...base, start: '08:00', end: '19:59', shift: 'Manhã' }, [], '2026-10-01').length, 0);
+  assert.match(confirmChecks({ ...base, start: '08:00', end: '20:00', shift: 'Manhã' }, [], '2026-10-01')[0], /12 h/);
+  const other = [{ id: 'o', date: '2026-10-02', start: 420, end: 750 }]; // 5 h 30 já lançadas
+  assert.match(confirmChecks({ ...base, start: '13:00', end: '19:30' }, other, '2026-10-01')[0], /dia passa a ter 12 h/);
+});
+
+test('sobreposição diz até onde dá para ir', () => {
+  assert.match(check({ date: '2026-10-01', shift: 'Noite', start: '16:59', end: '21:00' }).errors[0], /Comece às 17:00 ou depois, ou termine até 15:00/);
 });

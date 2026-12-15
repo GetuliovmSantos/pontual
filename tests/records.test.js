@@ -178,3 +178,47 @@ test('repetir copia a observação, menos a que o lançamento por período preen
   records.repeatLast();
   assert.equal(records.getDraft().note, '');
 });
+
+test('turno que parece erro pede confirmação: o segundo Salvar com o mesmo conteúdo grava', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  records.change('start', '07:10'); // Tarde com horário de manhã
+  records.change('end', '12:30');
+  records.pickShift('Tarde');
+  await records.save();
+  assert.equal(saved.length, 0);
+  assert.match(store.get().confirm.items[0], /parece turno Manhã/);
+  assert.ok(records.confirmFor());
+  await records.save();
+  assert.equal(saved.length, 1);
+  assert.equal(store.get().confirm, null);
+});
+
+test('mudar o conteúdo depois da pergunta pergunta de novo', async () => {
+  const { records, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  records.change('start', '07:10');
+  records.change('end', '12:30');
+  records.pickShift('Tarde');
+  await records.save();
+  records.change('end', '12:40');
+  assert.equal(records.confirmFor(), null);
+  await records.save();
+  assert.equal(saved.length, 0);
+});
+
+test('excluir permite desfazer (só na memória) e o registro volta com o mesmo ID', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const id = saved[0].id;
+  await records.remove(id);
+  assert.equal(saved.length, 0);
+  await records.undoRemove();
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].id, id);
+  assert.equal(store.get().undo, null);
+});

@@ -175,3 +175,26 @@ test('ajuste só vale em "como fui orientado"; sem turno no dia, ele não entra 
   assert.match(day(oriented, '2026-11-05').warnings[0], /não tem turno lançado/);
   assert.equal(oriented.totalMinutes, 360);
 });
+
+test('ajuste do dia guardado com os turnos vale; se os turnos mudam, fica desatualizado e não entra', () => {
+  const orientado = { modo: 'orientado' };
+  const two = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-04', 'Tarde', 'Sala', '13:00', '17:00')];
+  const key = `2026-11-04@${patternKey(two)}`;
+  const ok = day(sheet(two, { rows: [[key, '07:00', '12:00', '', '']], report: orientado }), '2026-11-04');
+  assert.equal(ok.source, 'dia');
+  // a tarde foi excluída: o ajuste antigo não vale para o dia que sobrou
+  const stale = day(sheet([two[0]], { rows: [[key, '07:00', '12:00', '', '']], report: orientado }), '2026-11-04');
+  assert.equal(stale.source, 'desatualizado');
+  assert.ok(stale.warnings.some((w) => /turnos mudaram depois do ajuste/.test(w)));
+  // sem turno nenhum: sobra
+  assert.equal(day(sheet([], { rows: [[key, '07:00', '12:00', '', '']], report: orientado }), '2026-11-04').source, 'sobra');
+  // chave antiga (só a data) continua valendo
+  assert.equal(day(sheet(two, { rows: [['2026-11-04', '07:00', '12:00', '', '']], report: orientado }), '2026-11-04').source, 'dia');
+});
+
+test('gravar ou apagar o ajuste de uma data troca as chaves antigas da mesma data', () => {
+  let rows = [['2026-11-04', '07:00', '12:00', '', ''], ['2026-11-04@07:10-12:30', '08:00', '12:00', '', ''], ['2026-11-05', '07:00', '12:00', '', '']];
+  rows = setTimesheetRow(rows, '2026-11-04@07:10-12:30+13:00-17:00', [{ start: 420, end: 720 }]);
+  assert.deepEqual(rows.map((r) => r[0]).sort(), ['2026-11-04@07:10-12:30+13:00-17:00', '2026-11-05']);
+  assert.deepEqual(removeTimesheetRow(rows, '2026-11-04').map((r) => r[0]), ['2026-11-05']);
+});

@@ -1,11 +1,12 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
+import { confirmChecks, defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
   load: 'Não foi possível carregar os registros.',
-  save: 'Não foi possível confirmar o salvamento.',
+  save: 'Não foi possível confirmar o salvamento. Toque em "Tentar de novo": se o turno já estiver salvo, ele não será repetido.',
   remove: 'Não foi possível confirmar a exclusão.',
+  undoRemove: 'Não foi possível desfazer a exclusão.',
 };
 
 // Turmas ou locais já anotados, do mais recente para o mais antigo, sem repetir. A referência automática de período
@@ -27,6 +28,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   let shiftChosen = false;
   // O "hoje" que a tela está usando, para perceber quando o dia vira com o app aberto.
   let seenDay = null;
+  // Assinatura do que o app já perguntou antes de salvar: o segundo toque em Salvar, com o mesmo conteúdo, grava.
+  let asked = null;
+  const signatureOf = (input) => JSON.stringify([input.date, input.shift, input.start, input.end, input.activity]);
 
   const isBusy = () => ['loading', 'saving', 'removing'].includes(store.get().status);
 
@@ -76,7 +80,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       seenDay = today();
       store.set({
         status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
-        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
+        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, confirm: null, undo: null,
       });
       return controller.load();
     },
@@ -112,6 +116,21 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       }
       store.set(patch);
       return previous;
+    },
+
+    // A pergunta de confirmação pendente, se ainda vale para o que está no formulário.
+    confirmFor() {
+      const { confirm } = store.get();
+      return confirm && draft && confirm.signature === signatureOf(draft) ? confirm : null;
+    },
+
+    // Some o aviso de "salvo" assim que a pessoa começa outro lançamento (sem redesenhar a tela). Devolve true se havia.
+    dismissMessage() {
+      const state = store.get();
+      if (!state.message) return false;
+      state.message = '';
+      state.undo = null;
+      return true;
     },
 
     // Resolve com true se carregou; false se falhou (a falha fica no estado).
@@ -182,7 +201,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const { id, date, shift, activity, start, end, note } = record;
       draft = { id, date, shift, activity, note, start: formatTime(start), end: formatTime(end) };
       shiftChosen = true;
-      store.set({ editingId: id, confirmingId: null, errors: [], warnings: [], message: '' });
+      store.set({ editingId: id, confirmingId: null, errors: [], warnings: [], message: '', undo: null });
     },
 
     cancel() {
@@ -201,18 +220,30 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return perform('saving', { name: 'save' }, gate, async () => {
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
         const data = await sheets.load(spreadsheetId);
-        const { errors, warnings, record } = validateRecord(input, data);
+        const { errors, record } = validateRecord(input, data); const warnings = []; // avisos de turno longo viram a confirmação (confirmChecks)
         if (errors.length) {
-          store.set({ ...data, errors, status: 'idle' });
+          store.set({ ...data, errors, status: 'idle', confirm: null });
           return;
         }
+        // Parece erro? Pergunta uma vez; o segundo toque em Salvar, com o mesmo conteúdo, grava.
+        const checks = confirmChecks(input, data.records, today());
+        const signature = signatureOf(input);
+        if (checks.length > 0 && asked !== signature) {
+          asked = signature;
+          store.set({ ...data, errors: [], warnings: [], message: '', status: 'idle', confirm: { signature, items: checks } });
+          return;
+        }
+        asked = null;
         const saved = { ...record, updatedAt: now() };
         await sheets.save(spreadsheetId, saved, { isNew });
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
         store.set({ ...data, records });
-        // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia.
+        // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia. O Mês passa a mostrar o mês do
+        // turno salvo, para ele não "sumir" quando a data é de outro mês.
         const when = `${formatDate(saved.date)}, ${formatTime(saved.start)} a ${formatTime(saved.end)}`;
-        resetForm(saved.date, { warnings, message: `Salvo na planilha: ${when}.`, status: 'idle' });
+        resetForm(saved.date, {
+          warnings, message: `Salvo na planilha: ${when}.`, status: 'idle', confirm: null, undo: null, month: saved.date.slice(0, 7),
+        });
       });
     },
 
@@ -221,10 +252,31 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const gate = pendingGate ?? auth.ensureFresh();
       return perform('removing', { name: 'remove', arg: recordId }, gate, async () => {
         await sheets.remove(spreadsheetId, recordId);
+        const removed = store.get().records.find((r) => r.id === recordId) ?? null;
         const records = store.get().records.filter((r) => r.id !== recordId);
-        const patch = { records, message: 'Registro excluído.', status: 'idle', confirmingId: null };
+        // O registro excluído fica só na memória, para "Desfazer" logo em seguida (nada vai para o navegador).
+        const patch = { records, message: 'Registro excluído.', status: 'idle', confirmingId: null, undo: removed };
         if (store.get().editingId === recordId) resetForm(store.get().date, patch);
         else store.set(patch);
+      });
+    },
+
+    // Devolve à planilha o registro que acabou de ser excluído (mesmo ID, mesmos dados).
+    undoRemove(pendingGate) {
+      const { undo } = store.get();
+      if (isBusy() || !undo) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform('saving', { name: 'undoRemove' }, gate, async () => {
+        const data = await sheets.load(spreadsheetId);
+        const { errors } = validateRecord({
+          id: undo.id, date: undo.date, shift: undo.shift, activity: undo.activity, start: formatTime(undo.start), end: formatTime(undo.end), note: undo.note,
+        }, data);
+        if (errors.length) {
+          store.set({ ...data, errors: [`Não deu para desfazer: ${errors[0]}`], status: 'idle', undo: null, message: '' });
+          return;
+        }
+        await sheets.save(spreadsheetId, undo, { isNew: true });
+        store.set({ ...data, records: [...data.records.filter((r) => r.id !== undo.id), undo], undo: null, message: 'Registro de volta.', status: 'idle' });
       });
     },
 

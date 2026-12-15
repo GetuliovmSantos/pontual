@@ -14,13 +14,14 @@ const button = (label, onClick, props = {}) => el('button', { type: 'button', on
 const field = (id, label, control) => el('div', { class: 'field' }, el('label', { for: id }, label), control);
 const option = (value, selected) => el('option', { value, selected: value === selected }, value);
 
-function shiftChoice(draft, controller) {
+function shiftChoice(draft, controller, dismiss) {
   return el('fieldset', { class: 'seg' }, el('legend', {}, 'Turno'),
     ...SHIFTS.map((name, index) => el('label', {},
       el('input', {
         type: 'radio', id: `f-shift-${index}`, name: 'shift', value: name, checked: draft.shift === name,
         // "click", e não "change": tocar no turno já marcado também preenche o horário.
         onClick: () => {
+          dismiss();
           const { start, end } = controller.pickShift(name);
           document.getElementById('f-start').value = start;
           document.getElementById('f-end').value = end;
@@ -48,9 +49,12 @@ function form(state, controller) {
   const draft = controller.getDraft();
   const invalid = invalidFields(state, draft);
   const noLast = state.records.length === 0;
+  // O aviso de "salvo" some quando a pessoa começa outro lançamento.
+  const dismiss = () => { if (controller.dismissMessage()) document.querySelectorAll('.page .notice-success').forEach((node) => node.remove()); };
   const text = (id, label, type, name, props = {}) => field(id, label, el('input', {
-    id, type, value: draft[name], onInput: (e) => controller.change(name, e.target.value), ...invalid[id], ...props,
+    id, type, value: draft[name], onInput: (e) => { dismiss(); controller.change(name, e.target.value); }, ...invalid[id], ...props,
   }));
+  const pending = controller.confirmFor();
 
   const names = state.activities.filter((a) => a.active).map((a) => a.name);
   if (draft.activity && !names.includes(draft.activity)) names.push(draft.activity);
@@ -59,6 +63,7 @@ function form(state, controller) {
   const toEnd = advanceOnComplete('f-end');
   const start = text('f-start', 'Entrada', 'time', 'start', {
     onInput: (e) => {
+      dismiss();
       const { shift } = controller.change('start', e.target.value);
       document.querySelectorAll('input[name="shift"]').forEach((radio) => { radio.checked = radio.value === shift; });
       toEnd(e);
@@ -72,16 +77,16 @@ function form(state, controller) {
       field('f-date', 'Data', el('input', {
         id: 'f-date', type: 'date', value: draft.date, onChange: (e) => controller.changeDate(e.target.value), ...invalid['f-date'],
       })),
-      shiftChoice(draft, controller),
+      shiftChoice(draft, controller, dismiss),
       start,
-      text('f-end', 'Saída', 'time', 'end', { onInput: (e) => { controller.change('end', e.target.value); toActivity(e); } }),
+      text('f-end', 'Saída', 'time', 'end', { onInput: (e) => { dismiss(); controller.change('end', e.target.value); toActivity(e); } }),
       field('f-activity', 'Atividade', el('select', {
         id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value), ...invalid['f-activity'],
       }, ...names.map((name) => option(name, draft.activity)))),
       text('f-note', 'Turma ou local (opcional)', 'text', 'note', { maxlength: 500, list: 'f-notes', autocomplete: 'off' }),
       el('datalist', { id: 'f-notes' }, ...recentNotes(state.records).map((note) => el('option', { value: note }))),
       el('div', { class: 'row' },
-        el('button', { type: 'submit', id: 'f-save' }, state.status === 'saving' ? 'Salvando…' : 'Salvar'),
+        el('button', { type: 'submit', id: 'f-save' }, state.status === 'saving' ? 'Salvando…' : pending ? 'Confirmar e salvar' : 'Salvar'),
         // O mesmo id nos dois: depois de cancelar, o foco fica no botão que entra no lugar.
         state.editingId
           ? button('Cancelar edição', () => controller.cancel(), { id: 'f-second' })
@@ -143,12 +148,16 @@ export function todayView(ctx) {
     !state.activities.some((a) => a.active)
       && notice('warning', 'Nenhuma atividade ativa. Cadastre uma em Ajustes > Atividades e volte aqui.'),
     form(state, controller),
+    controller.confirmFor() && notice('warning', 'Confira antes de salvar:', el('ul', {}, ...controller.confirmFor().items.map((text) => el('li', {}, text))),
+      el('p', { class: 'hint' }, 'Se estiver certo, toque em "Confirmar e salvar". Para corrigir, mude o campo.')),
     state.errors.length > 0 && validationNotice('Corrija antes de salvar:', state.errors),
     state.failure
       && notice('error', state.failure.text, el('div', { class: 'row' },
         button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'rec-retry' }))),
     ...state.warnings.map((text) => notice('warning', text)),
-    state.message && notice('success', state.message),
+    state.message && notice('success', state.message, state.undo
+      ? el('div', { class: 'row' }, button('Desfazer', () => { requestFocus('day-title'); controller.undoRemove(); }, { id: 'rec-undo', disabled: state.status !== 'idle' }))
+      : null),
     state.status === 'removing' && el('p', { 'data-announce': true }, 'Excluindo…'),
     el('h3', { class: 'section-title', id: 'day-title', tabindex: '-1' }, `Turnos de ${formatDate(state.date)}`),
     day.length

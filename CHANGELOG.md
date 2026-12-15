@@ -7,6 +7,20 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- Antes de salvar, o app pergunta quando algo parece erro: data longe de hoje ou de outro ano, turno marcado que não combina
+  com o horário (ex.: Tarde às 07:10, o que pode mudar o pagamento) e turno ou dia de 12 h ou mais. Um segundo toque em
+  "Confirmar e salvar" grava; o app nunca bloqueia.
+- "Desfazer" depois de excluir um registro (só enquanto a tela não muda; nada fica guardado no navegador).
+
+### Corrigido
+- Folha: o ajuste de um dia passa a guardar os turnos que existiam; se um turno for excluído depois, o ajuste antigo não é
+  mais aplicado ao dia que sobrou (aparece como desatualizado).
+- Depois de salvar um turno de outro mês, o Mês passa a mostrar o mês dele, em vez de o turno parecer ter sumido.
+- A mensagem "Salvo" some ao começar outro lançamento.
+- Mensagem de horário sobreposto diz a partir de que hora dá para lançar; falhas do Google mostram texto curto e a orientação
+  de tentar de novo sem repetir o turno.
+
 ## [0.2.0] - 2026-12-08
 
 Folha de frequência do mês, em PDF e Excel.

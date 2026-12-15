@@ -7,6 +7,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+- PDF da folha com mais de uma página: a linha de total aparece só no fim, e não repetida no rodapé de cada página.
+
 ### Adicionado
 - Folha de frequência por período livre: escolha "De" e "Até" (por exemplo, 21/10 a 15/11, até 62 dias) em Mês >
   Relatórios, com atalhos de mês inteiro e quinzenas. O cabeçalho mostra "Período", o total vira "Total do período" e o

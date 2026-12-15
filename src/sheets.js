@@ -72,7 +72,7 @@ export function createSheets({ request }) {
         ['ranges', `${CONVERSION}!A2:C`],
         ['ranges', `${REPORT}!A2:B`],
         ['ranges', `${TIMESHEET}!A2:E`],
-        ['ranges', `${CLASSES}!A2:C`],
+        ['ranges', `${CLASSES}!A2:D`],
         ['valueRenderOption', 'UNFORMATTED_VALUE'],
         ['dateTimeRenderOption', 'SERIAL_NUMBER'],
       ]);
@@ -99,7 +99,7 @@ export function createSheets({ request }) {
       const filled = (rows) => rows.filter((row) => text(row[0]) !== '');
       const report = Object.fromEntries(filled(reportRows).map(([key, value]) => [text(key), text(value)]));
       const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4].map((i) => text(row[i])));
-      const classes = filled(classRows).map(([activity, course, unit]) => ({ activity: text(activity), course: text(course), unit: text(unit) }));
+      const classes = filled(classRows).map(([name, course, unit, code]) => ({ name: text(name), course: text(course), unit: text(unit), code: text(code) }));
       return { records, activities, problems, params, conversion, report, timesheet, classes };
     },
 
@@ -150,6 +150,20 @@ export function createSheets({ request }) {
         },
       });
       return rows.length;
+    },
+
+    // Troca o nome da turma ("Turma ou local") em todos os registros que o têm igual (sem diferenciar maiúsculas).
+    // Grava só as células que mudam, numa chamada. Devolve quantos registros foram alterados.
+    async renameNote(spreadsheetId, from, to) {
+      const data = await request(`${values(spreadsheetId, `${RECORDS}!H2:H`)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const wanted = String(from).trim().toLowerCase();
+      const changes = [];
+      (data.values ?? []).forEach((row, index) => {
+        if (String(row[0] ?? '').trim().toLowerCase() === wanted) changes.push({ range: `${RECORDS}!H${index + 2}`, values: [[to]] });
+      });
+      if (changes.length === 0) return 0;
+      await request(`${base(spreadsheetId)}/values:batchUpdate`, { method: 'POST', body: { valueInputOption: 'RAW', data: changes } });
+      return changes.length;
     },
 
     // Lê a aba de configuração agora, aplica "transform" (função pura: linhas -> linhas) e grava tudo

@@ -222,3 +222,20 @@ test('excluir permite desfazer (só na memória) e o registro volta com o mesmo 
   assert.equal(saved[0].id, id);
   assert.equal(store.get().undo, null);
 });
+
+test('editar o nome da turma de um turno pergunta se troca nos outros com o nome antigo', async () => {
+  const { records, store, saved } = setup();
+  saved.push(
+    { id: 'a', date: '2026-10-01', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 430, end: 750, note: 'Turma X', updatedAt: '' },
+    { id: 'b', date: '2026-10-02', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 430, end: 750, note: 'turma x', updatedAt: '' },
+  );
+  await records.open('x');
+  await records.load();
+  records.edit('a');
+  records.change('note', 'Turma Y');
+  await records.save();
+  assert.equal(saved.find((r) => r.id === 'a').note, 'Turma Y');
+  assert.deepEqual(store.get().renameAsk, { from: 'Turma X', to: 'Turma Y', count: 1 });
+  records.dismissRename();
+  assert.equal(store.get().renameAsk, null);
+});

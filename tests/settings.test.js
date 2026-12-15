@@ -121,3 +121,15 @@ test('conversão: nova vigência soma linhas; mesma data substitui só aquele co
   assert.deepEqual(corrected, [[36526, 320, 360], [36526, 220, 240], [Y2026, 300, 330]]);
   assert.throws(() => setConversion(rows, { date: 'x', pairs: [] }), /data/);
 });
+
+test('turma: nome, curso e unidade obrigatórios; nome sem repetir; ID opcional', async () => {
+  const { saveClass, validateClass, removeClass, countNote } = await import('../src/settings.js');
+  const rows = [['Cibersistemas T1', 'Cibersistemas', 'Manutenção', '']];
+  assert.equal(validateClass({ name: '', course: '', unit: '', code: '' }, rows).length, 3);
+  assert.match(validateClass({ name: ' cibersistemas t1 ', course: 'A', unit: 'B', code: '' }, rows)[0], /Já existe/);
+  assert.deepEqual(saveClass(rows, { name: 'T2', course: 'C', unit: 'U', code: '' }), [...rows, ['T2', 'C', 'U', '']]);
+  // editar: pode manter o próprio nome e trocar o resto
+  assert.deepEqual(saveClass(rows, { name: 'Cibersistemas T1', course: 'X', unit: 'Y', code: '7' }, 'Cibersistemas T1'), [['Cibersistemas T1', 'X', 'Y', '7']]);
+  assert.deepEqual(removeClass(rows, 'CIBERSISTEMAS T1'), []);
+  assert.equal(countNote([{ note: 'Turma A ' }, { note: 'turma a' }, { note: 'B' }], 'Turma A'), 2);
+});

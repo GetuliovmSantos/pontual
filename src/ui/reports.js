@@ -2,8 +2,10 @@
 import { addDays } from '../calc.js';
 import { formatDate, formatTime } from '../validate.js';
 import {
-  MAX_SHEET_DAYS, MODES, MODE_HELP, buildTimesheet, extraRuleText, hoursDecimal,
+  MAX_SHEET_DAYS, MODES, MODE_HELP, buildTimesheet, extraRuleText, hoursDecimal, resolvePeriod,
 } from '../timesheet.js';
+import { buildClassReport, classHoursText, classReportFileName } from '../classreport.js';
+import { classReportXlsx } from '../classreportxlsx.js';
 import { advanceOnComplete } from './autoadvance.js';
 import { el } from './dom.js';
 import { monthLabel } from './format.js';
@@ -244,9 +246,9 @@ function chosenRange(ui) {
 
 const periodTitle = (period) => (period.wholeMonth ? monthLabel(period.from.slice(0, 7)) : `${formatDate(period.from)} a ${formatDate(period.to)}`);
 
-function periodBox(ctx, result, error) {
+function periodBox(ctx, period, error) {
   const { ui, records, today } = ctx;
-  const shown = error ? { sheetFrom: ui.state.sheetFrom ?? '', sheetTo: ui.state.sheetTo ?? '' } : { sheetFrom: result.period.from, sheetTo: result.period.to };
+  const shown = error ? { sheetFrom: ui.state.sheetFrom ?? '', sheetTo: ui.state.sheetTo ?? '' } : { sheetFrom: period.from, sheetTo: period.to };
   const pick = (patch, id) => { requestFocus(id); ui.set(patch); };
   const date = (id, label, key, other) => field(id, label, el('input', {
     id, type: 'date', value: shown[key],
@@ -298,7 +300,65 @@ function sheetArticle(ctx, result) {
       el('div', {}, el('span', { class: 'sign-line' }), config.nome || 'Assinatura do funcionário')));
 }
 
+// ---------- Relatório de horas em sala ----------
+
+function classArticle(ctx, result, config, period) {
+  const line = (label, value) => el('p', {}, el('strong', {}, `${label}: `), value);
+  return el('article', { class: 'sheet class-report', 'aria-label': 'Relatório de horas em sala' },
+    el('header', { class: 'sheet-head' }, el('div', {},
+      el('h3', {}, period.wholeMonth ? 'RELATÓRIO DE HORAS MENSAL' : 'RELATÓRIO DE HORAS'),
+      line('Instrutor', config.nome || '—'),
+      period.wholeMonth ? line('Mês/Ano de Referência', monthLabel(period.from.slice(0, 7)).replace(' de ', '/')) : line('Período', periodTitle(period)))),
+    el('div', { class: 'scroll' }, el('table', { class: 'sheet-table' },
+      el('thead', {}, el('tr', {}, ...['Curso', 'Unidade curricular', 'Carga horária'].map((name) => el('th', { scope: 'col' }, name)))),
+      el('tbody', {}, ...(result.rows.length > 0 ? result.rows.map((row) => el('tr', { class: row.unassigned ? 'warn' : '' },
+        el('td', {}, row.course), el('td', {}, row.unit), el('td', { class: 'num' }, classHoursText(row.minutes))))
+        : [el('tr', {}, el('td', { colspan: 3 }, 'Nenhuma aula em sala neste período.'))])),
+      el('tfoot', {}, el('tr', {}, el('th', { scope: 'row', colspan: 2 }, 'TOTAL DE HORAS:'), el('td', { class: 'num' }, classHoursText(result.totalMinutes)))))));
+}
+
+function classView(ctx) {
+  const { state } = ctx.records;
+  const range = chosenRange(ctx.ui);
+  const period = resolvePeriod({ month: state.month, from: range.from, to: range.to });
+  const result = buildClassReport({
+    records: state.records, params: state.params, conversion: state.conversion, classes: state.classes, from: period.from, to: period.to,
+  });
+  const { config } = buildTimesheet({ records: [], params: [], conversion: [], month: state.month, report: state.report });
+  const instructor = config.nome || '';
+  return [
+    el('div', { class: 'no-print' },
+      periodBox(ctx, period, range.error),
+      el('p', { class: 'soft' }, 'Horas pagas das aulas em sala (tipo "Sala"), por curso e unidade curricular, de acordo com o cadastro em Ajustes > Turmas.'),
+      !instructor ? notice('warning', 'O nome do instrutor está vazio. Preencha em "Folha de frequência" > Dados do cabeçalho.') : null,
+      result.unassigned
+        ? notice('warning', `${result.unassigned.shifts} turno${result.unassigned.shifts === 1 ? '' : 's'} de sala (${classHoursText(result.unassigned.minutes)} h) sem curso cadastrado: ${result.unassigned.names.join(', ')}. Cadastre em Ajustes > Turmas; até lá, essas horas aparecem na linha "${'Sem curso cadastrado'}".`)
+        : null,
+      el('div', { class: 'row' },
+        button('Imprimir ou salvar em PDF', () => ctx.print(), { id: 'rep-print', class: 'btn-primary' }),
+        button('Baixar Excel (.xlsx)', () => {
+          const bytes = classReportXlsx({ result, instructor: instructor || '—', whole: period.wholeMonth, monthName: monthLabel(period.from.slice(0, 7)) });
+          ctx.download(classReportFileName(period.from, period.to), bytes, XLSX_TYPE);
+          announcer.say('Arquivo do Excel gerado.');
+        }, { id: 'rep-xlsx' }))),
+    classArticle(ctx, result, config, period),
+  ];
+}
+
+// Escolha entre a folha de frequência e o relatório de horas em sala.
+function kindToggle(ctx) {
+  const { ui } = ctx;
+  const kind = ui.state.reportKind ?? 'folha';
+  const pick = (value, id) => button(value === 'folha' ? 'Folha de frequência' : 'Horas em sala', () => { requestFocus(id); ui.set({ reportKind: value }); },
+    { id, 'aria-pressed': String(kind === value), class: kind === value ? 'btn-primary' : '' });
+  return el('div', { class: 'no-print row' }, pick('folha', 'rep-kind-folha'), pick('sala', 'rep-kind-sala'));
+}
+
 export function reportsView(ctx) {
+  return [kindToggle(ctx), ...(ctx.ui.state.reportKind === 'sala' ? classView(ctx) : sheetView(ctx))];
+}
+
+function sheetView(ctx) {
   const state = ctx.records.state;
   const range = chosenRange(ctx.ui);
   const result = buildTimesheet({
@@ -310,7 +370,7 @@ export function reportsView(ctx) {
 
   return [
     el('div', { class: 'no-print' },
-      periodBox(ctx, result, range.error),
+      periodBox(ctx, result.period, range.error),
       el('p', { class: 'soft' }, `Folha de frequência de ${periodTitle(result.period)}, montada com os turnos lançados. Confira, ajuste os horários se precisar e imprima ou salve em PDF.`),
       ...feedback(ctx),
       headerSection(ctx, config),

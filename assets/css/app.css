@@ -368,6 +368,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .sheet-table thead th { background: var(--weekend-bg); }
 .sheet-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .sheet-table tr.weekend { background: var(--weekend-bg); }
+.class-report .sheet-table { min-width: 0; }
+.class-report .sheet-table tr.warn td { font-style: italic; }
 .sheet-table tr.warn th:first-child::after { content: " ⚠"; }
 .sheet-table tr.future { font-style: italic; }
 .sheet-table tfoot th, .sheet-table tfoot td { font-weight: 700; }

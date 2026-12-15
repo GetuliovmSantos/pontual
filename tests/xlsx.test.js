@@ -170,3 +170,14 @@ test('folha com três pares: colunas, fórmulas, mesclagens e assinaturas se aju
   assert.match(xml, /<mergeCell ref="B1:I1"\/>.*<mergeCell ref="A2:H2"\/>.*<mergeCell ref="A34:G34"\/>/s);
   assert.match(xml, /<mergeCell ref="H37:I37"\/>/);
 });
+
+test('período livre: cabeçalho "Período", total do período e nome do arquivo com as datas', () => {
+  const custom = buildTimesheet({
+    records: [], params: [], conversion: [], from: '2026-10-21', to: '2026-11-15', report: {}, rows: [], today: '2026-11-30',
+  });
+  const xml = sheetOf(unzip(timesheetXlsx({ result: custom, monthName: 'Outubro de 2026' })));
+  assert.match(xml, /Período: 21\/10\/2026 a 15\/11\/2026/);
+  assert.match(xml, /Total do período/);
+  assert.equal(timesheetFileName('2026-10', custom.period), 'folha-frequencia-2026-10-21-a-2026-11-15.xlsx');
+  assert.equal(timesheetFileName('2026-11'), 'folha-frequencia-2026-11.xlsx');
+});

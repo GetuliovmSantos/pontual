@@ -1,7 +1,8 @@
 // Mês > Relatórios: folha de frequência do mês, para conferir, ajustar os horários e imprimir ou salvar em PDF.
+import { addDays } from '../calc.js';
 import { formatDate, formatTime } from '../validate.js';
 import {
-  MODES, MODE_HELP, buildTimesheet, extraRuleText, hoursDecimal,
+  MAX_SHEET_DAYS, MODES, MODE_HELP, buildTimesheet, extraRuleText, hoursDecimal,
 } from '../timesheet.js';
 import { advanceOnComplete } from './autoadvance.js';
 import { el } from './dom.js';
@@ -9,6 +10,7 @@ import { monthLabel } from './format.js';
 import { checkLogoFile, readLogo } from './logo.js';
 import { announcer } from './announce.js';
 import { notice, validationNotice } from './notice.js';
+import { rangeError, rangePresets } from './range.js';
 import { requestFocus } from './tabs.js';
 import { timesheetFileName, timesheetXlsx } from '../timesheetxlsx.js';
 
@@ -232,6 +234,34 @@ function dayRows(ctx, day, { pairs, adjustable }) {
   return [row];
 }
 
+// Período escolhido em "De / Até"; sem as duas datas ou com erro, a folha mostra o mês visto.
+function chosenRange(ui) {
+  const { sheetFrom: from, sheetTo: to } = ui.state;
+  if (!from || !to) return { error: null };
+  const error = rangeError(from, to) ?? (to > addDays(from, MAX_SHEET_DAYS - 1) ? `Escolha no máximo ${MAX_SHEET_DAYS} dias.` : null);
+  return error ? { error } : { from, to };
+}
+
+const periodTitle = (period) => (period.wholeMonth ? monthLabel(period.from.slice(0, 7)) : `${formatDate(period.from)} a ${formatDate(period.to)}`);
+
+function periodBox(ctx, result, error) {
+  const { ui, records, today } = ctx;
+  const shown = error ? { sheetFrom: ui.state.sheetFrom ?? '', sheetTo: ui.state.sheetTo ?? '' } : { sheetFrom: result.period.from, sheetTo: result.period.to };
+  const pick = (patch, id) => { requestFocus(id); ui.set(patch); };
+  const date = (id, label, key, other) => field(id, label, el('input', {
+    id, type: 'date', value: shown[key],
+    onChange: (e) => pick({ [key]: e.target.value || null, [other]: ui.state[other] ?? shown[other] }, id),
+  }));
+  const halves = rangePresets(today(), records.state.month).filter((p) => p.id === 'first' || p.id === 'second');
+  return el('div', {},
+    el('div', { class: 'row' }, date('rep-from', 'De', 'sheetFrom', 'sheetTo'), date('rep-to', 'Até', 'sheetTo', 'sheetFrom')),
+    el('div', { class: 'row' },
+      button('Mês inteiro', () => pick({ sheetFrom: null, sheetTo: null }, 'rep-p-month'), { id: 'rep-p-month' }),
+      ...halves.map((p) => button(p.label, () => pick({ sheetFrom: p.from, sheetTo: p.to }, `rep-p-${p.id}`), { id: `rep-p-${p.id}` }))),
+    el('p', { class: 'hint' }, `Escolha qualquer período, de até ${MAX_SHEET_DAYS} dias, mesmo que atravesse dois meses.`),
+    error ? notice('warning', `${error} A folha abaixo mostra o mês inteiro.`) : null);
+}
+
 function sheetArticle(ctx, result) {
   const { config } = result;
   const { state } = ctx.records;
@@ -241,14 +271,14 @@ function sheetArticle(ctx, result) {
   const columns = { pairs: result.pairs, adjustable };
   const editingDay = adjustable ? result.days.find((day) => day.date === ctx.ui.state.sheetEdit?.date) : null;
   const line = (label, value) => (value ? el('p', {}, el('strong', {}, `${label}: `), value) : null);
-  return el('article', { class: 'sheet', 'aria-label': `Folha de frequência de ${monthLabel(state.month)}` },
+  return el('article', { class: 'sheet', 'aria-label': `Folha de frequência de ${periodTitle(result.period)}` },
     el('header', { class: 'sheet-head' },
       logo ? el('img', { class: 'sheet-logo', src: logo, alt: '' }) : null,
       el('div', {},
         el('h3', {}, 'REGISTRO DE FREQ. MANUAL'),
         line('Empresa', config.empresa),
         line('CNPJ', config.cnpj),
-        line('Mês/Ano de Referência', monthLabel(state.month).replace(' de ', '/')),
+        result.period.wholeMonth ? line('Mês/Ano de Referência', monthLabel(state.month).replace(' de ', '/')) : line('Período', periodTitle(result.period)),
         line('Nome Funcionário', config.nome),
         line('Matrícula', config.matricula))),
     editingDay ? editor(ctx, editingDay) : null,
@@ -259,7 +289,7 @@ function sheetArticle(ctx, result) {
         adjustable ? el('th', { scope: 'col', class: 'no-print' }, el('span', { class: 'sr-only' }, 'Ações')) : null)),
       el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day, columns))),
       el('tfoot', {}, el('tr', {},
-        el('th', { scope: 'row', colspan: 1 + result.pairs * 2 }, 'Total do mês'),
+        el('th', { scope: 'row', colspan: 1 + result.pairs * 2 }, result.period.wholeMonth ? 'Total do mês' : 'Total do período'),
         el('td', { class: 'num' }, hoursDecimal(result.totalMinutes)),
         el('td', { class: 'num' }, hoursDecimal(result.extraMinutes)),
         adjustable ? el('td', { class: 'no-print' }) : null)))),
@@ -270,8 +300,9 @@ function sheetArticle(ctx, result) {
 
 export function reportsView(ctx) {
   const state = ctx.records.state;
+  const range = chosenRange(ctx.ui);
   const result = buildTimesheet({
-    records: state.records, params: state.params, conversion: state.conversion, month: state.month,
+    records: state.records, params: state.params, conversion: state.conversion, month: state.month, from: range.from, to: range.to,
     report: state.report, rows: state.timesheet, today: ctx.today(),
   });
   const { config } = result;
@@ -279,7 +310,8 @@ export function reportsView(ctx) {
 
   return [
     el('div', { class: 'no-print' },
-      el('p', { class: 'soft' }, `Folha de frequência de ${monthLabel(state.month)}, montada com os turnos lançados. Confira, ajuste os horários se precisar e imprima ou salve em PDF.`),
+      periodBox(ctx, result, range.error),
+      el('p', { class: 'soft' }, `Folha de frequência de ${periodTitle(result.period)}, montada com os turnos lançados. Confira, ajuste os horários se precisar e imprima ou salve em PDF.`),
       ...feedback(ctx),
       headerSection(ctx, config),
       modeSection(ctx, config),
@@ -292,8 +324,8 @@ export function reportsView(ctx) {
       el('div', { class: 'row' },
         button('Imprimir ou salvar em PDF', () => ctx.print(), { id: 'rep-print', class: 'btn-primary' }),
         button('Baixar Excel (.xlsx)', () => {
-          const bytes = timesheetXlsx({ result, monthName: monthLabel(state.month), logoDataUrl: ctx.logo.get() });
-          ctx.download(timesheetFileName(state.month), bytes, XLSX_TYPE);
+          const bytes = timesheetXlsx({ result, monthName: monthLabel(result.period.from.slice(0, 7)), logoDataUrl: ctx.logo.get() });
+          ctx.download(timesheetFileName(state.month, result.period), bytes, XLSX_TYPE);
           announcer.say('Arquivo do Excel gerado.');
         }, { id: 'rep-xlsx' })),
       el('p', { class: 'hint' }, 'Na janela de impressão, escolha "Salvar como PDF" para gerar o arquivo. O Excel é gerado aqui no aparelho e não passa por nenhum servidor.')),

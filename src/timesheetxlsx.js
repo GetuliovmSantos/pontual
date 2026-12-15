@@ -66,7 +66,8 @@ function fitLogo(dataUrl) {
 
 // result: saída de buildTimesheet; monthName: "Dezembro de 2026"; logoDataUrl: data URL PNG/JPEG ou null.
 export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new Date() }) {
-  const { config, days } = result;
+  const { config, days, period } = result;
+  const whole = period.wholeMonth;
   const logo = logoDataUrl ? fitLogo(logoDataUrl) : null;
   const first = 4;
   const last = first + days.length - 1;
@@ -88,7 +89,7 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   const header = [
     config.empresa && `Empresa: ${config.empresa}`,
     config.cnpj && `CNPJ: ${config.cnpj}`,
-    `Mês/Ano de Referência: ${monthName.replace(' de ', '/')}`,
+    whole ? `Mês/Ano de Referência: ${monthName.replace(' de ', '/')}` : `Período: ${formatDate(period.from)} a ${formatDate(period.to)}`,
     config.nome && `Nome Funcionário: ${config.nome}`,
     config.matricula && `Matrícula: ${config.matricula}`,
   ].filter(Boolean);
@@ -124,7 +125,7 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   });
 
   row(totalRow, [
-    cell(`A${totalRow}`, S.totalLabel, 'Total do mês'),
+    cell(`A${totalRow}`, S.totalLabel, whole ? 'Total do mês' : 'Total do período'),
     ...range(1, hoursIndex - 1).map((c) => cell(`${c}${totalRow}`, S.totalLabel, '')),
     cell(`${hours}${totalRow}`, S.totalHours, { formula: `SUM(${hours}${first}:${hours}${last})`, value: round2(result.totalMinutes) }),
     cell(`${extra}${totalRow}`, S.totalHours, { formula: `SUM(${extra}${first}:${extra}${last})`, value: round2(result.extraMinutes) }),
@@ -145,9 +146,12 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
     + '<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>'
     + (logo ? '<drawing r:id="rId1"/>' : '');
 
-  const name = monthName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
+  const tabName = whole ? monthName : `${formatDate(period.from).slice(0, 5)} a ${formatDate(period.to).slice(0, 5)}`;
+  const name = tabName.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31);
   return workbook({ sheet: { name, xml, logo }, styles: STYLES, now });
 }
 
-// Nome do arquivo: folha-frequencia-2026-12.xlsx
-export const timesheetFileName = (month) => `folha-frequencia-${month}.xlsx`;
+// Nome do arquivo: folha-frequencia-2026-12.xlsx; período livre: folha-frequencia-2026-10-21-a-2026-11-15.xlsx
+export const timesheetFileName = (month, period = null) => (period && !period.wholeMonth
+  ? `folha-frequencia-${period.from}-a-${period.to}.xlsx`
+  : `folha-frequencia-${period ? period.from.slice(0, 7) : month}.xlsx`);

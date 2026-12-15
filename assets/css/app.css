@@ -393,6 +393,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
   .sheet-table { min-width: 0; font-size: 9pt; }
   .sheet-table th, .sheet-table td { border-color: #000; padding: 1pt 2.5pt; }
   .sheet-table thead th { white-space: normal; }
+  /* O total fica só no fim da folha: sem isto, o navegador repete a linha no rodapé de cada página. */
+  .sheet-table tfoot { display: table-row-group; }
   /* O dia numa linha só: quebrado, a folha de três colunas passava para a segunda página. */
   .sheet-table tbody th { white-space: nowrap; }
   .sheet-table thead th, .sheet-table tr.weekend { background: #e6e6e6; }

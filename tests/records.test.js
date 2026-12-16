@@ -488,3 +488,53 @@ test('descartar a pergunta também tira o "Tentar de novo" dela', async () => {
   records.skipClass();
   assert.equal(store.get().failure.action, 'load', 'falha de outra ação continua');
 });
+
+test('edição com resposta perdida: mudar de novo e salvar não é "outro aparelho"', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const save = sheets.save;
+  records.edit(saved[0].id);
+  records.change('end', '18:00');
+  sheets.save = async (...args) => { await save(...args); throw new Error('sem resposta'); };
+  await records.save();
+  sheets.save = save;
+  records.change('end', '17:45');
+  await records.save();
+  assert.equal(store.get().errors.length, 0);
+  assert.equal(saved[0].end, 1065);
+});
+
+test('renomear a turma com um turno dela aberto não acusa outro aparelho', async () => {
+  const { records, store, saved, sheets } = setup();
+  saved.push({ id: 'a', date: '2026-10-01', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 430, end: 750, note: 'T1', updatedAt: '' });
+  await records.open('x');
+  await records.load();
+  records.edit('a');
+  sheets.renameNote = async () => { saved[0] = { ...saved[0], note: 'T2' }; return 1; };
+  store.set({ renameAsk: { from: 'T1', to: 'T2', count: 1 } });
+  await records.renameNotes();
+  assert.equal(records.getDraft().note, 'T2');
+  await records.save();
+  assert.equal(store.get().errors.length, 0);
+});
+
+test('exclusão com resposta perdida: tentar de novo ainda oferece Desfazer', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const id = saved[0].id;
+  let lost = true;
+  sheets.remove = async () => {
+    const index = saved.findIndex((r) => r.id === id);
+    if (index < 0) return null;
+    const [removed] = saved.splice(index, 1);
+    if (lost) { lost = false; throw new Error('sem resposta'); }
+    return removed;
+  };
+  await records.remove(id);
+  await records.retry();
+  assert.equal(store.get().undo?.id, id);
+});

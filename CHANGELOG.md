@@ -10,6 +10,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Mudanças de regra (mutirão de testes)
 - Folha "Como fui orientado": a hora extra conta pelo horário real trabalhado, e não pelo horário que aparece na folha.
   Os períodos sugeridos não se sobrepõem, e o ajuste de um dia deixa de valer quando os turnos dele mudam.
+- Um período sugerido em "Como fui orientado" nunca passa de 23:59.
+- Reparar planilha usa o modelo de docente só se a própria planilha mostrar isso.
 - Um turno alterado ou excluído em outro aparelho não é mais sobrescrito: o app avisa. IDs repetidos ou um título de
   coluna diferente na aba Lançamentos param a operação, com a indicação do que conferir.
 

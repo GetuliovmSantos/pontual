@@ -190,6 +190,7 @@ function editor(ctx, day) {
       const forModel = edit.model && day.key;
       done(settings.controller.saveTimesheetRow({
         key: forModel ? day.key : dayKey(day),
+        clear: forModel ? day.date : undefined,
         input: { start1: edit.start1, end1: edit.end1, start2: edit.start2, end2: edit.end2 },
         label: forModel ? `para os ${model}` : `para ${shortDate(day.date)}`,
       }));

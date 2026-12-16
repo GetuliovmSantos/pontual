@@ -77,6 +77,7 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
         await live(sheets.updateConfig(id, 'classes', (rows) => saveClass(rows, { name, course, unit, code }, original)));
         const renamed = original !== null && renameRecords && original.trim() !== name.trim()
           ? await sheets.renameNote(id, original, name.trim()) : 0;
+        if (renamed) records.noteRenamed?.(original, name);
         const done = original === null ? 'adicionada' : 'salva';
         return `Turma "${name.trim()}" ${done}${renamed ? `; nome trocado em ${renamed} turno${renamed === 1 ? '' : 's'}` : ''}.`;
       });
@@ -127,13 +128,14 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     },
 
     // Horários de um dia (chave = data) ou de todos os dias com os mesmos horários (chave = os horários lançados).
-    saveTimesheetRow({ key, input, label }, pendingGate) {
+    // "clear": o ajuste próprio do dia sai, para o dia passar a seguir o modelo que está sendo salvo.
+    saveTimesheetRow({ key, input, label, clear }, pendingGate) {
       const parsed = parseSlotInputs(input);
       if (parsed.error) return invalid([parsed.error]);
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'saveTimesheetRow', arg: { key, input, label } }, gate, async (id) => {
-        await sheets.updateConfig(id, 'timesheet', (rows) => setTimesheetRow(rows, key, parsed.slots));
+      return perform({ name: 'saveTimesheetRow', arg: { key, input, label, clear } }, gate, async (id) => {
+        await sheets.updateConfig(id, 'timesheet', (rows) => setTimesheetRow(clear ? removeTimesheetRow(rows, clear) : rows, key, parsed.slots));
         return `Horários salvos ${label}.`;
       });
     },

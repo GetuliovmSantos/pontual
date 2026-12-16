@@ -82,12 +82,20 @@ export function createSheets({ request }) {
   const values = (spreadsheetId, range) => `${base(spreadsheetId)}/values/${encodeURIComponent(range)}`;
 
   // Linha (a partir de 1) do registro, relida a cada gravação porque a planilha pode ter mudado.
-  async function findRow(spreadsheetId, recordId) {
-    const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:I`)}?valueRenderOption=UNFORMATTED_VALUE`);
-    const rows = data.values ?? [];
-    const row = rowOf(rows, recordId);
-    return row === null ? null : { row, cells: rows[row - 2] };
+  const readRecords = async (spreadsheetId) => (await request(`${values(spreadsheetId, `${RECORDS}!A2:I`)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
+
+  async function findRow(spreadsheetId, recordId, rows = null) {
+    const all = rows ?? await readRecords(spreadsheetId);
+    const row = rowOf(all, recordId);
+    return row === null ? null : { row, cells: all[row - 2] };
   }
+
+  // Acrescenta logo depois da última linha ocupada (a API só corta as vazias do fim). Começar dali, e não do
+  // cabeçalho, evita escrever por cima do que vem depois de uma linha vazia, sem herdar o formato do cabeçalho.
+  const append = (spreadsheetId, used, rows) => request(
+    `${values(spreadsheetId, `${RECORDS}!A${used + 2}:I${used + 2}`)}:append?valueInputOption=RAW`,
+    { method: 'POST', body: { values: rows } },
+  );
 
   return {
     async load(spreadsheetId) {
@@ -107,7 +115,8 @@ export function createSheets({ request }) {
       const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`);
       const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = [], headerRows] = valueRanges
         .map((range) => range.values ?? []);
-      if (headerRows) checkHeader(headerRows[0] ?? []);
+      // Cabeçalho todo apagado não é coluna movida: abre, e o Reparar regrava.
+      if ((headerRows?.[0] ?? []).some((cell) => String(cell ?? '').trim() !== '')) checkHeader(headerRows[0]);
       const records = [];
       const problems = [];
       recordRows.forEach((row, index) => {
@@ -145,12 +154,13 @@ export function createSheets({ request }) {
 
     // Grava pelo ID: repetir uma gravação que ficou sem resposta não duplica o registro.
     async save(spreadsheetId, record, { isNew }) {
-      const found = await findRow(spreadsheetId, record.id);
+      const all = await readRecords(spreadsheetId);
+      const found = await findRow(spreadsheetId, record.id, all);
       if (found === null && !isNew) throw new RecordNotFoundError();
       const body = { values: [recordToRow(record)] };
       const row = found?.row;
       if (found === null) {
-        await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body });
+        await append(spreadsheetId, all.length, body.values);
       } else {
         await request(`${values(spreadsheetId, `${RECORDS}!A${row}:I${row}`)}?valueInputOption=RAW`, { method: 'PUT', body });
       }
@@ -160,14 +170,11 @@ export function createSheets({ request }) {
     // então repetir depois de uma falha de rede não duplica. Devolve quantos foram gravados.
     async saveMany(spreadsheetId, records) {
       if (records.length === 0) return 0;
-      const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-      const existing = new Set((data.values ?? []).map((row) => String(row[0])));
+      const all = await readRecords(spreadsheetId);
+      const existing = new Set(all.map((row) => String(row[0])));
       const fresh = records.filter((record) => !existing.has(record.id));
       if (fresh.length === 0) return 0;
-      await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
-        method: 'POST',
-        body: { values: fresh.map(recordToRow) },
-      });
+      await append(spreadsheetId, all.length, fresh.map(recordToRow));
       return fresh.length;
     },
 

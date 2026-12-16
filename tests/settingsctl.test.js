@@ -150,3 +150,14 @@ test('pedido pendente, Sair e entrar com outra conta: os Ajustes não gravam nad
   assert.equal(reloads.length, 0);
   assert.deepEqual([store.get().message, store.get().failure], ['', null]);
 });
+
+test('salvar o modelo também tira o ajuste próprio do dia', async () => {
+  const { store, tabs } = setup();
+  tabs.timesheet = [['2026-12-10@07:00-12:00', '07:00', '12:00', '', '']];
+  const sheets = { updateConfig: async (id, key, transform) => { tabs[key] = transform(tabs[key]); } };
+  const settings = (await import('../src/settingsctl.js')).createSettings({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} }, sheets, store, sheetId: () => 'x', records: { load: async () => {} },
+  });
+  await settings.saveTimesheetRow({ key: 'modelo@07:00-12:00', input: { start1: '07:10', end1: '12:10', start2: '', end2: '' }, label: 'x', clear: '2026-12-10' });
+  assert.deepEqual(tabs.timesheet.map((row) => row[0]), ['modelo@07:00-12:00']);
+});

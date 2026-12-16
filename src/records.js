@@ -46,7 +46,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   let draft = null;
   let shiftChosen = false;
   // Como estava o turno quando a edição foi aberta.
-  let opened = '';
+  let opened = new Set();
   // O "hoje" que a tela está usando, para perceber quando o dia vira com o app aberto.
   let seenDay = null;
   // Assinatura do que o app já perguntou antes de salvar: o segundo toque em Salvar, com o mesmo conteúdo, grava.
@@ -279,7 +279,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const { id, date, shift, activity, start, end, note } = record;
       draft = { id, date, shift, activity, note, start: formatTime(start), end: formatTime(end), ...NO_CLASS };
       shiftChosen = true;
-      opened = versionOf(record);
+      opened = new Set([versionOf(record)]);
       store.set({ editingId: id, confirmingId: null, errors: [], warnings: [], message: '', undo: null });
     },
 
@@ -307,7 +307,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
           input.id = draft.id = newId();
           stored = undefined;
         }
-        if (!isNew && stored && !same && versionOf(stored) !== opened) {
+        if (!isNew && stored && !same && !opened.has(versionOf(stored))) {
           store.set({ ...data, errors: ['Este turno foi alterado em outro aparelho. Toque em Cancelar para ver a versão atual.'], status: 'idle', confirm: null });
           return;
         }
@@ -331,6 +331,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         asked = null;
         const before = isNew ? null : stored;
         const saved = same ? stored : { ...record, updatedAt: now() };
+        // Versão que esta tela vai tentar gravar: se a resposta se perder, ela não é de outro aparelho.
+        if (!isNew) opened.add(versionOf(saved));
         if (!same) await live(sheets.save(id, saved, { isNew }));
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
         store.set({ ...data, records });
@@ -356,9 +358,13 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     remove(recordId, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
+      const { failure, records: listed } = store.get();
+      const retrying = failure?.action === 'remove' && failure.arg === recordId;
+      const shown = listed.find((r) => r.id === recordId) ?? null;
       return perform('removing', { name: 'remove', arg: recordId }, gate, async (id, live) => {
         // O que a planilha tinha na hora (não o que a tela mostrava); null se outro aparelho já tinha excluído.
-        const removed = await live(sheets.remove(id, recordId));
+        // Numa repetição, null também pode ser a primeira tentativa que deu certo: vale o turno da tela.
+        const removed = (await live(sheets.remove(id, recordId))) ?? (retrying ? shown : null);
         const records = store.get().records.filter((r) => r.id !== recordId);
         // O registro excluído fica só na memória, para "Desfazer" logo em seguida (nada vai para o navegador).
         const message = removed === null ? 'Esse turno já tinha sido excluído.' : 'Registro excluído.';
@@ -366,6 +372,16 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         if (store.get().editingId === recordId) resetForm(store.get().date, patch);
         else store.set(patch);
       });
+    },
+
+    // A turma foi renomeada com um turno dela aberto em edição: não é "outro aparelho".
+    noteRenamed(from, to) {
+      const { editingId, records } = store.get();
+      const record = records.find((r) => r.id === editingId);
+      if (!record || !draft || !sameNote(record.note, from)) return;
+      const next = String(to).trim();
+      opened.add(versionOf({ ...record, note: next }));
+      if (sameNote(draft.note, from)) draft.note = next;
     },
 
     // Troca o nome da turma nos outros turnos que tinham o nome antigo (depois de editar um turno).
@@ -379,6 +395,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
           await live(sheets.updateConfig(id, 'classes', (rows) => renameClass(rows, renameAsk)));
         }
         const changed = await live(sheets.renameNote(id, renameAsk.from, renameAsk.to));
+        controller.noteRenamed(renameAsk.from, renameAsk.to);
         const data = await live(sheets.load(id));
         store.set({ ...data, renameAsk: null, message: `Nome trocado em ${changed} turno${changed === 1 ? '' : 's'}.`, status: 'idle' });
       });

@@ -69,8 +69,7 @@ test('coluna inserida em Lançamentos: não lê e diz qual coluna mudou', async 
 test('registro novo é acrescentado sem interpretar fórmulas', async () => {
   const { sheets, calls } = setup();
   await sheets.save('x', record, { isNew: true });
-  // INSERT_ROWS: sem isso, o append grava depois da 1ª tabela e pode sobrescrever o que vem depois de uma linha vazia.
-  assert.match(calls.at(-1).url, /:append\?valueInputOption=RAW&insertDataOption=INSERT_ROWS$/);
+  assert.match(calls.at(-1).url, /A2:I2:append\?valueInputOption=RAW$/);
 });
 
 test('registro existente é atualizado na própria linha, mesmo ao repetir um "novo"', async () => {
@@ -138,7 +137,7 @@ test('saveMany grava todos numa só chamada de gravação', async () => {
   assert.equal(await sheets.saveMany('x', [rec('a'), rec('b'), rec('c')]), 3);
   const writes = calls.filter((c) => c.method !== 'GET');
   assert.equal(writes.length, 1);
-  assert.match(writes[0].url, /:append\?valueInputOption=RAW&insertDataOption=INSERT_ROWS$/);
+  assert.match(writes[0].url, /A3:I3:append\?valueInputOption=RAW$/);
   assert.equal(writes[0].body.values.length, 3);
 });
 
@@ -203,4 +202,15 @@ test('turno digitado à mão é normalizado; saída antes da entrada e data fora
   const data = await loadWith({ records: [row({ 5: 0.5, 6: 1 / 3 }), row({ 1: 14 }), row({ 1: 1e9 }), row({ 1: 73051 }), row({})] });
   assert.deepEqual(data.problems, [2, 3, 4, 5]);
   assert.equal(data.records.length, 1);
+});
+
+test('com linha vazia no meio, o registro novo vai depois da última linha ocupada', async () => {
+  const { sheets, calls } = setup(['z', '', 'y', 'w']);
+  await sheets.save('x', record, { isNew: true });
+  assert.match(calls.at(-1).url, /A6:I6:append/);
+});
+
+test('cabeçalho de Lançamentos todo apagado não impede de abrir', async () => {
+  const { sheets } = setup([], [{ values: [recordToRow(record)] }, {}, {}, {}, {}, {}, {}, {}]);
+  assert.equal((await sheets.load('x')).records.length, 1);
 });

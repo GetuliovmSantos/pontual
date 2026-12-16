@@ -120,7 +120,9 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
       cell(`${hours}${r}`, weekend ? S.weekHours : S.hours, {
         formula: `ROUND((${pairs.map((pair) => `(${pair.end}${r}-${pair.start}${r})`).join('+')})*24,2)`, value: round2(day.minutes),
       }),
-      cell(`${extra}${r}`, weekend ? S.weekHours : S.hours, { ...extraRule(r), value: round2(day.extraMinutes) }),
+      // Em "orientado" as colunas trazem as horas pagas, e a extra é a do horário real: vai como número.
+      cell(`${extra}${r}`, weekend ? S.weekHours : S.hours,
+        config.modo === 'orientado' ? round2(day.extraMinutes) : { ...extraRule(r), value: round2(day.extraMinutes) }),
     ]);
   });
 

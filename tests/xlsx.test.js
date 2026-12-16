@@ -200,3 +200,12 @@ test('Excel do relatório de sala: título, instrutor, período, linhas e total 
   const whole = sheetOf(unzip(classReportXlsx({ result, instructor: 'P', whole: true, monthName: 'Outubro de 2026' })));
   assert.match(whole, /RELATÓRIO DE HORAS MENSAL/);
 });
+
+test('folha orientada: a hora extra vai como número, do horário real, sem fórmula sobre as horas pagas', () => {
+  const long = [...records.slice(0, 2), { id: 'n', date: '2026-11-04', shift: 'Manhã', activity: 'Aula', type: 'Sala', start: 430, end: 750, note: '' }];
+  const data = buildTimesheet({ records: long, params: [], conversion: [[SINCE, 320, 360]], month: '2026-11', report: { modo: 'orientado' } });
+  const xml = sheetOf(unzip(timesheetXlsx({ result: data, monthName: 'Novembro de 2026' })));
+  assert.ok(!xml.includes('<f>IF('));
+  assert.match(xml, /<c r="G6" s="4"><v>1<\/v><\/c>/);
+  assert.match(xml, /<c r="G7" s="4"><v>0<\/v><\/c>/);
+});

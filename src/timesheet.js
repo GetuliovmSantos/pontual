@@ -14,7 +14,7 @@ export const MODE_HELP = Object.freeze({
     + 'Para mudar um horário, edite o turno em Hoje.',
   orientado: 'A folha calcula as horas pela entrada e pela saída. Como a hora-aula pode ser paga com duração diferente do relógio '
     + '(07:10 a 12:30 são 5 h 20 min, pagas como 6 h), cada turno aparece com a duração das horas pagas, e não com o horário real. '
-    + 'Use esta forma quando a sua gestão pediu assim.',
+    + 'A hora extra segue o horário real. Use esta forma quando a sua gestão pediu assim.',
 });
 
 const number = (value, fallback) => {
@@ -138,7 +138,8 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
     if (shifts.length > 0 && slots.every(valid) && minutes !== expected) {
       warnings.push(`a folha soma ${hoursDecimal(minutes)} h e ${config.modo === 'orientado' ? 'as horas pagas são' : 'os turnos somam'} ${hoursDecimal(expected)} h`);
     }
-    const extraMinutes = minutes >= config.extraAPartirDe * 60 ? minutes - config.jornada * 60 : 0;
+    // Hora extra pelo horário real, também em "orientado": a folha é assinada, e a hora-aula paga não cria tempo trabalhado.
+    const extraMinutes = worked >= config.extraAPartirDe * 60 ? worked - config.jornada * 60 : 0;
 
     return {
       date, weekday: new Date(`${date}T00:00:00Z`).getUTCDay(), shifts: shifts.length, key, source, slots,
@@ -160,7 +161,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
 }
 
 // A regra da hora extra, para a pessoa ler na tela.
-export const extraRuleText = (config) => `Hora extra: nos dias com ${String(config.extraAPartirDe).replace('.', ',')} h ou mais na folha, `
+export const extraRuleText = (config) => `Hora extra: nos dias com ${String(config.extraAPartirDe).replace('.', ',')} h ou mais trabalhadas (horário real), `
   + `conta o que passa de ${String(config.jornada).replace('.', ',')} h.`;
 
 // Entradas digitadas ({ start1, end1, start2, end2 }) -> { slots } ou { error }.

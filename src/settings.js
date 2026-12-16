@@ -178,6 +178,19 @@ export function renameClass(rows, ask) {
   return rows.map((row) => (renames && sameName(row[0], ask.from) ? [clean(ask.to), ...row.slice(1)] : [...row]));
 }
 
+// Turmas de aulas em sala já lançadas que não estão no cadastro, com quantos turnos cada uma tem.
+export function unregisteredNotes(records, classes) {
+  const found = new Map();
+  records.forEach((record) => {
+    const name = clean(record.note);
+    if (record.type !== 'Sala' || !name || /^Período \d/.test(name) || classes.some((c) => sameName(c.name, name))) return;
+    const item = found.get(name.toLowerCase()) ?? { name, count: 0 };
+    item.count += 1;
+    found.set(name.toLowerCase(), item);
+  });
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 // Quantos registros usam esse nome em "Turma ou local".
 export const countNote = (records, name) => records.filter((r) => sameName(r.note, name)).length;
 

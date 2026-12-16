@@ -251,3 +251,49 @@ test('"Trocar nos outros turnos" também leva o nome novo ao cadastro da turma',
   await records.renameNotes();
   assert.deepEqual(tabs.classes, [['T1-A', 'C', 'U', '']]);
 });
+
+test('turma em Hoje: salva o turno e cadastra; se o cadastro falhar, repete só o cadastro', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  let rows = [];
+  let down = true;
+  let saves = 0;
+  const save = sheets.save;
+  sheets.save = async (...args) => { saves += 1; return save(...args); };
+  sheets.updateConfig = async (id, key, transform) => {
+    if (down) throw new Error('503');
+    rows = transform(rows);
+  };
+  await records.open('x');
+  fill();
+  records.change('note', 'T9');
+  assert.equal(records.needsClass(), true);
+  records.change('course', 'Curso');
+  records.change('unit', 'UC');
+  await records.save();
+  assert.equal(saved.length, 1);
+  assert.equal(store.get().failure, null);
+  assert.equal(store.get().classPending.name, 'T9');
+  down = false;
+  await records.retryClass();
+  assert.equal(saves, 1, 'o turno não é regravado');
+  assert.deepEqual(rows, [['T9', 'Curso', 'UC', '']]);
+  assert.equal(store.get().classPending, null);
+  assert.equal(store.get().classes[0].name, 'T9');
+});
+
+test('turma em Hoje: bloco pela metade pergunta antes e salva o turno sem cadastrar', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  sheets.updateConfig = async () => { throw new Error('não devia gravar'); };
+  await records.open('x');
+  fill();
+  records.change('note', 'T'.repeat(81));
+  assert.equal(records.needsClass(), false, 'nome que o cadastro não aceita não é oferecido');
+  records.change('note', 'T9');
+  records.change('course', 'Curso');
+  await records.save();
+  assert.equal(saved.length, 0);
+  assert.match(records.confirmFor().items.join(' '), /turma não será cadastrada/);
+  await records.save();
+  assert.equal(saved.length, 1);
+  assert.equal(store.get().classPending, null);
+});

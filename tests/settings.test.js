@@ -138,3 +138,10 @@ test('turma: nome, curso e unidade obrigatórios; nome sem repetir; ID opcional'
   assert.deepEqual(removeClass(rows, 'CIBERSISTEMAS T1'), []);
   assert.equal(countNote([{ note: 'Turma A ' }, { note: 'turma a' }, { note: 'B' }], 'Turma A'), 2);
 });
+
+test('turmas lançadas sem cadastro: só aulas em sala, sem repetir nem referência de período', async () => {
+  const { unregisteredNotes } = await import('../src/settings.js');
+  const sala = (note) => ({ type: 'Sala', note });
+  const records = [sala('b'), sala('B '), sala('A'), sala(''), sala('Período 3'), { type: 'Extra', note: 'C' }, sala('Feita')];
+  assert.deepEqual(unregisteredNotes(records, [{ name: 'feita' }]), [{ name: 'A', count: 1 }, { name: 'b', count: 2 }]);
+});

@@ -1,6 +1,6 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { renameClass, renamesClass } from './settings.js';
+import { MAX_CLASS_TEXT, renameClass, renamesClass, saveClass } from './settings.js';
 import { confirmChecks, defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
@@ -9,7 +9,15 @@ const FAILURE_TEXT = {
   remove: 'Não foi possível confirmar a exclusão.',
   undoRemove: 'Não foi possível desfazer a exclusão.',
   renameNotes: 'Não foi possível trocar o nome nos outros turnos.',
+  retryClass: 'Não foi possível cadastrar a turma.',
 };
+
+const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+const isPeriodRef = (note) => /^Período \d/.test(note);
+// Aula em sala com turma que ainda não está no cadastro: é quando Hoje oferece cadastrar.
+// Nome maior do que o cadastro aceita não é oferecido: não haveria como gravar.
+const unregistered = (classes, type, note) => type === 'Sala' && note !== '' && note.length <= MAX_CLASS_TEXT && !isPeriodRef(note)
+  && !classes.some((c) => sameNote(c.name, note));
 
 // Turmas ou locais já anotados, do mais recente para o mais antigo, sem repetir. A referência automática de período
 // não é uma turma e fica de fora.
@@ -32,7 +40,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   let seenDay = null;
   // Assinatura do que o app já perguntou antes de salvar: o segundo toque em Salvar, com o mesmo conteúdo, grava.
   let asked = null;
-  const signatureOf = (input) => JSON.stringify([input.date, input.shift, input.start, input.end, input.activity]);
+  const signatureOf = (input) => JSON.stringify([input.date, input.shift, input.start, input.end, input.activity, input.course, input.unit, input.code]);
+  const NO_CLASS = { course: '', unit: '', code: '' };
 
   const isBusy = () => ['loading', 'saving', 'removing'].includes(store.get().status);
 
@@ -46,12 +55,29 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     const last = lastRecord(records, date);
     const chosen = active.find((a) => a.name === last?.activity) ?? active[0];
     shiftChosen = false;
-    return { id: newId(), date, shift: SHIFTS[0], activity: chosen?.name ?? '', start: '', end: '', note: '' };
+    return { id: newId(), date, shift: SHIFTS[0], activity: chosen?.name ?? '', start: '', end: '', note: '', ...NO_CLASS };
   }
 
   function resetForm(date, patch = {}) {
     draft = blankDraft(date);
     store.set({ editingId: null, confirmingId: null, errors: [], date, ...patch });
+  }
+
+  // Cadastra a turma depois de o turno já estar salvo. A falha fica à parte: repetir nunca regrava o turno.
+  async function registerClass(cls) {
+    try {
+      let rows = [];
+      await sheets.updateConfig(spreadsheetId, 'classes', (current) => {
+        rows = current.some((row) => sameNote(row[0], cls.name)) ? current : saveClass(current, cls);
+        return rows;
+      });
+      const text = (cell) => String(cell ?? '').trim();
+      const classes = rows.filter((row) => text(row[0]))
+        .map(([name, course, unit, code]) => ({ name: text(name), course: text(course), unit: text(unit), code: text(code) }));
+      return { classes, classPending: null };
+    } catch (error) {
+      return { classPending: { ...cls, error: error.message } };
+    }
   }
 
   // "gate" é a autorização iniciada pelo clique, antes de qualquer espera.
@@ -82,7 +108,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       seenDay = today();
       store.set({
         status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
-        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, confirm: null, undo: null, renameAsk: null,
+        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, confirm: null, undo: null, renameAsk: null, classPending: null,
       });
       return controller.load();
     },
@@ -94,7 +120,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       seenDay = null;
       store.set({
         status: 'idle', records: [], activities: [], problems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], loaded: false,
-        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null,
+        editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, classPending: null,
       });
     },
 
@@ -145,6 +171,17 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
         store.set({ ...data, loaded: true, status: 'idle' });
       }).then(() => !store.get().failure);
+    },
+
+    // Se o formulário deve oferecer o cadastro da turma digitada.
+    needsClass() {
+      const state = store.get();
+      if (!draft) return false;
+      const previous = state.records.find((record) => record.id === draft.id);
+      const type = previous && previous.activity === draft.activity
+        ? previous.type
+        : state.activities.find((a) => a.name === draft.activity)?.type;
+      return unregistered(state.classes ?? [], type, String(draft.note ?? '').trim());
     },
 
     // Atualiza o rascunho sem redesenhar; devolve-o para a tela acompanhar o turno sugerido.
@@ -201,7 +238,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const record = store.get().records.find((r) => r.id === recordId);
       if (isBusy() || !record) return;
       const { id, date, shift, activity, start, end, note } = record;
-      draft = { id, date, shift, activity, note, start: formatTime(start), end: formatTime(end) };
+      draft = { id, date, shift, activity, note, start: formatTime(start), end: formatTime(end), ...NO_CLASS };
       shiftChosen = true;
       store.set({ editingId: id, confirmingId: null, errors: [], warnings: [], message: '', undo: null });
     },
@@ -229,6 +266,10 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         }
         // Parece erro? Pergunta uma vez; o segundo toque em Salvar, com o mesmo conteúdo, grava.
         const checks = confirmChecks(input, data.records, today());
+        const wantsClass = unregistered(data.classes ?? [], record.type, record.note)
+          && [input.course, input.unit, input.code].some((value) => String(value ?? '').trim());
+        const completeClass = wantsClass && String(input.course ?? '').trim() !== '' && String(input.unit ?? '').trim() !== '';
+        if (wantsClass && !completeClass) checks.push('Falta o curso ou a unidade curricular: o turno será salvo, mas a turma não será cadastrada.');
         const signature = signatureOf(input);
         if (checks.length > 0 && asked !== signature) {
           asked = signature;
@@ -246,12 +287,16 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         const when = `${formatDate(saved.date)}, ${formatTime(saved.start)} a ${formatTime(saved.end)}`;
         // Mudou o nome da turma de um turno que já existia: pergunta se troca nos outros turnos com o nome antigo.
         const oldNote = String(before?.note ?? '').trim();
-        const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === b.toLowerCase();
-        const others = oldNote && !/^Período \d/.test(oldNote) && !sameNote(saved.note, oldNote)
+        const others = oldNote && !isPeriodRef(oldNote) && !sameNote(saved.note, oldNote)
           ? records.filter((r) => sameNote(r.note, oldNote)).length : 0;
+        const classPatch = completeClass
+          ? await registerClass({ name: saved.note, course: input.course, unit: input.unit, code: input.code ?? '' })
+          : { classPending: null };
+        const classDone = completeClass && !classPatch.classPending ? ` Turma "${saved.note}" cadastrada.` : '';
         resetForm(saved.date, {
+          ...classPatch,
           renameAsk: others > 0 ? { from: oldNote, to: saved.note, count: others } : null,
-          warnings: [], message: `Salvo na planilha: ${when}.`, status: 'idle', confirm: null, undo: null, month: saved.date.slice(0, 7),
+          warnings: [], message: `Salvo na planilha: ${when}.${classDone}`, status: 'idle', confirm: null, undo: null, month: saved.date.slice(0, 7),
         });
       });
     },
@@ -284,6 +329,22 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         const data = await sheets.load(spreadsheetId);
         store.set({ ...data, renameAsk: null, message: `Nome trocado em ${changed} turno${changed === 1 ? '' : 's'}.`, status: 'idle' });
       });
+    },
+
+    // "Tentar cadastrar de novo": só a turma, o turno já está salvo.
+    retryClass(pendingGate) {
+      const { classPending } = store.get();
+      if (isBusy() || !classPending) return Promise.resolve();
+      const gate = pendingGate ?? auth.ensureFresh();
+      return perform('saving', { name: 'retryClass' }, gate, async () => {
+        const { error, ...cls } = classPending;
+        const patch = await registerClass(cls);
+        store.set({ ...patch, status: 'idle', message: patch.classPending ? '' : `Turma "${cls.name}" cadastrada.` });
+      });
+    },
+
+    skipClass() {
+      store.set({ classPending: null });
     },
 
     dismissRename() {

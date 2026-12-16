@@ -18,13 +18,14 @@ export function buildClassReport({ records, params, conversion, classes, from, t
   const registry = new Map(classes.filter((c) => norm(c.name) && norm(c.course) && norm(c.unit)).map((c) => [norm(c.name), c]));
 
   const groups = new Map();
-  const loose = { minutes: 0, shifts: 0, names: new Set() };
+  const loose = { minutes: 0, shifts: 0, names: new Set(), blankDates: new Set() };
   paid.forEach((record) => {
     const found = registry.get(norm(record.note));
     if (!found) {
       loose.minutes += record.paid;
       loose.shifts += 1;
       loose.names.add(String(record.note ?? '').trim() || '(sem turma)');
+      if (!String(record.note ?? '').trim()) loose.blankDates.add(record.date);
       return;
     }
     const key = `${found.course.trim()}\u0000${found.unit.trim()}`;
@@ -44,7 +45,7 @@ export function buildClassReport({ records, params, conversion, classes, from, t
   return {
     from, to, rows,
     totalMinutes: rows.reduce((sum, row) => sum + row.minutes, 0),
-    unassigned: loose.minutes > 0 ? { minutes: loose.minutes, shifts: loose.shifts, names: [...loose.names] } : null,
+    unassigned: loose.minutes > 0 ? { minutes: loose.minutes, shifts: loose.shifts, names: [...loose.names], blankDates: [...loose.blankDates].sort() } : null,
   };
 }
 

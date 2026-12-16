@@ -72,6 +72,18 @@ function form(state, controller) {
   });
   const toActivity = advanceOnComplete('f-activity');
 
+  // Aparece e some enquanto a pessoa digita a turma ou troca a atividade, sem redesenhar a tela.
+  const extra = (id, label, name) => text(id, label, 'text', name, { maxlength: 80, autocomplete: 'off' });
+  const classBlock = el('details', {
+    class: 'advanced', id: 'f-class', hidden: !controller.needsClass(), open: Boolean(draft.course || draft.unit || draft.code),
+  },
+  el('summary', { id: 'f-class-open' }, 'Cadastrar esta turma (curso e UC)'),
+  extra('f-course', 'Curso', 'course'),
+  extra('f-unit', 'Unidade curricular', 'unit'),
+  extra('f-code', 'ID da turma (opcional)', 'code'),
+  el('p', { class: 'hint' }, 'Opcional. É o que o relatório de horas em sala usa. A turma é cadastrada ao salvar o turno.'));
+  const offerClass = () => { classBlock.hidden = !controller.needsClass(); };
+
   return el('form', { novalidate: true, onSubmit: (e) => { e.preventDefault(); controller.save(); } },
     el('fieldset', { disabled: state.status !== 'idle' },
       el('legend', {}, state.editingId ? 'Editar turno' : 'Novo turno'),
@@ -82,10 +94,13 @@ function form(state, controller) {
       start,
       text('f-end', 'Saída', 'time', 'end', { onInput: (e) => { dismiss(); controller.change('end', e.target.value); toActivity(e); } }),
       field('f-activity', 'Atividade', el('select', {
-        id: 'f-activity', onChange: (e) => controller.change('activity', e.target.value), ...invalid['f-activity'],
+        id: 'f-activity', onChange: (e) => { controller.change('activity', e.target.value); offerClass(); }, ...invalid['f-activity'],
       }, ...names.map((name) => option(name, draft.activity)))),
-      text('f-note', 'Turma ou local (opcional)', 'text', 'note', { maxlength: 500, list: 'f-notes', autocomplete: 'off' }),
+      text('f-note', 'Turma ou local (opcional)', 'text', 'note', {
+        maxlength: 500, list: 'f-notes', autocomplete: 'off', onInput: (e) => { dismiss(); controller.change('note', e.target.value); offerClass(); },
+      }),
       el('datalist', { id: 'f-notes' }, ...[...new Set([...state.classes.map((c) => c.name), ...recentNotes(state.records)])].map((note) => el('option', { value: note }))),
+      classBlock,
       el('div', { class: 'row' },
         el('button', { type: 'submit', id: 'f-save' }, state.status === 'saving' ? 'Salvando…' : pending ? 'Confirmar e salvar' : 'Salvar'),
         // O mesmo id nos dois: depois de cancelar, o foco fica no botão que entra no lugar.
@@ -159,6 +174,10 @@ export function todayView(ctx) {
     state.message && notice('success', state.message, state.undo
       ? el('div', { class: 'row' }, button('Desfazer', () => { requestFocus('day-title'); controller.undoRemove(); }, { id: 'rec-undo', disabled: state.status !== 'idle' }))
       : null),
+    state.classPending && notice('warning', `A turma "${state.classPending.name}" não foi cadastrada (o turno está salvo). ${state.classPending.error}`,
+      el('div', { class: 'row' },
+        button('Tentar cadastrar de novo', () => { requestFocus('day-title'); controller.retryClass(); }, { id: 'rec-class-retry', disabled: state.status !== 'idle' }),
+        button('Agora não', () => { requestFocus('day-title'); controller.skipClass(); }, { id: 'rec-class-skip' }))),
     state.renameAsk && notice('warning', `Trocar também o nome nos outros ${state.renameAsk.count} turno${state.renameAsk.count === 1 ? '' : 's'} que tinham "${state.renameAsk.from}"?${renamesClass(state.classes.map((c) => c.name), state.renameAsk) ? ' O cadastro da turma também passa a usar o nome novo.' : ''}`,
       el('div', { class: 'row' },
         button('Trocar nos outros turnos', () => { requestFocus('day-title'); controller.renameNotes(); }, { id: 'rec-rename-yes', disabled: state.status !== 'idle' }),

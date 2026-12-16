@@ -385,7 +385,9 @@ function sheetView(ctx) {
       headerSection(ctx, config),
       modeSection(ctx, config),
       logoSection(ctx),
-      result.futureDays > 0 ? notice('warning', `${result.futureDays} dias têm turnos ainda no futuro: eles entram na folha, como estão lançados.`) : null,
+      result.futureDays > 0 ? notice('warning', result.futureDays === 1
+        ? '1 dia tem turno ainda no futuro: ele entra na folha, como está lançado.'
+        : `${result.futureDays} dias têm turnos ainda no futuro: eles entram na folha, como estão lançados.`) : null,
       grouped.length > 0
         ? notice('warning', 'Confira estes dias:', el('ul', {}, ...grouped.map((w) => el('li', {}, `${shortDate(w.date)}: ${w.text}.`)),
           result.warnings.length > grouped.length ? el('li', {}, `e mais ${result.warnings.length - grouped.length}.`) : null))

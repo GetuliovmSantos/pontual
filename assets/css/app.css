@@ -216,7 +216,7 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .strip summary::-webkit-details-marker { display: none; }
 .strip summary::before { content: "▸"; }
 .strip details[open] > summary::before { content: "▾"; }
-.strip details .card { border: 0; padding: 0; margin: 0; }
+.strip details .card { border: 0; padding: 0; margin: var(--gap) 0 0; }
 
 .day-list { list-style: none; margin: 0; padding: 0; }
 .day-row {
@@ -399,6 +399,11 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .sheet-freq .sheet-table tr.sunday td.worked { background: #fff; color: #000; }
 .sheet-freq .sheet-table tbody tr td.ok { background: #c6efce; color: #006100; }
 .sheet-freq .sheet-table tbody tr td.sheet-actions { background: var(--surface); color: var(--text); }
+/* Respiro entre blocos que ficavam encostados. */
+.row.no-print { margin-bottom: var(--gap); }
+.no-print + .sheet { margin-top: var(--gap); }
+.field > button { margin-top: 0.25rem; }
+ul.records + *, form + details, button + details { margin-top: var(--gap); }
 .record-title { font-weight: 600; }
 /* Relatório de horas em sala: as cores do modelo, iguais nos dois temas e na impressão. */
 .class-report { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

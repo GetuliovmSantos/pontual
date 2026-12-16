@@ -50,7 +50,8 @@ test('load separa linhas ilegíveis e ignora linhas vazias', async () => {
 test('registro novo é acrescentado sem interpretar fórmulas', async () => {
   const { sheets, calls } = setup();
   await sheets.save('x', record, { isNew: true });
-  assert.match(calls.at(-1).url, /:append\?valueInputOption=RAW$/);
+  // INSERT_ROWS: sem isso, o append grava depois da 1ª tabela e pode sobrescrever o que vem depois de uma linha vazia.
+  assert.match(calls.at(-1).url, /:append\?valueInputOption=RAW&insertDataOption=INSERT_ROWS$/);
 });
 
 test('registro existente é atualizado na própria linha, mesmo ao repetir um "novo"', async () => {
@@ -109,7 +110,7 @@ test('saveMany grava todos numa só chamada de gravação', async () => {
   assert.equal(await sheets.saveMany('x', [rec('a'), rec('b'), rec('c')]), 3);
   const writes = calls.filter((c) => c.method !== 'GET');
   assert.equal(writes.length, 1);
-  assert.match(writes[0].url, /:append\?valueInputOption=RAW$/);
+  assert.match(writes[0].url, /:append\?valueInputOption=RAW&insertDataOption=INSERT_ROWS$/);
   assert.equal(writes[0].body.values.length, 3);
 });
 

@@ -109,7 +109,7 @@ export function createSheets({ request }) {
       if (row === null && !isNew) throw new RecordNotFoundError();
       const body = { values: [recordToRow(record)] };
       if (row === null) {
-        await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW`, { method: 'POST', body });
+        await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body });
       } else {
         await request(`${values(spreadsheetId, `${RECORDS}!A${row}:I${row}`)}?valueInputOption=RAW`, { method: 'PUT', body });
       }
@@ -123,7 +123,7 @@ export function createSheets({ request }) {
       const existing = new Set((data.values ?? []).map((row) => String(row[0])));
       const fresh = records.filter((record) => !existing.has(record.id));
       if (fresh.length === 0) return 0;
-      await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW`, {
+      await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, {
         method: 'POST',
         body: { values: fresh.map(recordToRow) },
       });

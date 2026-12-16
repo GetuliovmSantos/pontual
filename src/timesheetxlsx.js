@@ -7,12 +7,12 @@ import {
 const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 
 // Índices de estilo (ver STYLES): quem monta as linhas só escolhe o nome.
-const S = {
+export const S = {
   title: 1, text: 2, time: 3, hours: 4, weekText: 5, weekTime: 6, weekHours: 7, head: 8, block: 9, monthTotal: 10, sign: 11,
   totalLabel: 12, totalHours: 13,
 };
 
-const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+export const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
 <numFmts count="3">
 <numFmt numFmtId="164" formatCode="0.00;-0.00;;@"/>

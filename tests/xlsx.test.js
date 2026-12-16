@@ -4,6 +4,8 @@ import {
   cell, crc32, dataUrlToBytes, escapeXml, imageSize, utf8, zip,
 } from '../src/xlsx.js';
 import { buildTimesheet } from '../src/timesheet.js';
+import { buildClassReport } from '../src/classreport.js';
+import { classReportXlsx } from '../src/classreportxlsx.js';
 import { timesheetFileName, timesheetXlsx } from '../src/timesheetxlsx.js';
 
 // Leitor mínimo de zip "stored": confere o que o arquivo gerado promete na lista central.
@@ -180,4 +182,21 @@ test('período livre: cabeçalho "Período", total do período e nome do arquivo
   assert.match(xml, /Total do período/);
   assert.equal(timesheetFileName('2026-10', custom.period), 'folha-frequencia-2026-10-21-a-2026-11-15.xlsx');
   assert.equal(timesheetFileName('2026-11'), 'folha-frequencia-2026-11.xlsx');
+});
+
+test('Excel do relatório de sala: título, instrutor, período, linhas e total com fórmula', () => {
+  const SINCE = 36526;
+  const result = buildClassReport({
+    records: [{ id: 'r', date: '2026-10-21', shift: 'Manhã', activity: 'Aula', type: 'Sala', start: 430, end: 750, note: 'Turma X' }],
+    params: [[SINCE, 'noiteMinutosHoraAula', 45]], conversion: [[SINCE, 320, 360]],
+    classes: [{ name: 'Turma X', course: 'Cibersistemas', unit: 'Manutenção', code: '' }], from: '2026-10-21', to: '2026-11-15',
+  });
+  const xml = sheetOf(unzip(classReportXlsx({ result, instructor: 'Pessoa Exemplo', whole: false, monthName: 'Outubro de 2026' })));
+  assert.match(xml, /RELATÓRIO DE HORAS</);
+  assert.match(xml, /Instrutor: Pessoa Exemplo/);
+  assert.match(xml, /Período: 21\/10\/2026 a 15\/11\/2026/);
+  assert.match(xml, /Cibersistemas/);
+  assert.match(xml, /SUM\(C5:C5\)/);
+  const whole = sheetOf(unzip(classReportXlsx({ result, instructor: 'P', whole: true, monthName: 'Outubro de 2026' })));
+  assert.match(whole, /RELATÓRIO DE HORAS MENSAL/);
 });

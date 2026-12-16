@@ -88,11 +88,18 @@ const monthEnd = (month) => {
   return `${month}-${pad(new Date(Date.UTC(year, number, 0)).getUTCDate())}`;
 };
 
+// Período da folha: "from" a "to" (aaaa-mm-dd) ou, sem eles, o mês inteiro de "month" (aaaa-mm).
+export function resolvePeriod({ month, from, to }) {
+  const start = from ?? `${month}-01`;
+  const end = to ?? monthEnd(month);
+  return { from: start, to: end, wholeMonth: start.endsWith('-01') && end === monthEnd(start.slice(0, 7)) };
+}
+
 // O período é "from" a "to" (datas aaaa-mm-dd); sem eles, o mês inteiro de "month" (aaaa-mm).
 export function buildTimesheet({ records, params, conversion, month, from, to, report, rows = [], today = '0000-00-00' }) {
   const config = reportConfig(report);
-  const start = from ?? `${month}-01`;
-  const end = to ?? monthEnd(month);
+  const period = resolvePeriod({ month, from, to });
+  const { from: start, to: end } = period;
   const paid = withPaidMinutes(records.filter((r) => r.date >= start && r.date <= end), params, conversion);
   const stored = new Map(rows.filter((row) => String(row[0] ?? '') !== '').map((row) => [String(row[0]), row]));
 
@@ -141,7 +148,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
 
   return {
     config,
-    period: { from: start, to: end, wholeMonth: start.endsWith('-01') && end === monthEnd(start.slice(0, 7)) },
+    period,
     days,
     // Quantas entradas e saídas a folha do mês precisa: duas (o modelo), ou três se algum dia tiver três turnos reais.
     pairs: Math.max(2, ...days.map((day) => day.slots.length)),

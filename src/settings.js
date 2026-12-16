@@ -157,15 +157,26 @@ export function validateClass({ name, course, unit, code }, rows, original = nul
 
 // Sem "original": turma nova. Com "original": troca os dados daquela turma (inclusive o nome).
 export function saveClass(rows, input, original = null) {
+  // Repetir uma gravação que já deu certo (a troca nos turnos falhou depois dela) não é erro.
+  const saved = [clean(input.name), clean(input.course), clean(input.unit), clean(input.code)];
+  if (original !== null && !rows.some((r) => sameName(r[0], original))
+    && rows.some((r) => saved.every((value, i) => clean(r[i]) === value))) return rows.map((row) => [...row]);
   const errors = validateClass(input, rows, original);
   if (errors.length) throw new SettingsError(errors[0]);
-  const next = [clean(input.name), clean(input.course), clean(input.unit), clean(input.code)];
-  if (original === null) return [...rows.map((row) => [...row]), next];
+  if (original === null) return [...rows.map((row) => [...row]), saved];
   if (!rows.some((r) => sameName(r[0], original))) throw new SettingsError('A turma não está mais na planilha.');
-  return rows.map((row) => (sameName(row[0], original) ? next : [...row]));
+  return rows.map((row) => (sameName(row[0], original) ? saved : [...row]));
 }
 
 export const removeClass = (rows, name) => rows.filter((row) => !sameName(row[0], name)).map((row) => [...row]);
+
+// Troca de nome feita ao editar um turno: o cadastro acompanha se o nome antigo está nele e o novo ainda não.
+export const renamesClass = (names, { from, to }) => names.some((name) => sameName(name, from))
+  && (sameName(from, to) || !names.some((name) => sameName(name, to)));
+export function renameClass(rows, ask) {
+  const renames = renamesClass(rows.map((row) => row[0]), ask);
+  return rows.map((row) => (renames && sameName(row[0], ask.from) ? [clean(ask.to), ...row.slice(1)] : [...row]));
+}
 
 // Quantos registros usam esse nome em "Turma ou local".
 export const countNote = (records, name) => records.filter((r) => sameName(r.note, name)).length;

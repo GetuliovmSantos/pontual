@@ -1,6 +1,7 @@
 // Aba Hoje: formulário do turno e turnos do dia.
 import { dayTotals, weekTotals, withPaidMinutes } from '../calc.js';
 import { recentNotes } from '../records.js';
+import { renamesClass } from '../settings.js';
 import { SHIFTS, formatDate, formatTime, isValidDate, parseTime } from '../validate.js';
 import { announcer } from './announce.js';
 import { advanceOnComplete } from './autoadvance.js';
@@ -158,7 +159,7 @@ export function todayView(ctx) {
     state.message && notice('success', state.message, state.undo
       ? el('div', { class: 'row' }, button('Desfazer', () => { requestFocus('day-title'); controller.undoRemove(); }, { id: 'rec-undo', disabled: state.status !== 'idle' }))
       : null),
-    state.renameAsk && notice('warning', `Trocar também o nome nos outros ${state.renameAsk.count} turno${state.renameAsk.count === 1 ? '' : 's'} que tinham "${state.renameAsk.from}"?`,
+    state.renameAsk && notice('warning', `Trocar também o nome nos outros ${state.renameAsk.count} turno${state.renameAsk.count === 1 ? '' : 's'} que tinham "${state.renameAsk.from}"?${renamesClass(state.classes.map((c) => c.name), state.renameAsk) ? ' O cadastro da turma também passa a usar o nome novo.' : ''}`,
       el('div', { class: 'row' },
         button('Trocar nos outros turnos', () => { requestFocus('day-title'); controller.renameNotes(); }, { id: 'rec-rename-yes', disabled: state.status !== 'idle' }),
         button('Só neste turno', () => { requestFocus('day-title'); controller.dismissRename(); }, { id: 'rec-rename-no' }))),

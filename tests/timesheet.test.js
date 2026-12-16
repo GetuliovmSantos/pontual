@@ -249,3 +249,10 @@ test('o ajuste gravado pela tela fica preso aos turnos do dia', () => {
   assert.deepEqual([d.source, d.minutes], ['desatualizado', 360]);
   assert.equal(dayKey(day(sheet([]), '2026-11-04')), '2026-11-04');
 });
+
+test('hora-aula noturna sem arredondar: o período sugerido fica em minutos inteiros e sem aviso', () => {
+  const records = [shift('2026-11-04', 'Noite', 'Sala', '18:30', '21:50')];
+  const d = day(sheet(records, { params: [[SINCE, 'noiteMinutosHoraAula', 45], [SINCE, 'noiteArredonda', 0]], report: { modo: 'orientado' } }), '2026-11-04');
+  assert.deepEqual(hhmm(d.slots), [[1110, 1377]]);
+  assert.deepEqual(d.warnings, []);
+});

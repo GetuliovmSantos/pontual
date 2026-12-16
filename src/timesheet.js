@@ -75,7 +75,7 @@ function suggestSlots(shifts, mode) {
   let previousEnd = 0;
   return groups.map((group) => {
     const start = Math.max(group[0].start, previousEnd);
-    previousEnd = start + group.reduce((total, shift) => total + shift.paid, 0);
+    previousEnd = Math.round(start + group.reduce((total, shift) => total + shift.paid, 0));
     return { start, end: previousEnd };
   });
 }
@@ -143,7 +143,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
     if (slots.some((slot) => slot.end > 1440)) warnings.push('passa da meia-noite');
     if (adjustable && shifts.length > 2 && !row) warnings.push('mais de dois turnos: a folha tem só duas entradas e saídas, e os primeiros foram juntados');
     const expected = config.modo === 'orientado' ? paidTotal : worked;
-    if (shifts.length > 0 && slots.every(valid) && minutes !== expected) {
+    if (shifts.length > 0 && slots.every(valid) && minutes !== Math.round(expected)) {
       warnings.push(`a folha soma ${hoursDecimal(minutes)} h e ${config.modo === 'orientado' ? 'as horas pagas são' : 'os turnos somam'} ${hoursDecimal(expected)} h`);
     }
     // Hora extra pelo horário real, também em "orientado": a folha é assinada, e a hora-aula paga não cria tempo trabalhado.

@@ -8,6 +8,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Corrigido
+- Valor da hora, planejamento, DSR e vale passam a valer pela data de cada turno. Antes, o mês inteiro usava o que
+  valia no dia 1: um reajuste no meio do mês era ignorado. **Se algum valor foi salvo com data no meio de um mês, o
+  total daquele mês muda.** Turnos anteriores ao primeiro valor da hora ficam fora do total em reais, com aviso.
+- O aviso de turnos sem valor da hora diz o mês, e o convite para informar o valor aparece também no modelo simples.
 - Folha de frequência: um mês inteiro escolhido em "De/Até" mostrava no cabeçalho o mês aberto no app, e não o do período.
 - Turmas: se o Google falhasse no meio da troca de nome, "Tentar de novo" agora termina a troca nos turnos.
 - "Trocar nos outros turnos", ao editar um turno, também atualiza o nome no cadastro da turma.

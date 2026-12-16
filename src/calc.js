@@ -128,20 +128,22 @@ export function weekTotals(records, paramRows, conversionRows, date) {
   };
 }
 
-// Totais de uma competência. O valor-hora é o vigente no primeiro dia do mês.
+// Totais de uma competência. Cada turno usa o valor da hora, o planejamento, o DSR e o vale vigentes na data dele.
 export function monthTotals(records, paramRows, conversionRows, competence) {
-  const paid = withPaidMinutes(records.filter((r) => competenceOf(r.date) === competence), paramRows, conversionRows);
-  const params = paramsAt(paramRows, `${competence}-01`);
-  const sumOf = (list) => list.reduce((total, r) => total + r.paid, 0);
+  const paid = withPaidMinutes(records.filter((r) => competenceOf(r.date) === competence), paramRows, conversionRows)
+    .map((r) => ({ ...r, params: paramsAt(paramRows, r.date) }));
+  const sum = (list, value) => list.reduce((total, r) => total + value(r), 0);
+  const planning = (r) => (r.type === 'Sala' ? r.paid * r.params.planejamentoPercentual : 0);
+  const money = (r) => (r.paid + planning(r)) * r.params.valorHora; // minutos × valor; divide por 60 só no fim
 
   // O que não é "Sala" conta como outra atividade (inclusive tipo vazio ou digitado errado, que as Conferências avisam).
-  const salaMinutes = sumOf(paid.filter((r) => r.type === 'Sala'));
-  const extraMinutes = sumOf(paid.filter((r) => r.type !== 'Sala'));
-  const planejamentoMinutes = salaMinutes * params.planejamentoPercentual;
-  const totalMinutes = salaMinutes + extraMinutes + planejamentoMinutes;
-  const base = (totalMinutes / 60) * params.valorHora;
-  const dsr = base * params.dsrFator;
+  const salaMinutes = sum(paid.filter((r) => r.type === 'Sala'), (r) => r.paid);
+  const extraMinutes = sum(paid.filter((r) => r.type !== 'Sala'), (r) => r.paid);
+  const planejamentoMinutes = sum(paid, planning);
+  const base = sum(paid, money) / 60;
+  const dsr = sum(paid, (r) => money(r) * r.params.dsrFator) / 60;
   const days = valeDays(paid, paramRows);
+  const minimums = new Set(paid.map((r) => r.params.valeMinimoMinutos).filter((minutes) => minutes > 0));
 
   return {
     competence,
@@ -149,24 +151,31 @@ export function monthTotals(records, paramRows, conversionRows, competence) {
     salaMinutes,
     extraMinutes,
     planejamentoMinutes,
-    totalMinutes,
-    valorHora: params.valorHora,
+    totalMinutes: salaMinutes + extraMinutes + planejamentoMinutes,
+    // Turnos com horas, mas de uma data sem valor da hora: ficam fora do dinheiro.
+    unratedShifts: paid.filter((r) => r.paid > 0 && !(r.params.valorHora > 0)).length,
     base,
     dsr,
     bruto: base + dsr,
     valeDays: days.length,
-    vale: days.length * params.valeValorDia,
+    vale: days.reduce((total, date) => total + paramsAt(paramRows, date).valeValorDia, 0),
+    // Quais regras valem em algum turno do mês (a tela só mostra essas).
+    hasPlanning: paid.some((r) => r.params.planejamentoPercentual > 0),
+    hasDsr: paid.some((r) => r.params.dsrFator > 0),
+    hasVale: minimums.size > 0,
+    valeMinimoMinutos: minimums.size === 1 ? [...minimums][0] : null, // null: não há um mínimo só no mês
     paymentDate: paymentDate(competence),
   };
 }
 
-// Totais entre duas datas, inclusive. Cada mês do intervalo é calculado como no resumo mensal (planejamento, valor da
-// hora do dia 1º e DSR), só com os turnos do intervalo, e as partes são somadas.
+// Totais entre duas datas, inclusive. Cada mês do intervalo é calculado como no resumo mensal, só com os turnos do
+// intervalo, e as partes são somadas.
 export function rangeTotals(records, paramRows, conversionRows, from, to) {
   const inRange = records.filter((r) => r.date >= from && r.date <= to);
   const months = [...new Set(inRange.map((r) => competenceOf(r.date)))].sort()
     .map((competence) => monthTotals(inRange, paramRows, conversionRows, competence));
   const sum = (key) => months.reduce((total, month) => total + month[key], 0);
+  const missingMonths = months.filter((month) => month.unratedShifts > 0).map((month) => month.competence);
 
   return {
     shifts: sum('shifts'),
@@ -175,8 +184,10 @@ export function rangeTotals(records, paramRows, conversionRows, from, to) {
     planejamentoMinutes: sum('planejamentoMinutes'),
     bruto: sum('bruto'),
     valeDays: sum('valeDays'),
-    // Algum mês com turnos está sem valor da hora: o bruto não conta as horas dele.
-    missingRate: months.some((month) => !(month.valorHora > 0)),
+    hasVale: months.some((month) => month.hasVale),
+    // Algum turno está sem valor da hora: o bruto não conta as horas dele.
+    missingRate: missingMonths.length > 0,
+    missingMonths,
   };
 }
 

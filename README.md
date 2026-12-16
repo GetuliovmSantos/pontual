@@ -16,7 +16,7 @@ Privacidade: <https://getuliovmsantos.github.io/pontual/privacy.html>
 - **Consultar:** qualquer intervalo de datas (Mês > Consulta), com filtro por turma ou atividade.
 - **Gerar a folha de frequência:** do mês, em PDF ou Excel (Mês > Relatórios).
 - **Calcular:** horas pagas, vale, planejamento, DSR, valor bruto aproximado e data de pagamento. Cada regra tem data de
-  vigência, então mudar um valor não altera os meses anteriores.
+  vigência: cada turno usa os valores da data dele, então mudar um valor não altera o que veio antes.
 
 Há um modelo simples, só para anotar horas, e um para docente (hora-aula, planejamento, DSR e vale). Os valores em
 dinheiro são aproximados e brutos, antes de INSS e IR. Confira no seu holerite.

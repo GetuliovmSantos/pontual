@@ -137,13 +137,22 @@ test('vale a partir de 6h pagas no dia', () => {
   assert.deepEqual(valeDays(paid, paramRows), ['2026-10-01', '2026-10-03']);
 });
 
-test('valor-hora segue a vigência do primeiro dia do mês', () => {
-  const rows = [...paramRows, [Y2027, 'valorHora', 30]];
-  const records = [shift('2026-12-10', 'Manhã', '08:00', '12:00', 'Extra'), shift('2027-01-10', 'Manhã', '08:00', '12:00', 'Extra')];
-  assert.equal(monthTotals(records, rows, conversionRows, '2026-12').valorHora, 25);
-  assert.equal(monthTotals(records, rows, conversionRows, '2027-01').valorHora, 30);
-  assert.equal(paramsAt(rows, '2026-12-31').valorHora, 25);
+test('valor-hora segue a vigência de cada turno, mesmo no meio do mês', () => {
+  const rows = [[Y2000, 'valorHora', 30], [Y2027 + 15, 'valorHora', 33]]; // novo valor em 16/01/2027
+  const records = [shift('2027-01-10', 'Manhã', '08:00', '18:00', 'Extra'), shift('2027-01-20', 'Manhã', '08:00', '18:00', 'Extra')];
+  const month = monthTotals(records, rows, conversionRows, '2027-01');
+  assert.equal(month.bruto, 630);
+  assert.equal(month.unratedShifts, 0);
   assert.equal(paramsAt(rows, '1999-12-31').valorHora, 0);
+});
+
+test('turno anterior ao primeiro valor da hora fica fora do dinheiro e é contado', () => {
+  const rows = [[Y2027 + 14, 'valorHora', 30]];
+  const records = [shift('2027-01-05', 'Manhã', '08:00', '12:00', 'Extra'), shift('2027-01-20', 'Manhã', '08:00', '12:00', 'Extra')];
+  const month = monthTotals(records, rows, conversionRows, '2027-01');
+  assert.equal(month.bruto, 120);
+  assert.equal(month.unratedShifts, 1);
+  assert.equal(month.totalMinutes, 480);
 });
 
 test('conversão usa a tabela da vigência mais recente', () => {

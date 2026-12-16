@@ -406,3 +406,58 @@ test('turno sem confirmação salvo de novo sem mudar nada: não grava outra vez
   assert.equal(saved.length, 1);
   assert.match(store.get().message, /Salvo/);
 });
+
+// Segura a próxima chamada de "name" até liberar.
+const holdNext = (sheets, name) => {
+  const original = sheets[name];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  sheets[name] = async (...args) => { sheets[name] = original; await gate; return original(...args); };
+  return release;
+};
+const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+test('salvamento pendente continua ocupando mesmo depois de outra tela recarregar os registros', async () => {
+  const { records, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  const release = holdNext(sheets, 'save');
+  const first = records.save();
+  await tick();
+  await records.load(); // é o que Ajustes faz ao salvar um parâmetro
+  let writes = 0;
+  const inner = sheets.save;
+  sheets.save = async (...args) => { writes += 1; return inner(...args); };
+  await records.save();
+  release();
+  await first;
+  assert.equal(writes, 0);
+  assert.equal(saved.length, 1);
+});
+
+test('pedido pendente, Sair e entrar com outra conta: nada é gravado nem mostrado na outra', async () => {
+  for (const action of ['save', 'remove']) {
+    const { records, store, sheets, saved, fill } = setup();
+    await records.open('A');
+    fill();
+    await records.save();
+    records.change('shift', 'Noite');
+    records.change('start', '19:00');
+    records.change('end', '21:00');
+    records.change('note', 'da conta A');
+    const writes = [];
+    const save = sheets.save;
+    sheets.save = async (id, ...rest) => { writes.push(id); return save(id, ...rest); };
+    const release = holdNext(sheets, action === 'save' ? 'load' : 'remove');
+    const pending = action === 'save' ? records.save() : records.remove(saved[0].id);
+    await tick();
+    records.close();
+    sheets.load = async () => ({ records: [], activities: [], problems: [] });
+    await records.open('B');
+    release();
+    await pending;
+    assert.deepEqual(writes, []);
+    assert.deepEqual(store.get().records, []);
+    assert.deepEqual([store.get().message, store.get().undo, store.get().failure], ['', null, null]);
+  }
+});

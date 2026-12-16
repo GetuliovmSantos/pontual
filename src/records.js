@@ -39,6 +39,9 @@ export function recentNotes(records, limit = 30) {
 
 export function createRecords({ auth, sheets, store, newId, today, now = () => new Date().toISOString() }) {
   let spreadsheetId = null;
+  // Trocada ao entrar e ao sair: o que ficou pendente de outra sessão não grava nem mostra mais nada.
+  // "running" conta as operações em andamento (um recarregamento no meio não libera o botão Salvar).
+  let session = { running: 0 };
   // Fica fora do estado para digitar sem redesenhar a tela; sobrevive a falhas e reconexões.
   let draft = null;
   let shiftChosen = false;
@@ -51,7 +54,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   const signatureOf = (input) => JSON.stringify([input.date, input.shift, input.start, input.end, input.activity, input.course, input.unit, input.code]);
   const NO_CLASS = { course: '', unit: '', code: '' };
 
-  const isBusy = () => ['loading', 'saving', 'removing'].includes(store.get().status);
+  const isBusy = () => session.running > 0 || ['loading', 'saving', 'removing'].includes(store.get().status);
 
   // O último turno até o dia informado (data e entrada mais tardias); turnos de dias seguintes não contam.
   const lastRecord = (records, date) => records.filter((r) => r.date <= date)
@@ -72,10 +75,10 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   }
 
   // Cadastra a turma depois de o turno já estar salvo. A falha fica à parte: repetir nunca regrava o turno.
-  async function registerClass(cls) {
+  async function registerClass(id, cls) {
     try {
       let rows = [];
-      await sheets.updateConfig(spreadsheetId, 'classes', (current) => {
+      await sheets.updateConfig(id, 'classes', (current) => {
         rows = current.some((row) => sameNote(row[0], cls.name)) ? current : saveClass(current, cls);
         return rows;
       });
@@ -90,11 +93,21 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
 
   // "gate" é a autorização iniciada pelo clique, antes de qualquer espera.
   async function perform(status, action, gate, work) {
+    const mine = session;
+    const id = spreadsheetId;
+    // Toda espera passa por aqui: se a sessão acabou no meio, o que viria depois (gravar, mostrar) não acontece.
+    const live = async (promise) => {
+      const result = await promise;
+      if (mine !== session) throw new Error('A sessão acabou.');
+      return result;
+    };
+    mine.running += 1;
     store.set({ status, failure: null, errors: [], warnings: [], message: '' });
     try {
-      await gate;
-      await work();
+      await live(gate);
+      await work(id, live);
     } catch (error) {
+      if (mine !== session) return;
       store.set({
         status: 'idle',
         failure: {
@@ -104,6 +117,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
           text: `${FAILURE_TEXT[action.name]} ${error.message}`,
         },
       });
+    } finally {
+      mine.running -= 1;
     }
   }
 
@@ -112,6 +127,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
 
     open(id) {
       spreadsheetId = id;
+      session = { running: 0 };
       draft = null;
       seenDay = today();
       store.set({
@@ -124,6 +140,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     // Ao sair da conta: nada dos registros fica na memória.
     close() {
       spreadsheetId = null;
+      session = { running: 0 };
       draft = null;
       seenDay = null;
       store.set({
@@ -181,8 +198,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
 
     // Resolve com true se carregou; false se falhou (a falha fica no estado).
     load(gate = auth.ensureFresh()) {
-      return perform('loading', { name: 'load' }, gate, async () => {
-        const data = await sheets.load(spreadsheetId);
+      return perform('loading', { name: 'load' }, gate, async (id, live) => {
+        const data = await live(sheets.load(id));
         // O rascunho precisa existir antes de a tela ser avisada de que há dados.
         draft ??= blankDraft(store.get().date, data.activities, data.records);
         // O catálogo pode ter ganhado atividades desde que o formulário foi aberto.
@@ -275,9 +292,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const gate = pendingGate ?? auth.ensureFresh();
       const isNew = store.get().editingId === null;
       const input = { ...draft };
-      return perform('saving', { name: 'save' }, gate, async () => {
+      return perform('saving', { name: 'save' }, gate, async (id, live) => {
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
-        const data = await sheets.load(spreadsheetId);
+        const data = await live(sheets.load(id));
         let stored = data.records.find((r) => r.id === input.id);
         // Já está gravado assim (a resposta se perdeu): é a mesma gravação, sem gravar de novo.
         const same = Boolean(stored) && sameContent(stored, input);
@@ -310,7 +327,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         asked = null;
         const before = isNew ? null : stored;
         const saved = same ? stored : { ...record, updatedAt: now() };
-        if (!same) await sheets.save(spreadsheetId, saved, { isNew });
+        if (!same) await live(sheets.save(id, saved, { isNew }));
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
         store.set({ ...data, records });
         // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia. O Mês passa a mostrar o mês do
@@ -321,7 +338,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         const others = oldNote && !isPeriodRef(oldNote) && !sameNote(saved.note, oldNote)
           ? records.filter((r) => sameNote(r.note, oldNote)).length : 0;
         const classPatch = completeClass
-          ? await registerClass({ name: saved.note, course: input.course, unit: input.unit, code: input.code ?? '' })
+          ? await live(registerClass(id, { name: saved.note, course: input.course, unit: input.unit, code: input.code ?? '' }))
           : { classPending: null };
         const classDone = completeClass && !classPatch.classPending ? ` Turma "${saved.note}" cadastrada.` : '';
         resetForm(saved.date, {
@@ -335,9 +352,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     remove(recordId, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform('removing', { name: 'remove', arg: recordId }, gate, async () => {
+      return perform('removing', { name: 'remove', arg: recordId }, gate, async (id, live) => {
         // O que a planilha tinha na hora (não o que a tela mostrava); null se outro aparelho já tinha excluído.
-        const removed = await sheets.remove(spreadsheetId, recordId);
+        const removed = await live(sheets.remove(id, recordId));
         const records = store.get().records.filter((r) => r.id !== recordId);
         // O registro excluído fica só na memória, para "Desfazer" logo em seguida (nada vai para o navegador).
         const message = removed === null ? 'Esse turno já tinha sido excluído.' : 'Registro excluído.';
@@ -352,13 +369,13 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const { renameAsk } = store.get();
       if (isBusy() || !renameAsk) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform('saving', { name: 'renameNotes' }, gate, async () => {
+      return perform('saving', { name: 'renameNotes' }, gate, async (id, live) => {
         // Cadastro primeiro: repetir não o altera de novo, e a contagem dos turnos sai certa.
         if (renamesClass(store.get().classes.map((c) => c.name), renameAsk)) {
-          await sheets.updateConfig(spreadsheetId, 'classes', (rows) => renameClass(rows, renameAsk));
+          await live(sheets.updateConfig(id, 'classes', (rows) => renameClass(rows, renameAsk)));
         }
-        const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
-        const data = await sheets.load(spreadsheetId);
+        const changed = await live(sheets.renameNote(id, renameAsk.from, renameAsk.to));
+        const data = await live(sheets.load(id));
         store.set({ ...data, renameAsk: null, message: `Nome trocado em ${changed} turno${changed === 1 ? '' : 's'}.`, status: 'idle' });
       });
     },
@@ -368,9 +385,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const { classPending } = store.get();
       if (isBusy() || !classPending) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform('saving', { name: 'retryClass' }, gate, async () => {
+      return perform('saving', { name: 'retryClass' }, gate, async (id, live) => {
         const { error, ...cls } = classPending;
-        const patch = await registerClass(cls);
+        const patch = await live(registerClass(id, cls));
         store.set({ ...patch, status: 'idle', message: patch.classPending ? '' : `Turma "${cls.name}" cadastrada.` });
       });
     },
@@ -388,8 +405,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const { undo } = store.get();
       if (isBusy() || !undo) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform('saving', { name: 'undoRemove' }, gate, async () => {
-        const data = await sheets.load(spreadsheetId);
+      return perform('saving', { name: 'undoRemove' }, gate, async (id, live) => {
+        const data = await live(sheets.load(id));
         const { errors } = validateRecord({
           id: undo.id, date: undo.date, shift: undo.shift, activity: undo.activity, start: formatTime(undo.start), end: formatTime(undo.end), note: undo.note,
         }, data);
@@ -397,7 +414,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
           store.set({ ...data, errors: [`Não deu para desfazer: ${errors[0]}`], status: 'idle', undo: null, message: '' });
           return;
         }
-        await sheets.save(spreadsheetId, undo, { isNew: true });
+        await live(sheets.save(id, undo, { isNew: true }));
         store.set({ ...data, records: [...data.records.filter((r) => r.id !== undo.id), undo], undo: null, message: 'Registro de volta.', status: 'idle' });
       });
     },

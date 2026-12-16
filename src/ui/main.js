@@ -171,11 +171,11 @@ async function start() {
       auth, sheets: createSheets({ request }), store: recordsStore, today, newId: () => crypto.randomUUID(),
     });
     settings.controller = createSettings({
-      auth, sheets: createSheets({ request }), store: settingsStore, records: records.controller, sheetId: () => store.get().sheet.id,
+      auth, sheets: createSheets({ request }), store: settingsStore, records: records.controller, sheetId: () => store.get().sheet?.id,
     });
     periods.controller = createPeriods({
       auth, sheets: createSheets({ request }), store: periodStore, data: () => recordsStore.get(),
-      reload: () => records.controller.load(), sheetId: () => store.get().sheet.id, newId: () => crypto.randomUUID(),
+      reload: () => records.controller.load(), sheetId: () => store.get().sheet?.id, newId: () => crypto.randomUUID(),
       // Depois de lançar, o formulário volta ao começo (atividade, datas, dias, horários e turma).
       onLaunched: () => uiStore.set({ periodDraft: null }),
     });

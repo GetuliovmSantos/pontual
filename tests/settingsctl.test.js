@@ -126,3 +126,27 @@ test('turma: falha na troca dos turnos, "Tentar de novo" termina a troca', async
   assert.equal(renames.length, 2);
   assert.match(store.get().message, /nome trocado em 2 turnos/);
 });
+
+test('pedido pendente, Sair e entrar com outra conta: os Ajustes não gravam nada na outra', async () => {
+  let current = 'A';
+  let release;
+  const writes = [];
+  const reloads = [];
+  const sheets = {
+    updateConfig: async (id) => { writes.push(id); await new Promise((resolve) => { release = resolve; }); },
+    renameNote: async (id) => { writes.push(id); return 1; },
+  };
+  const store = createStore({});
+  const settings = createSettings({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} }, sheets, store, sheetId: () => current, records: { load: async () => { reloads.push(1); } },
+  });
+  const pending = settings.saveClass({ original: 'T1', name: 'T2', course: 'C', unit: 'U', code: '', renameRecords: true });
+  await new Promise((resolve) => setTimeout(resolve));
+  current = 'B';
+  settings.open();
+  release();
+  await pending;
+  assert.deepEqual(writes, ['A']);
+  assert.equal(reloads.length, 0);
+  assert.deepEqual([store.get().message, store.get().failure], ['', null]);
+});

@@ -69,6 +69,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     return { id: newId(), date, shift: SHIFTS[0], activity: chosen?.name ?? '', start: '', end: '', note: '', ...NO_CLASS };
   }
 
+  // Ao desistir de uma ação, o "Tentar de novo" dela sai junto (senão o botão fica sem efeito).
+  const failureExcept = (action) => (store.get().failure?.action === action ? null : store.get().failure);
+
   function resetForm(date, patch = {}) {
     draft = blankDraft(date);
     store.set({ editingId: null, confirmingId: null, errors: [], date, ...patch });
@@ -394,11 +397,11 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     },
 
     skipClass() {
-      store.set({ classPending: null });
+      store.set({ classPending: null, failure: failureExcept('retryClass') });
     },
 
     dismissRename() {
-      store.set({ renameAsk: null });
+      store.set({ renameAsk: null, failure: failureExcept('renameNotes') });
     },
 
     // Devolve à planilha o registro que acabou de ser excluído (mesmo ID, mesmos dados).

@@ -112,6 +112,8 @@ window.addEventListener('hashchange', () => {
   Object.assign(settingsStore.get(), { message: '', errors: [] });
   Object.assign(periodStore.get(), { message: '' });
   Object.assign(recordsStore.get(), { message: '', undo: null });
+  // Sem "undo", o "Tentar de novo" do Desfazer não faria nada.
+  if (recordsStore.get().failure?.action === 'undoRemove') recordsStore.get().failure = null;
   uiStore.get().shiftDraft = null;
   routeStore.set(parseRoute(window.location.hash));
 });

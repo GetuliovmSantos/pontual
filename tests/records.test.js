@@ -472,3 +472,19 @@ test('"+ Lançar neste dia" no mesmo dia durante a edição volta a ser um turno
   assert.equal(store.get().editingId, null);
   assert.notEqual(records.getDraft().id, saved[0].id);
 });
+
+test('descartar a pergunta também tira o "Tentar de novo" dela', async () => {
+  const { records, store, sheets } = setup();
+  sheets.updateConfig = async () => { throw new Error('503'); };
+  sheets.renameNote = async () => { throw new Error('503'); };
+  await records.open('x');
+  store.set({ renameAsk: { from: 'T1', to: 'T2', count: 1 } });
+  await records.renameNotes();
+  records.dismissRename();
+  assert.equal(store.get().failure, null);
+  store.set({ classPending: { name: 'T9', course: 'C', unit: 'U', code: '' } });
+  sheets.load = async () => { throw new Error('503'); };
+  await records.load();
+  records.skipClass();
+  assert.equal(store.get().failure.action, 'load', 'falha de outra ação continua');
+});

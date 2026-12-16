@@ -385,7 +385,7 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .freq-head { display: block; color: #fff; }
 .freq-title { display: flex; align-items: center; gap: 1rem; padding: 0.5rem; background: #8ea9db; }
 .freq-title h3 { flex: 1; margin: 0; text-align: center; }
-.freq-title img { flex: none; background: #fff; padding: 0.25rem; }
+.freq-title img { flex: none; }
 .freq-info { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem; background: #4472c4; }
 .freq-info > div { min-width: 0; }
 .freq-total { text-align: center; }

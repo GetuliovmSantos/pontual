@@ -297,12 +297,7 @@ function sheetArticle(ctx, result) {
         ...['Dia', ...Array.from({ length: result.pairs }, (unused, i) => [`Entrada 0${i + 1}`, `Saída 0${i + 1}`]).flat(), 'Horas trabalhadas', 'Hora extra']
           .map((name) => el('th', { scope: 'col' }, name)),
         adjustable ? el('th', { scope: 'col', class: 'no-print' }, el('span', { class: 'sr-only' }, 'Ações')) : null)),
-      el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day, columns))),
-      el('tfoot', {}, el('tr', {},
-        el('th', { scope: 'row', colspan: 1 + result.pairs * 2 }, result.period.wholeMonth ? 'Total do mês' : 'Total do período'),
-        el('td', { class: 'num' }, hoursDecimal(result.totalMinutes)),
-        el('td', { class: 'num' }, hoursDecimal(result.extraMinutes)),
-        adjustable ? el('td', { class: 'no-print' }) : null)))),
+      el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day, columns))))),
     el('div', { class: 'sheet-sign' },
       el('div', {}, el('span', { class: 'sign-line' }), 'Assinatura Gestor Imediato'),
       el('div', {}, el('span', { class: 'sign-line' }), config.nome || 'Assinatura do funcionário')));

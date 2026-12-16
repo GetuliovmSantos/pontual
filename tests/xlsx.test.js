@@ -108,7 +108,7 @@ test('folha: partes obrigatórias, XML bem formado e nome do arquivo', () => {
 
 test('folha: um dia por linha, horários como fração do dia, fórmulas e totais com o valor já calculado', () => {
   const xml = sheetOf(unzip(timesheetXlsx({ result: result(), monthName: 'Novembro de 2026' })));
-  assert.equal((xml.match(/<row r="/g) ?? []).length, 3 + 30 + 1 + 1, 'cabeçalho, 30 dias, total e assinaturas');
+  assert.equal((xml.match(/<row r="/g) ?? []).length, 3 + 30 + 1, 'cabeçalho, 30 dias e assinaturas; sem linha de total');
   // 03/11 é terça-feira e fica na linha 6 (a linha 4 é 01/11).
   assert.match(xml, /<c r="A6" s="2" t="inlineStr"><is><t xml:space="preserve">terça-feira, novembro 03, 2026<\/t>/);
   assert.match(xml, new RegExp(`<c r="B6" s="3"><v>${480 / 1440}</v>`));
@@ -116,8 +116,6 @@ test('folha: um dia por linha, horários como fração do dia, fórmulas e totai
   assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\)\*24,2\)<\/f><v>9<\/v>/);
   // 9 h no dia: 1 h extra, com a regra escrita na fórmula (não depende de recalcular em outro lugar).
   assert.match(xml, /<f>IF\(F6&gt;=9,F6-8,0\)<\/f><v>1<\/v>/);
-  assert.match(xml, /<c r="F34" s="13"><f>SUM\(F4:F33\)<\/f><v>12<\/v>/);
-  assert.match(xml, /<c r="G34" s="13"><f>SUM\(G4:G33\)<\/f><v>1<\/v>/);
   assert.match(xml, /<c r="G2" s="16"><f>SUM\(F4:F33\)<\/f><v>12<\/v>/);
 });
 
@@ -170,8 +168,8 @@ test('folha com três pares: colunas, fórmulas, mesclagens e assinaturas se aju
   assert.match(xml, /Entrada 03/);
   assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\+\(G6-F6\)\)\*24,2\)<\/f><v>12<\/v>/);
   assert.match(xml, /<f>IF\(H6&gt;=9,H6-8,0\)<\/f><v>4<\/v>/);
-  assert.match(xml, /<mergeCell ref="B1:I1"\/>.*<mergeCell ref="A2:H2"\/>.*<mergeCell ref="A34:G34"\/>/s);
-  assert.match(xml, /<mergeCell ref="H37:I37"\/>/);
+  assert.match(xml, /<mergeCell ref="B1:I1"\/>.*<mergeCell ref="A2:H2"\/>/s);
+  assert.match(xml, /<mergeCell ref="H36:I36"\/>/);
 });
 
 test('período livre: cabeçalho "Período", total do período e nome do arquivo com as datas', () => {
@@ -180,7 +178,8 @@ test('período livre: cabeçalho "Período", total do período e nome do arquivo
   });
   const xml = sheetOf(unzip(timesheetXlsx({ result: custom, monthName: 'Outubro de 2026' })));
   assert.match(xml, /Período: 21\/10\/2026 a 15\/11\/2026/);
-  assert.match(xml, /Total do período/);
+  assert.match(xml, /<c r="G2" s="23">/); // "Horas no Período" no topo
+  assert.ok(!xml.includes('Total do'));
   assert.equal(timesheetFileName('2026-10', custom.period), 'folha-frequencia-2026-10-21-a-2026-11-15.xlsx');
   assert.equal(timesheetFileName('2026-11'), 'folha-frequencia-2026-11.xlsx');
 });

@@ -93,15 +93,13 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   const logo = logoDataUrl ? fitLogo(logoDataUrl) : null;
   const first = 4;
   const last = first + days.length - 1;
-  const totalRow = last + 1;
-  const signRow = totalRow + 3;
+  const signRow = last + 3;
   // Colunas: A é o dia; depois um par entrada/saída por período; as duas últimas são horas e hora extra.
   const pairs = Array.from({ length: result.pairs }, (unused, i) => ({ start: columnName(1 + i * 2), end: columnName(2 + i * 2) }));
   const hoursIndex = 1 + result.pairs * 2;
   const hours = columnName(hoursIndex);
   const extra = columnName(hoursIndex + 1);
   const beforeExtra = columnName(hoursIndex);
-  const beforeHours = columnName(hoursIndex - 1);
   const titles = ['Dia', ...pairs.flatMap((unused, i) => [`Entrada 0${i + 1}`, `Saída 0${i + 1}`]), 'Horas trabalhadas', 'Hora extra'];
   const range = (from, to) => Array.from({ length: to - from + 1 }, (unused, i) => columnName(from + i));
   const extraRule = (row) => ({
@@ -119,7 +117,7 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   const rows = [];
   const row = (number, cells, height) => rows.push(`<row r="${number}"${height ? ` ht="${height}" customHeight="1"` : ''}>${cells.join('')}</row>`);
 
-  row(1, [cell('A1', 0, ''), cell('B1', S.freqTitle, 'REGISTRO DE FREQ. MANUAL'), ...range(2, hoursIndex + 1).map((c) => cell(`${c}1`, S.freqTitle, ''))],
+  row(1, [cell('A1', S.freqTitle, ''), cell('B1', S.freqTitle, 'REGISTRO DE FREQ. MANUAL'), ...range(2, hoursIndex + 1).map((c) => cell(`${c}1`, S.freqTitle, ''))],
     logo ? Math.max(30, Math.round(logo.height * 0.75) + 8) : 30);
   row(2, [
     cell('A2', S.freqInfo, header.join('\n')),
@@ -147,18 +145,12 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
     ]);
   });
 
-  row(totalRow, [
-    cell(`A${totalRow}`, S.totalLabel, whole ? 'Total do mês' : 'Total do período'),
-    ...range(1, hoursIndex - 1).map((c) => cell(`${c}${totalRow}`, S.totalLabel, '')),
-    cell(`${hours}${totalRow}`, S.totalHours, { formula: `SUM(${hours}${first}:${hours}${last})`, value: round2(result.totalMinutes) }),
-    cell(`${extra}${totalRow}`, S.totalHours, { formula: `SUM(${extra}${first}:${extra}${last})`, value: round2(result.extraMinutes) }),
-  ]);
   row(signRow, [
     cell(`A${signRow}`, S.sign, 'Assinatura Gestor Imediato'), cell(`B${signRow}`, S.sign, ''),
     cell(`${beforeExtra}${signRow}`, S.sign, config.nome || 'Assinatura do funcionário'), cell(`${extra}${signRow}`, S.sign, ''),
   ]);
 
-  const merges = [`B1:${extra}1`, `A2:${beforeExtra}2`, `A${totalRow}:${beforeHours}${totalRow}`, `A${signRow}:B${signRow}`, `${beforeExtra}${signRow}:${extra}${signRow}`];
+  const merges = [`B1:${extra}1`, `A2:${beforeExtra}2`, `A${signRow}:B${signRow}`, `${beforeExtra}${signRow}:${extra}${signRow}`];
   const xml = '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
     + '<sheetViews><sheetView workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>'
     + `<cols><col min="1" max="1" width="35" customWidth="1"/><col min="2" max="${hoursIndex}" width="11" customWidth="1"/>`

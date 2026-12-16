@@ -136,3 +136,15 @@ test('removeMany ignora IDs ausentes e não altera a planilha se não achar nenh
   assert.equal(await sheets.removeMany('x', ['a', 'b']), 0);
   assert.ok(calls.every((c) => c.method === 'GET'));
 });
+
+test('ID repetido na planilha: não grava nem exclui "no chute" e diz quais são as linhas', async () => {
+  for (const act of [
+    (s) => s.save('x', record, { isNew: false }),
+    (s) => s.remove('x', 'a'),
+    (s) => s.removeMany('x', ['a']),
+  ]) {
+    const { sheets, calls } = setup(['a', 'a']);
+    await assert.rejects(act(sheets), /2 linhas com o mesmo ID \(linhas 2 e 3\)/);
+    assert.ok(calls.every((c) => c.method === 'GET'));
+  }
+});

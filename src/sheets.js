@@ -23,6 +23,16 @@ export class RecordNotFoundError extends Error {
   }
 }
 
+// Com o ID repetido (linha copiada à mão) não dá para saber qual é a certa: nada é gravado nem apagado.
+function rowOf(rows, recordId) {
+  const lines = rows.flatMap((row, index) => (String(row[0]) === recordId ? [index + 2] : []));
+  if (lines.length > 1) {
+    throw new Error(`Há ${lines.length} linhas com o mesmo ID (linhas ${lines.slice(0, -1).join(', ')} e ${lines.at(-1)}). `
+      + 'Apague ou mude o ID de uma delas na planilha.');
+  }
+  return lines[0] ?? null;
+}
+
 export const dateToSerial = (text) => (Date.parse(`${text}T00:00:00Z`) - EPOCH) / DAY_MS;
 export const serialToDate = (serial) => new Date(EPOCH + Math.floor(serial) * DAY_MS).toISOString().slice(0, 10);
 
@@ -59,8 +69,7 @@ export function createSheets({ request }) {
   // Linha (a partir de 1) do registro, relida a cada gravação porque a planilha pode ter mudado.
   async function findRow(spreadsheetId, recordId) {
     const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-    const index = (data.values ?? []).findIndex((row) => String(row[0]) === recordId);
-    return index < 0 ? null : index + 2;
+    return rowOf(data.values ?? [], recordId);
   }
 
   return {
@@ -137,9 +146,7 @@ export function createSheets({ request }) {
       const sheet = meta.sheets.find((s) => s.properties.title === SHEET_NAMES.records);
       if (!sheet) throw new Error(`A aba "${SHEET_NAMES.records}" não foi encontrada na planilha.`);
       const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-      const wanted = new Set(ids);
-      const rows = [];
-      (data.values ?? []).forEach((row, index) => { if (wanted.has(String(row[0]))) rows.push(index + 2); });
+      const rows = [...new Set(ids)].map((id) => rowOf(data.values ?? [], id)).filter((row) => row !== null);
       if (rows.length === 0) return 0;
       await request(`${base(spreadsheetId)}:batchUpdate`, {
         method: 'POST',

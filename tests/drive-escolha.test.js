@@ -127,3 +127,16 @@ test('começar de novo também vence a escolha de um relógio adiantado', async 
   await drive.create('generic', { forceNew: true });
   assert.equal(calls.find((c) => c.method === 'PATCH').body.appProperties.preferred, String(ahead + 1));
 });
+
+test('reparo decide o modelo pelo que a planilha guarda, não pelo tipo das atividades', async () => {
+  const without = (title) => TITLES.filter((name) => name !== title).map((name, sheetId) => ({ properties: { sheetId, title: name } }));
+  // Planilha simples com atividade de sala e conversão apagada: não entra a tabela de docente.
+  const plain = setup({ sheets: without('Conversão de aula'), rows: { Atividades: [['Nome'], ['Aula', 'Sala', 'Sim']] } });
+  await plain.drive.repair('x');
+  assert.equal(written(plain.calls).find((d) => d.range === "'Conversão de aula'!A1").values.length, 1);
+  // Docente com Parâmetros apagada e conversão intacta: voltam os parâmetros de docente.
+  const teacher = setup({ sheets: without('Parâmetros'), rows: { 'Conversão de aula': [['Vigência'], [36526, 320, 360]] } });
+  await teacher.drive.repair('x');
+  const params = written(teacher.calls).find((d) => d.range === "'Parâmetros'!A1").values;
+  assert.equal(params.find((row) => row[1] === 'planejamentoPercentual')[2], 0.1);
+});

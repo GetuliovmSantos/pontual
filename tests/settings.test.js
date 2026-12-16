@@ -214,15 +214,9 @@ test('"Tentar de novo" grava o que está no campo agora, e depois o campo volta 
   ui.restore();
 });
 
-test('reparar usa o modelo de docente quando há aula em sala ou tabela de conversão', () => {
-  for (const [records, preset] of [
-    [{}, 'generic'],
-    [{ activities: [{ name: 'Aula', type: 'Sala' }] }, 'senai'],
-    [{ conversion: [[36526, 145, 150]] }, 'senai'],
-  ]) {
-    const ui = screen('planilha', { records });
-    ui.byId('sh-repair').on.click();
-    assert.deepEqual(ui.repaired, [preset]);
-    ui.restore();
-  }
+test('reparar não escolhe o modelo pela tela: quem decide lê a planilha', () => {
+  const ui = screen('planilha', { records: { activities: [{ name: 'Aula', type: 'Sala' }] } });
+  ui.byId('sh-repair').on.click();
+  assert.deepEqual(ui.repaired, [undefined]);
+  ui.restore();
 });

@@ -140,14 +140,7 @@ function sheetTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Reparar planilha'),
       el('p', {}, 'Se alguém apagou uma aba da planilha, isto recria as abas e os cabeçalhos que faltam. Não apaga nem altera seus lançamentos e parâmetros.'),
-      button('Reparar planilha', () => {
-        // Planejamento ou hora-aula noturna ligados: a planilha segue o modelo de docente.
-        const rows = records.params ?? [];
-        // Aula em sala ou tabela de conversão também indicam docente: a aba Parâmetros pode ser a apagada.
-        const teaching = rows.some(([, key, value]) => (key === 'planejamentoPercentual' || key === 'noiteMinutosHoraAula') && value > 0)
-          || (records.activities ?? []).some((a) => a.type === 'Sala') || (records.conversion ?? []).length > 0;
-        ctx.app.repair(teaching ? 'senai' : 'generic');
-      }, { id: 'sh-repair' })),
+      button('Reparar planilha', () => ctx.app.repair(), { id: 'sh-repair' })),
     ui.state.restartOpen
       ? restartPanel(ctx, turnCount)
       : el('div', { class: 'card' },

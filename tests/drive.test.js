@@ -127,10 +127,10 @@ test('reparar recria só a aba que falta, sem limpar dados', async () => {
   const titles = ['Lançamentos', 'Parâmetros', 'Conversão de aula'];
   const sheets = titles.map((title, sheetId) => ({ properties: { sheetId, title } }));
   const { drive, calls } = setup({ sheets });
-  assert.deepEqual(await drive.repair('a', 'senai'), { added: ['Atividades', 'Relatórios', 'Folha', 'Turmas'] });
+  assert.deepEqual(await drive.repair('a'), { added: ['Atividades', 'Relatórios', 'Folha', 'Turmas'] });
   assert.ok(!calls.some((c) => c.url.includes('batchClear')));
   const batch = calls.find((c) => c.url.endsWith('values:batchUpdate')).body.data;
-  assert.equal(batch.find((d) => d.range.includes('Atividades')).values.length, 3); // cabeçalho + 2 atividades
+  assert.equal(batch.find((d) => d.range.includes('Atividades')).values.length, 2); // cabeçalho + 1 atividade: nada na planilha indica docente
   assert.equal(batch.find((d) => d.range.includes('Parâmetros')).values.length, 8); // existia sem nada: volta o modelo
   assert.ok(!calls.some((c) => c.method === 'PATCH'));
 });

@@ -310,14 +310,20 @@ export function createDrive({ request, storage, now = () => new Date() }) {
 
     // Recria só o que faltar: abas ausentes ou sem nada (cabeçalho e, nas de configuração, os valores iniciais) e
     // cabeçalhos apagados. Não sobrescreve o que existe nem renomeia abas da pessoa.
-    async repair(id, presetId = 'generic') {
+    async repair(id) {
       const existing = await ensureStructure(id, { reuseBlank: false });
-      const rows = presetRows(presetId);
+      const contents = new Map();
+      for (const sheet of SHEETS.filter((s) => existing.has(s.title))) contents.set(sheet.key, await rowsOf(id, `'${sheet.title}'`));
+      // Modelo de docente só se a própria planilha mostrar isso; na dúvida vale o simples, que nunca acrescenta horas.
+      const stored = (key) => (contents.get(key) ?? []).slice(1);
+      const teaching = stored('conversion').some(filled) || stored('params').some(([, key, value]) =>
+        ['planejamentopercentual', 'noiteminutoshoraaula'].includes(String(key ?? '').trim().toLowerCase()) && Number(value) > 0);
+      const rows = presetRows(teaching ? 'senai' : 'generic');
       const added = SHEETS.filter((s) => !existing.has(s.title));
       const whole = (s) => ({ range: `'${s.title}'!A1`, values: [s.headers, ...(s.key === 'records' ? [] : rows[s.key])] });
       const data = added.map(whole);
       for (const sheet of SHEETS.filter((s) => existing.has(s.title))) {
-        const content = await rowsOf(id, `'${sheet.title}'`);
+        const content = contents.get(sheet.key);
         // Sem nada: sobrou de um reparo que parou entre criar a aba e gravar.
         if (!content.some(filled)) data.push(whole(sheet));
         else if (!filled(content[0])) data.push({ range: `'${sheet.title}'!A1`, values: [sheet.headers] });

@@ -45,6 +45,9 @@ export const patternKey = (shifts) => shifts.map((s) => `${formatTime(s.start)}-
 const isDateKey = (key) => /^\d{4}-\d{2}-\d{2}(@.*)?$/.test(key);
 const datePart = (key) => key.split('@')[0];
 
+// Chave do ajuste de um dia: a data com os turnos do momento (dia sem turno: só a data).
+export const dayKey = ({ date, key }) => (key ? `${date}@${key}` : date);
+
 // "07:10-12:30+18:00-21:00" -> "07:10 a 12:30 e 18:00 a 21:00".
 export const patternText = (key) => key.split('+').map((part) => part.replace('-', ' a ')).join(' e ');
 
@@ -115,7 +118,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
     const shifts = paid.filter((r) => r.date === date).sort((a, b) => a.start - b.start);
     const key = shifts.length ? patternKey(shifts) : null;
     const adjustable = config.modo === 'orientado';
-    const exact = adjustable && key ? stored.get(`${date}@${key}`) ?? null : null;
+    const exact = adjustable && key ? stored.get(dayKey({ date, key })) ?? null : null;
     const legacy = adjustable ? stored.get(date) ?? null : null;
     const staleKey = adjustable && !exact && !legacy ? [...stored.keys()].find((k) => k.startsWith(`${date}@`)) ?? null : null;
     const own = exact ?? legacy;

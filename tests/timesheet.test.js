@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildTimesheet, hoursDecimal, parseSlotInputs, patternKey, removeTimesheetRow, reportConfig, setReportKeys, setTimesheetRow,
+  buildTimesheet, dayKey, hoursDecimal, parseSlotInputs, patternKey, removeTimesheetRow, reportConfig, setReportKeys, setTimesheetRow,
 } from '../src/timesheet.js';
 
 const SINCE = 36526; // 01/01/2000
@@ -239,4 +239,13 @@ test('como fui orientado: o período sugerido não começa antes do fim do anter
   const d = day(sheet(records, { report: { modo: 'orientado' } }), '2026-11-04');
   assert.deepEqual(hhmm(d.slots), [[430, 790], [790, 1030]]);
   assert.deepEqual(d.warnings, []);
+});
+
+test('o ajuste gravado pela tela fica preso aos turnos do dia', () => {
+  const orientado = { modo: 'orientado' };
+  const two = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-04', 'Tarde', 'Sala', '13:00', '17:00')];
+  const rows = setTimesheetRow([], dayKey(day(sheet(two, { report: orientado }), '2026-11-04')), [{ start: 430, end: 790 }, { start: 790, end: 1030 }]);
+  const d = day(sheet([two[0]], { rows, report: orientado }), '2026-11-04');
+  assert.deepEqual([d.source, d.minutes], ['desatualizado', 360]);
+  assert.equal(dayKey(day(sheet([]), '2026-11-04')), '2026-11-04');
 });

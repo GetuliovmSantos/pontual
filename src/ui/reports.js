@@ -2,7 +2,7 @@
 import { addDays } from '../calc.js';
 import { formatDate, formatTime } from '../validate.js';
 import {
-  MAX_SHEET_DAYS, MODES, MODE_HELP, buildTimesheet, extraRuleText, hoursDecimal, resolvePeriod,
+  MAX_SHEET_DAYS, MODES, MODE_HELP, buildTimesheet, dayKey, extraRuleText, hoursDecimal, resolvePeriod,
 } from '../timesheet.js';
 import { buildClassReport, classHoursText, classReportFileName } from '../classreport.js';
 import { classReportXlsx } from '../classreportxlsx.js';
@@ -189,7 +189,7 @@ function editor(ctx, day) {
       requestFocus(`sh-edit-${day.date}`);
       const forModel = edit.model && day.key;
       done(settings.controller.saveTimesheetRow({
-        key: forModel ? day.key : day.date,
+        key: forModel ? day.key : dayKey(day),
         input: { start1: edit.start1, end1: edit.end1, start2: edit.start2, end2: edit.end2 },
         label: forModel ? `para os ${model}` : `para ${shortDate(day.date)}`,
       }));
@@ -204,7 +204,7 @@ function editor(ctx, day) {
     el('div', { class: 'row' },
       el('button', { type: 'submit', id: 'sh-save', disabled: busy }, 'Salvar horários'),
       button('Cancelar', close, { id: 'sh-cancel', disabled: busy }),
-      ['dia', 'modelo', 'sobra'].includes(day.source)
+      ['dia', 'modelo', 'sobra', 'desatualizado'].includes(day.source)
         ? button('Voltar ao sugerido', () => {
           requestFocus(`sh-edit-${day.date}`);
           done(settings.controller.removeTimesheetRow({

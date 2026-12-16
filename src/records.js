@@ -149,6 +149,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     // Há algo digitado no formulário que ainda não foi para a planilha? (Aviso antes de fechar ou sair.)
     hasUnsaved() {
       if (!draft) return false;
+      if (draft.course || draft.unit || draft.code) return true;
       const saved = store.get().records.find((record) => record.id === draft.id);
       if (!saved) return Boolean(draft.start || draft.end || draft.note);
       return draft.date !== saved.date || draft.shift !== saved.shift || draft.activity !== saved.activity

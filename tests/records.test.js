@@ -302,6 +302,9 @@ test('turno digitado e não salvo é reconhecido; depois de salvar, não', async
   const { records, saved, fill } = setup();
   await records.open('x');
   assert.equal(records.hasUnsaved(), false);
+  records.change('course', 'Curso');
+  assert.equal(records.hasUnsaved(), true);
+  records.change('course', '');
   fill();
   assert.equal(records.hasUnsaved(), true);
   await records.save();

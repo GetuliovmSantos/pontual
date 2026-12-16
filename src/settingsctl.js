@@ -3,7 +3,7 @@ import { ReauthRequiredError } from './auth.js';
 import { formatDate, parseShiftTimes } from './validate.js';
 import { parseSlotInputs, removeTimesheetRow, setReportKeys, setTimesheetRow } from './timesheet.js';
 import {
-  PARAM_FIELDS, SettingsError, addActivity, parseConversionPairs, parseParam, removeClass, saveClass, setActivityActive, setConversion, setParam,
+  PARAM_FIELDS, SettingsError, addActivity, classNameFor, parseConversionPairs, parseParam, removeClass, saveClass, setActivityActive, setConversion, setParam,
 } from './settings.js';
 
 const FAILURE_TEXT = 'Não foi possível confirmar o salvamento na planilha.';
@@ -68,18 +68,22 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       });
     },
 
-    // Turma nova (sem "original") ou edição de uma existente. "renameRecords": troca também o nome nos turnos já lançados.
-    saveClass({ original = null, name, course, unit, code, renameRecords = false }, pendingGate) {
+    // Turma nova (sem "original") ou edição de uma existente. "from": nome solto que já está em turnos, ao cadastrá-lo.
+    // "renameRecords": leva o nome novo aos turnos que usavam o antigo. Sem "name", ele sai do curso, da unidade e do ID.
+    saveClass({ original = null, from = null, name, course, unit, code, renameRecords = false }, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      const arg = { original, name, course, unit, code, renameRecords };
+      const arg = { original, from, name, course, unit, code, renameRecords };
+      const next = String(name ?? '').trim() || classNameFor({ course, unit, code });
+      const old = String(original ?? from ?? '').trim();
       return perform({ name: 'saveClass', arg }, gate, async (id, live) => {
-        await live(sheets.updateConfig(id, 'classes', (rows) => saveClass(rows, { name, course, unit, code }, original)));
-        const renamed = original !== null && renameRecords && original.trim() !== name.trim()
-          ? await sheets.renameNote(id, original, name.trim()) : 0;
-        if (renamed) records.noteRenamed?.(original, name);
+        // Ligando um nome solto a uma turma que já está no cadastro (ou repetindo depois de uma falha): só os turnos mudam.
+        await live(sheets.updateConfig(id, 'classes', (rows) => (from && rows.some((r) => String(r[0]).trim() === next)
+          ? rows : saveClass(rows, { name: next, course, unit, code }, original))));
+        const renamed = old && renameRecords && old !== next ? await sheets.renameNote(id, old, next) : 0;
+        if (renamed) records.noteRenamed?.(old, next);
         const done = original === null ? 'adicionada' : 'salva';
-        return `Turma "${name.trim()}" ${done}${renamed ? `; nome trocado em ${renamed} turno${renamed === 1 ? '' : 's'}` : ''}.`;
+        return `Turma "${next}" ${done}${renamed ? `; nome trocado em ${renamed} turno${renamed === 1 ? '' : 's'}` : ''}.`;
       });
     },
 

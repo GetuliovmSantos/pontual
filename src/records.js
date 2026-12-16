@@ -1,6 +1,6 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { MAX_CLASS_TEXT, renameClass, renamesClass, saveClass } from './settings.js';
+import { classNameFor, findClass, saveClass } from './settings.js';
 import { confirmChecks, defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
@@ -20,23 +20,6 @@ const sameContent = (record, input) => record.date === input.date && record.shif
 
 const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const isPeriodRef = (note) => /^Período \d/.test(note);
-// Aula em sala com turma que ainda não está no cadastro: é quando Hoje oferece cadastrar.
-// Nome maior do que o cadastro aceita não é oferecido: não haveria como gravar.
-const unregistered = (classes, type, note) => type === 'Sala' && note !== '' && note.length <= MAX_CLASS_TEXT && !isPeriodRef(note)
-  && !classes.some((c) => sameNote(c.name, note));
-
-// Turmas ou locais já anotados, do mais recente para o mais antigo, sem repetir. A referência automática de período
-// não é uma turma e fica de fora.
-export function recentNotes(records, limit = 30) {
-  const seen = new Map();
-  [...records].sort((a, b) => (a.date === b.date ? b.start - a.start : a.date < b.date ? 1 : -1)).forEach((record) => {
-    const note = String(record.note ?? '').trim();
-    const key = note.toLowerCase();
-    if (note && !/^Período \d/.test(note) && !seen.has(key)) seen.set(key, note);
-  });
-  return [...seen.values()].slice(0, limit);
-}
-
 export function createRecords({ auth, sheets, store, newId, today, now = () => new Date().toISOString() }) {
   let spreadsheetId = null;
   // Trocada ao entrar e ao sair: o que ficou pendente de outra sessão não grava nem mostra mais nada.
@@ -51,8 +34,14 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   let seenDay = null;
   // Assinatura do que o app já perguntou antes de salvar: o segundo toque em Salvar, com o mesmo conteúdo, grava.
   let asked = null;
-  const signatureOf = (input) => JSON.stringify([input.date, input.shift, input.start, input.end, input.activity, input.course, input.unit, input.code]);
-  const NO_CLASS = { course: '', unit: '', code: '' };
+  const signatureOf = (input) => JSON.stringify([input.date, input.shift, input.start, input.end, input.activity,
+    Boolean(input.adding), input.course, input.unit, input.code]);
+  const NO_CLASS = { course: '', unit: '', code: '', adding: null };
+  const registered = (classes, name) => classes.some((c) => sameNote(c.name, name));
+  // O tipo do turno que já existe vale enquanto a atividade não muda.
+  const typeOf = (previous, activity, activities) => (previous && previous.activity === activity
+    ? previous.type
+    : activities.find((a) => a.name === activity)?.type);
 
   const isBusy = () => session.running > 0 || ['loading', 'saving', 'removing'].includes(store.get().status);
 
@@ -211,15 +200,19 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       }).then(() => !store.get().failure);
     },
 
-    // Se o formulário deve oferecer o cadastro da turma digitada.
-    needsClass() {
+    // Só aula em sala tem turma.
+    isClass() {
       const state = store.get();
       if (!draft) return false;
-      const previous = state.records.find((record) => record.id === draft.id);
-      const type = previous && previous.activity === draft.activity
-        ? previous.type
-        : state.activities.find((a) => a.name === draft.activity)?.type;
-      return unregistered(state.classes ?? [], type, String(draft.note ?? '').trim());
+      return typeOf(state.records.find((record) => record.id === draft.id), draft.activity, state.activities) === 'Sala';
+    },
+
+    // Cadastro pedido no lançamento de vários dias, depois de os turnos já estarem gravados.
+    async addClass(cls) {
+      const mine = session;
+      const patch = await registerClass(spreadsheetId, cls);
+      if (mine === session) store.set(patch);
+      return !patch.classPending;
     },
 
     // Atualiza o rascunho sem redesenhar; devolve-o para a tela acompanhar o turno sugerido.
@@ -300,8 +293,15 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
         const data = await live(sheets.load(id));
         let stored = data.records.find((r) => r.id === input.id);
+        // Só aula em sala tem turma: em atividade extra fica o que o turno já tinha como extra.
+        if (typeOf(stored, input.activity, data.activities) === 'Extra') input.note = !isNew && stored?.type === 'Extra' ? stored.note : '';
         // Já está gravado assim (a resposta se perdeu): é a mesma gravação, sem gravar de novo.
         const same = Boolean(stored) && sameContent(stored, input);
+        // Cadastro pedido no formulário: o nome da turma sai do curso, da unidade e do ID.
+        const adding = typeOf(stored, input.activity, data.activities) === 'Sala' && Boolean(input.adding);
+        const completeClass = adding && String(input.course ?? '').trim() !== '' && String(input.unit ?? '').trim() !== '';
+        const already = completeClass ? findClass(data.classes ?? [], input) : null;
+        if (completeClass) input.note = already?.name ?? classNameFor(input);
         // Turno novo com o ID de um já gravado e outro conteúdo: é outro turno e não pode escrever por cima.
         if (isNew && stored && !same) {
           input.id = draft.id = newId();
@@ -318,10 +318,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         }
         // Parece erro? Pergunta uma vez; o segundo toque em Salvar, com o mesmo conteúdo, grava.
         const checks = confirmChecks(input, data.records, today());
-        const wantsClass = unregistered(data.classes ?? [], record.type, record.note)
-          && [input.course, input.unit, input.code].some((value) => String(value ?? '').trim());
-        const completeClass = wantsClass && String(input.course ?? '').trim() !== '' && String(input.unit ?? '').trim() !== '';
-        if (wantsClass && !completeClass) checks.push('Falta o curso ou a unidade curricular: o turno será salvo, mas a turma não será cadastrada.');
+        const isNewClass = completeClass && !already && !registered(data.classes ?? [], record.note);
+        if (adding && !completeClass) checks.push('Falta o curso ou a unidade curricular: o turno será salvo, mas a turma não será cadastrada.');
         const signature = signatureOf(input);
         if (checks.length > 0 && asked !== signature && !same) {
           asked = signature;
@@ -339,14 +337,15 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia. O Mês passa a mostrar o mês do
         // turno salvo, para ele não "sumir" quando a data é de outro mês.
         const when = `${formatDate(saved.date)}, ${formatTime(saved.start)} a ${formatTime(saved.end)}`;
-        // Mudou o nome da turma de um turno que já existia: pergunta se troca nos outros turnos com o nome antigo.
+        // Corrigiu um nome que não está no cadastro: pergunta se troca nos outros turnos. Escolher outra turma cadastrada
+        // é mudar este turno de turma, e não renomear.
         const oldNote = String(before?.note ?? '').trim();
-        const others = oldNote && !isPeriodRef(oldNote) && !sameNote(saved.note, oldNote)
+        const others = oldNote && !isPeriodRef(oldNote) && !sameNote(saved.note, oldNote) && !registered(data.classes ?? [], oldNote)
           ? records.filter((r) => sameNote(r.note, oldNote)).length : 0;
-        const classPatch = completeClass
+        const classPatch = isNewClass
           ? await live(registerClass(id, { name: saved.note, course: input.course, unit: input.unit, code: input.code ?? '' }))
           : { classPending: null };
-        const classDone = completeClass && !classPatch.classPending ? ` Turma "${saved.note}" cadastrada.` : '';
+        const classDone = isNewClass && !classPatch.classPending ? ` Turma "${saved.note}" cadastrada.` : '';
         resetForm(saved.date, {
           ...classPatch,
           renameAsk: others > 0 ? { from: oldNote, to: saved.note, count: others } : null,
@@ -390,10 +389,6 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (isBusy() || !renameAsk) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
       return perform('saving', { name: 'renameNotes' }, gate, async (id, live) => {
-        // Cadastro primeiro: repetir não o altera de novo, e a contagem dos turnos sai certa.
-        if (renamesClass(store.get().classes.map((c) => c.name), renameAsk)) {
-          await live(sheets.updateConfig(id, 'classes', (rows) => renameClass(rows, renameAsk)));
-        }
         const changed = await live(sheets.renameNote(id, renameAsk.from, renameAsk.to));
         controller.noteRenamed(renameAsk.from, renameAsk.to);
         const data = await live(sheets.load(id));

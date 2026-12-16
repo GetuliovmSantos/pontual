@@ -126,15 +126,12 @@ test('conversão: nova vigência soma linhas; mesma data substitui só aquele co
   assert.throws(() => setConversion(rows, { date: 'x', pairs: [] }), /data/);
 });
 
-test('turma: nome, curso e unidade obrigatórios; nome sem repetir; ID opcional', async () => {
-  const { saveClass, validateClass, removeClass, countNote, renameClass, renamesClass } = await import('../src/settings.js');
-  const two = [['A', 'C', 'U', ''], ['B', 'C', 'U', '']];
-  assert.equal(renamesClass(['A', 'B'], { from: 'a', to: 'N' }), true);
-  assert.equal(renamesClass(['A', 'B'], { from: 'A', to: 'b' }), false);
-  assert.deepEqual(renameClass(two, { from: 'A', to: 'N' }), [['N', 'C', 'U', ''], ['B', 'C', 'U', '']]);
-  assert.deepEqual(renameClass(two, { from: 'A', to: 'B' }), two);
+test('turma: curso e unidade obrigatórios; o nome sai deles; ID opcional', async () => {
+  const { saveClass, validateClass, removeClass, countNote } = await import('../src/settings.js');
   const rows = [['Cibersistemas T1', 'Cibersistemas', 'Manutenção', '']];
-  assert.equal(validateClass({ name: '', course: '', unit: '', code: '' }, rows).length, 3);
+  assert.equal(validateClass({ name: '', course: '', unit: '', code: '' }, rows).length, 2);
+  assert.deepEqual(saveClass([], { course: 'C', unit: 'U', code: 'T2' }), [['C · U · T2', 'C', 'U', 'T2']]);
+  assert.match(validateClass({ course: 'C', unit: 'U', code: '' }, [['C · U', 'C', 'U', '']])[0], /Já existe/);
   assert.match(validateClass({ name: ' cibersistemas t1 ', course: 'A', unit: 'B', code: '' }, rows)[0], /Já existe/);
   assert.deepEqual(saveClass(rows, { name: 'T2', course: 'C', unit: 'U', code: '' }), [...rows, ['T2', 'C', 'U', '']]);
   // editar: pode manter o próprio nome e trocar o resto

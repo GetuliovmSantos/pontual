@@ -38,6 +38,8 @@ const uiStore = createStore({
 // Cópia do estado inicial da tela, para zerar ao sair.
 const freshUi = { ...uiStore.get() };
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
+// Abrir ou recarregar começa sempre no Mês, como no primeiro acesso.
+window.history.replaceState(null, '', hrefFor('mes'));
 const routeStore = createStore(parseRoute(window.location.hash));
 
 // Hoje no fuso do app, no formato aaaa-mm-dd.
@@ -180,6 +182,7 @@ async function start() {
       reload: () => records.controller.load(), sheetId: () => store.get().sheet?.id, newId: () => crypto.randomUUID(),
       // Depois de lançar, o formulário volta ao começo (atividade, datas, dias, horários e turma).
       onLaunched: () => uiStore.set({ periodDraft: null }),
+      addClass: (cls) => records.controller.addClass(cls),
     });
     ctx.returning = () => drive.hasShortcut();
     ctx.app = createApp({

@@ -137,7 +137,7 @@ e a planilha guarda só os dados brutos:
 | Conversão de aula | tabela de horas-aula, com data de vigência |
 | Relatórios | cabeçalho e opções da folha de frequência |
 | Folha | horários ajustados na folha |
-| Turmas | curso e unidade curricular de cada atividade (para o relatório de sala, ainda não feito) |
+| Turmas | curso, unidade curricular e ID de cada turma, usados no relatório de horas em sala |
 
 A folha em Excel é montada no navegador (`src/xlsx.js`), sem biblioteca.
 

@@ -239,3 +239,30 @@ test('tela: "Não" vem antes de "Sim, excluir", e os dias travam enquanto a conf
   assert.equal(dom.all(view).find((node) => node.attrs.id === 'pv-2027-01-11').attrs.disabled, '');
   dom.restore();
 });
+
+test('turma no período: exige curso e UC para cadastrar, e cadastra depois de lançar', async () => {
+  const sheet = { records: [] };
+  const added = [];
+  const store = createStore({});
+  const types = [{ name: 'Aula', type: 'Sala', active: true }, { name: 'Reunião', type: 'Extra', active: true }];
+  const periods = createPeriods({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} },
+    sheets: { load: async () => ({ records: sheet.records, activities: types }), saveMany: async (id, records) => { sheet.records.push(...records); } },
+    store, data: () => ({ records: sheet.records, activities: types, classes: [] }), reload: async () => {},
+    sheetId: () => 'x', newId: () => 'abcdefgh', addClass: async (cls) => { added.push(cls); return true; },
+  });
+  const fields = form({ activity: 'Aula', label: 'T9', adding: { previous: '' }, course: '', unit: '', code: '' });
+  periods.preview(fields);
+  assert.match(store.get().errors[0], /curso/);
+  periods.preview({ ...fields, course: 'Redes', unit: 'Cabos' });
+  await periods.confirm();
+  assert.deepEqual(added, [{ name: 'Redes · Cabos', course: 'Redes', unit: 'Cabos', code: '' }]);
+  assert.equal(sheet.records[0].note, 'Redes · Cabos');
+  assert.match(store.get().message, /Turma "Redes · Cabos" cadastrada/);
+  // Atividade extra: a turma que ficou no formulário não vai junto.
+  sheet.records = [];
+  periods.preview({ ...fields, activity: 'Reunião' });
+  assert.match(store.get().preview.plan.records[0].note, /^Período /);
+  await periods.confirm();
+  assert.equal(added.length, 1);
+});

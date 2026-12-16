@@ -139,20 +139,29 @@ export function setActivityActive(rows, name, active) {
   return rows.map((row) => (same(row) ? [row[0], row[1], active ? 'Sim' : 'Não'] : [...row]));
 }
 
-// Turmas: linhas [nome, curso, unidade curricular, ID da turma]. O nome é o texto de "Turma ou local" dos turnos.
+// Turmas: linhas [nome, curso, unidade curricular, ID da turma]. O nome é o que fica em cada turno. A pessoa não o
+// digita: ele sai do curso, da unidade e do ID. Turmas antigas mantêm o nome que têm.
 export const MAX_CLASS_TEXT = 80;
 const sameName = (a, b) => clean(a).toLowerCase() === clean(b).toLowerCase();
 
-export function validateClass({ name, course, unit, code }, rows, original = null) {
+export const classNameFor = ({ course, unit, code }) => [course, unit, code].map(clean).filter(Boolean).join(' · ');
+
+// Turma já cadastrada com o mesmo curso, unidade e ID, qualquer que seja o nome dela.
+export const findClass = (classes, { course, unit, code }) => classes.find((c) => sameName(c.course, course)
+  && sameName(c.unit, unit) && sameName(c.code, code));
+
+export function validateClass(input, rows, original = null) {
+  const { course, unit, code } = input;
+  const name = clean(input.name) || classNameFor(input);
   const errors = [];
-  const fields = [['nome da turma', name], ['curso', course], ['unidade curricular', unit]];
+  const fields = [['curso', course], ['unidade curricular', unit]];
   fields.forEach(([label, value]) => {
     if (!clean(value)) errors.push(`Informe o ${label}.`);
     else if (clean(value).length > MAX_CLASS_TEXT) errors.push(`O ${label} passa de ${MAX_CLASS_TEXT} caracteres.`);
   });
   if (clean(code).length > MAX_CLASS_TEXT) errors.push(`O ID da turma passa de ${MAX_CLASS_TEXT} caracteres.`);
   if (clean(name) && rows.some((r) => sameName(r[0], name) && !(original !== null && sameName(r[0], original)))) {
-    errors.push('Já existe uma turma com esse nome.');
+    errors.push('Já existe uma turma com esse curso, unidade curricular e ID. Use o ID para diferenciar.');
   }
   return errors;
 }
@@ -160,7 +169,7 @@ export function validateClass({ name, course, unit, code }, rows, original = nul
 // Sem "original": turma nova. Com "original": troca os dados daquela turma (inclusive o nome).
 export function saveClass(rows, input, original = null) {
   // Repetir uma gravação que já deu certo (a troca nos turnos falhou depois dela) não é erro.
-  const saved = [clean(input.name), clean(input.course), clean(input.unit), clean(input.code)];
+  const saved = [clean(input.name) || classNameFor(input), clean(input.course), clean(input.unit), clean(input.code)];
   if (original !== null && !rows.some((r) => sameName(r[0], original))
     && rows.some((r) => saved.every((value, i) => clean(r[i]) === value))) return rows.map((row) => [...row]);
   const errors = validateClass(input, rows, original);
@@ -171,14 +180,6 @@ export function saveClass(rows, input, original = null) {
 }
 
 export const removeClass = (rows, name) => rows.filter((row) => !sameName(row[0], name)).map((row) => [...row]);
-
-// Troca de nome feita ao editar um turno: o cadastro acompanha se o nome antigo está nele e o novo ainda não.
-export const renamesClass = (names, { from, to }) => names.some((name) => sameName(name, from))
-  && (sameName(from, to) || !names.some((name) => sameName(name, to)));
-export function renameClass(rows, ask) {
-  const renames = renamesClass(rows.map((row) => row[0]), ask);
-  return rows.map((row) => (renames && sameName(row[0], ask.from) ? [clean(ask.to), ...row.slice(1)] : [...row]));
-}
 
 // Turmas de aulas em sala já lançadas que não estão no cadastro, com quantos turnos cada uma tem.
 export function unregisteredNotes(records, classes) {

@@ -2,7 +2,7 @@
 import { addDays } from '../calc.js';
 import { formatDate, formatTime } from '../validate.js';
 import {
-  MAX_SHEET_DAYS, MODES, MODE_HELP, buildTimesheet, dayKey, extraRuleText, hoursDecimal, resolvePeriod,
+  MAX_SHEET_DAYS, MODES, MODE_HELP, buildTimesheet, dayKey, extraRuleText, hoursDecimal, longDay, resolvePeriod,
 } from '../timesheet.js';
 import { buildClassReport, classHoursText, classReportFileName } from '../classreport.js';
 import { classReportXlsx } from '../classreportxlsx.js';
@@ -140,7 +140,7 @@ const patternText = (key) => key.split('+').map((part) => part.replace('-', ' a 
 const dayName = (day) => `${WEEKDAYS[day.weekday]}, ${formatDate(day.date)}`;
 const shortDate = (date) => formatDate(date).slice(0, 5);
 const dayCell = (day) => [
-  el('span', { class: 'day-long' }, dayName(day)),
+  el('span', { class: 'day-long' }, longDay(day)),
   el('span', { class: 'day-short', 'aria-hidden': 'true' }, `${WEEKDAYS[day.weekday].slice(0, 3)}, ${shortDate(day.date)}`),
 ];
 
@@ -216,16 +216,16 @@ function editor(ctx, day) {
         : null));
 }
 
-function dayRows(ctx, day, { pairs, adjustable }) {
+function dayRows(ctx, day, { pairs, adjustable, jornada }) {
   const { ui } = ctx;
   const editing = ui.state.sheetEdit?.date === day.date;
   const source = { dia: 'ajustado', modelo: 'modelo', sobra: 'ajuste sem turno' }[day.source];
-  const weekend = day.weekday === 0 || day.weekday === 6;
-  const row = el('tr', { class: ['sheet-day', weekend && 'weekend', day.future && 'future', day.warnings.length > 0 && 'warn'].filter(Boolean).join(' ') },
+  const row = el('tr', { class: ['sheet-day', day.weekday === 0 && 'sunday', day.future && 'future', day.warnings.length > 0 && 'warn'].filter(Boolean).join(' ') },
     el('th', { scope: 'row' }, ...dayCell(day)),
     ...Array.from({ length: pairs }, (unused, i) => [el('td', {}, timeText(day.slots[i], 'start')), el('td', {}, timeText(day.slots[i], 'end'))]).flat(),
-    el('td', { class: 'num' }, day.minutes > 0 ? hoursDecimal(day.minutes) : ''),
-    el('td', { class: 'num' }, day.extraMinutes > 0 ? hoursDecimal(day.extraMinutes) : ''),
+    // Verde como no modelo: jornada cumprida e hora extra.
+    el('td', { class: ['num', 'worked', day.minutes >= jornada * 60 && 'ok'].filter(Boolean).join(' ') }, hoursDecimal(day.minutes)),
+    el('td', { class: ['num', day.extraMinutes > 0 && 'ok'].filter(Boolean).join(' ') }, hoursDecimal(day.extraMinutes)),
     !adjustable ? null : el('td', { class: 'no-print sheet-actions' },
       day.shifts > 0 || day.source ? button('Editar', () => {
         const slot = (i, edge) => timeText(day.slots[i], edge);
@@ -274,31 +274,30 @@ function sheetArticle(ctx, result) {
   const logo = ctx.logo.get();
   // Ajuste de horário só existe em "Como fui orientado".
   const adjustable = config.modo === 'orientado';
-  const columns = { pairs: result.pairs, adjustable };
+  const columns = { pairs: result.pairs, adjustable, jornada: config.jornada };
   const editingDay = adjustable ? result.days.find((day) => day.date === ctx.ui.state.sheetEdit?.date) : null;
   const line = (label, value) => (value ? el('p', {}, el('strong', {}, `${label}: `), value) : null);
-  return el('article', { class: 'sheet', 'aria-label': `Folha de frequência de ${periodTitle(result.period)}` },
-    el('header', { class: 'sheet-head' },
-      logo ? el('img', { class: 'sheet-logo', src: logo, alt: '' }) : null,
-      el('div', {},
-        el('h3', {}, 'REGISTRO DE FREQ. MANUAL'),
+  return el('article', { class: 'sheet sheet-freq', 'aria-label': `Folha de frequência de ${periodTitle(result.period)}` },
+    el('header', { class: 'sheet-head freq-head' },
+      el('div', { class: 'freq-title' },
+        logo ? el('img', { class: 'sheet-logo', src: logo, alt: '' }) : null,
+        el('h3', {}, 'REGISTRO DE FREQ. MANUAL')),
+      el('div', { class: 'freq-info' }, el('div', {},
         line('Empresa', config.empresa),
         line('CNPJ', config.cnpj),
         result.period.wholeMonth ? line('Mês/Ano de Referência', monthLabel(result.period.from.slice(0, 7)).replace(' de ', '/')) : line('Período', periodTitle(result.period)),
         line('Nome Funcionário', config.nome),
-        line('Matrícula', config.matricula))),
+        line('Matrícula', config.matricula)),
+      el('div', { class: 'freq-total' },
+        el('span', {}, result.period.wholeMonth ? 'Horas no Mês' : 'Horas no Período'),
+        el('strong', {}, hoursDecimal(result.totalMinutes))))),
     editingDay ? editor(ctx, editingDay) : null,
     el('div', { class: 'scroll' }, el('table', { class: 'sheet-table' },
       el('thead', {}, el('tr', {},
         ...['Dia', ...Array.from({ length: result.pairs }, (unused, i) => [`Entrada 0${i + 1}`, `Saída 0${i + 1}`]).flat(), 'Horas trabalhadas', 'Hora extra']
           .map((name) => el('th', { scope: 'col' }, name)),
         adjustable ? el('th', { scope: 'col', class: 'no-print' }, el('span', { class: 'sr-only' }, 'Ações')) : null)),
-      el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day, columns))),
-      el('tfoot', {}, el('tr', {},
-        el('th', { scope: 'row', colspan: 1 + result.pairs * 2 }, result.period.wholeMonth ? 'Total do mês' : 'Total do período'),
-        el('td', { class: 'num' }, hoursDecimal(result.totalMinutes)),
-        el('td', { class: 'num' }, hoursDecimal(result.extraMinutes)),
-        adjustable ? el('td', { class: 'no-print' }) : null)))),
+      el('tbody', {}, ...result.days.flatMap((day) => dayRows(ctx, day, columns))))),
     el('div', { class: 'sheet-sign' },
       el('div', {}, el('span', { class: 'sign-line' }), 'Assinatura Gestor Imediato'),
       el('div', {}, el('span', { class: 'sign-line' }), config.nome || 'Assinatura do funcionário')));
@@ -306,19 +305,25 @@ function sheetArticle(ctx, result) {
 
 // ---------- Relatório de horas em sala ----------
 
+// O modelo em papel tem linhas em branco até completar o quadro.
+const CLASS_ROWS = 12;
+
 function classArticle(ctx, result, config, period) {
-  const line = (label, value) => el('p', {}, el('strong', {}, `${label}: `), value);
+  const who = (label, value) => el('tr', { class: 'class-who' }, el('th', { scope: 'row' }, `${label}: `), el('td', { colspan: 2 }, value));
+  const rows = result.rows.length > 0 ? result.rows.map((row) => el('tr', { class: row.unassigned ? 'warn' : '' },
+    el('td', {}, row.course), el('td', {}, row.unit), el('td', { class: 'num' }, classHoursText(row.minutes))))
+    : [el('tr', {}, el('td', { colspan: 3 }, 'Nenhuma aula em sala neste período.'))];
+  const blanks = Array.from({ length: Math.max(0, CLASS_ROWS - rows.length) }, () => el('tr', { class: 'blank', 'aria-hidden': 'true' },
+    el('td', {}), el('td', {}), el('td', {})));
   return el('article', { class: 'sheet class-report', 'aria-label': 'Relatório de horas em sala' },
-    el('header', { class: 'sheet-head' }, el('div', {},
-      el('h3', {}, period.wholeMonth ? 'RELATÓRIO DE HORAS MENSAL' : 'RELATÓRIO DE HORAS'),
-      line('Instrutor', config.nome || '—'),
-      period.wholeMonth ? line('Mês/Ano de Referência', monthLabel(period.from.slice(0, 7)).replace(' de ', '/')) : line('Período', periodTitle(period)))),
     el('div', { class: 'scroll' }, el('table', { class: 'sheet-table' },
-      el('thead', {}, el('tr', {}, ...['Curso', 'Unidade curricular', 'Carga horária'].map((name) => el('th', { scope: 'col' }, name)))),
-      el('tbody', {}, ...(result.rows.length > 0 ? result.rows.map((row) => el('tr', { class: row.unassigned ? 'warn' : '' },
-        el('td', {}, row.course), el('td', {}, row.unit), el('td', { class: 'num' }, classHoursText(row.minutes))))
-        : [el('tr', {}, el('td', { colspan: 3 }, 'Nenhuma aula em sala neste período.'))])),
-      el('tfoot', {}, el('tr', {}, el('th', { scope: 'row', colspan: 2 }, 'TOTAL DE HORAS:'), el('td', { class: 'num' }, classHoursText(result.totalMinutes)))))));
+      el('thead', {},
+        el('tr', {}, el('th', { colspan: 3 }, el('h3', {}, period.wholeMonth ? 'RELATÓRIO DE HORAS MENSAL' : 'RELATÓRIO DE HORAS'))),
+        who('Instrutor', config.nome || '—'),
+        period.wholeMonth ? who('Mês/Ano de Referência', monthLabel(period.from.slice(0, 7)).replace(' de ', '/')) : who('Período', periodTitle(period)),
+        el('tr', { class: 'class-cols' }, ...['Curso', 'Unidade curricular', 'Carga horária'].map((name) => el('th', { scope: 'col' }, name)))),
+      el('tbody', {}, ...rows, ...blanks),
+      el('tfoot', {}, el('tr', {}, el('td', { class: 'blank' }), el('th', { scope: 'row' }, 'TOTAL DE HORAS:'), el('td', { class: 'num' }, classHoursText(result.totalMinutes)))))));
 }
 
 function classView(ctx) {
@@ -380,7 +385,9 @@ function sheetView(ctx) {
       headerSection(ctx, config),
       modeSection(ctx, config),
       logoSection(ctx),
-      result.futureDays > 0 ? notice('warning', `${result.futureDays} dias têm turnos ainda no futuro: eles entram na folha, como estão lançados.`) : null,
+      result.futureDays > 0 ? notice('warning', result.futureDays === 1
+        ? '1 dia tem turno ainda no futuro: ele entra na folha, como está lançado.'
+        : `${result.futureDays} dias têm turnos ainda no futuro: eles entram na folha, como estão lançados.`) : null,
       grouped.length > 0
         ? notice('warning', 'Confira estes dias:', el('ul', {}, ...grouped.map((w) => el('li', {}, `${shortDate(w.date)}: ${w.text}.`)),
           result.warnings.length > grouped.length ? el('li', {}, `e mais ${result.warnings.length - grouped.length}.`) : null))

@@ -99,6 +99,8 @@ input[type="checkbox"], input[type="radio"] { width: 1.5rem; min-height: 1.5rem;
 fieldset { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 1rem; margin: 0 0 1rem; background: var(--surface); }
 legend { padding: 0 0.5rem; font-weight: 600; }
 
+/* Sem isto, um display do autor mostraria o que está marcado como hidden. */
+[hidden] { display: none !important; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: var(--gap); }
 .field > label { font-weight: 600; }
 .check { display: flex; align-items: center; gap: 0.5rem; margin-bottom: var(--gap); }
@@ -214,7 +216,7 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .strip summary::-webkit-details-marker { display: none; }
 .strip summary::before { content: "▸"; }
 .strip details[open] > summary::before { content: "▾"; }
-.strip details .card { border: 0; padding: 0; margin: 0; }
+.strip details .card { border: 0; padding: 0; margin: var(--gap) 0 0; }
 
 .day-list { list-style: none; margin: 0; padding: 0; }
 .day-row {
@@ -378,6 +380,43 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .sheet-table tr.warn th:first-child::after { content: " ⚠"; }
 .sheet-table tr.future { font-style: italic; }
 .sheet-table tfoot th, .sheet-table tfoot td { font-weight: 700; }
+/* Folha de frequência: as cores do modelo em papel, iguais no tema claro, no escuro e na impressão. */
+.sheet-freq { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.freq-head { display: block; color: #fff; }
+.freq-title { display: flex; align-items: center; gap: 1rem; padding: 0.5rem; background: #8ea9db; }
+.freq-title h3 { flex: 1; margin: 0; text-align: center; }
+.freq-title img { flex: none; }
+.freq-info { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem; background: #4472c4; }
+.freq-info > div { min-width: 0; }
+.freq-total { text-align: center; }
+.freq-total span { display: block; padding: 0.15rem 0.75rem; background: #00b0f0; font-weight: 700; }
+.freq-total strong { font-size: 1.5rem; }
+.sheet-freq .sheet-table { background: #fff; color: #000; }
+.sheet-freq .sheet-table th, .sheet-freq .sheet-table td { border-color: #7f7f7f; }
+.sheet-freq .sheet-table tbody th { font-weight: 400; }
+.sheet-freq .sheet-table thead th { background: #0070c0; color: #fff; }
+.sheet-freq .sheet-table tr.sunday th, .sheet-freq .sheet-table tr.sunday td { background: #ffc7ce; color: #9c0006; }
+.sheet-freq .sheet-table tr.sunday td.worked { background: #fff; color: #000; }
+.sheet-freq .sheet-table tbody tr td.ok { background: #c6efce; color: #006100; }
+.sheet-freq .sheet-table tbody tr td.sheet-actions { background: var(--surface); color: var(--text); }
+/* Respiro entre blocos que ficavam encostados. */
+.row.no-print { margin-bottom: var(--gap); }
+.no-print + .sheet { margin-top: var(--gap); }
+.field > button { margin-top: 0.25rem; }
+ul.records + *, form + details, button + details { margin-top: var(--gap); }
+.record-title { font-weight: 600; }
+/* Relatório de horas em sala: as cores do modelo, iguais nos dois temas e na impressão. */
+.class-report { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.class-report h3 { margin: 0; font-size: 1.05rem; }
+.class-report .sheet-table { background: #deebf7; color: #000; }
+.class-report .sheet-table th, .class-report .sheet-table td { border-color: #000; }
+.class-report .sheet-table thead th, .class-report .sheet-table thead td { background: #5b9bd5; color: #000; font-weight: 700; text-align: center; }
+.class-report .sheet-table thead th { text-transform: uppercase; }
+.class-report .sheet-table thead tr.class-who th { text-align: right; }
+.class-report .sheet-table thead tr.class-cols th:not(:last-child) { text-align: left; }
+.class-report .sheet-table tbody td { height: 1.8em; }
+.class-report .sheet-table tfoot th, .class-report .sheet-table tfoot td { background: #fff; color: #c00000; font-weight: 700; text-align: right; }
+.class-report .sheet-table tfoot td.blank { border-color: transparent; border-right-color: #000; }
 .sheet-actions { white-space: nowrap; }
 .sheet-actions button { min-height: 2rem; padding: 0.15rem 0.6rem; }
 .sheet-edit td { padding: 0.75rem; }
@@ -411,6 +450,9 @@ legend { padding: 0 0.5rem; font-weight: 600; }
   .sheet-head { flex-wrap: nowrap; margin-bottom: 3mm; }
   .sheet-head > div { min-width: 0; }
   .sheet-head img { flex: none; }
+  .freq-title { padding: 1.5mm; }
+  .freq-title img { max-height: 13mm; }
+  .freq-info { flex-wrap: nowrap; padding: 1.5mm 2mm; }
   .sheet-head h3 { font-size: 13pt; }
   .sheet-head p { font-size: 10pt; line-height: 1.35; }
   .sheet tr { break-inside: avoid; }

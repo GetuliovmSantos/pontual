@@ -7,15 +7,41 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
-### Mudanças de regra (mutirão de testes)
-- Folha "Como fui orientado": a hora extra conta pelo horário real trabalhado, e não pelo horário que aparece na folha.
-  Os períodos sugeridos não se sobrepõem, e o ajuste de um dia deixa de valer quando os turnos dele mudam.
-- Um período sugerido em "Como fui orientado" nunca passa de 23:59.
-- Reparar planilha usa o modelo de docente só se a própria planilha mostrar isso.
+## [0.3.1] - 2026-12-16
+
+Turmas e relatório de horas em sala, folha no desenho do modelo em papel e correções de um mutirão de testes. Inclui o
+que estava em teste desde a 0.2.1.
+
+### Adicionado
+- Turmas: cadastro com curso, unidade curricular e ID (opcional), em Ajustes > Turmas ou direto no lançamento. Na aula em
+  sala a turma é escolhida numa lista; Ajustes mostra as já lançadas sem cadastro e, ao mudar uma turma, o app pergunta
+  se troca também nos turnos.
+- Mês > Relatórios > Horas em sala: horas por curso e unidade curricular, só aulas em sala, em horas pagas, de qualquer
+  período. PDF e Excel, no desenho do modelo em papel.
+- Folha de frequência por período livre: "De" e "Até" (por exemplo, 21/10 a 15/11, até 62 dias), com atalhos de mês
+  inteiro e quinzenas.
+- Avisos mais claros: os dias sem turma no relatório de sala e a regra da noite na tabela de conversão.
+- Aviso antes de fechar, recarregar ou sair com um turno digitado e não salvo.
+
+### Alterado
+- Folha de frequência no desenho do modelo em papel: cores, "Horas no Mês" no topo (sem linha de total no rodapé), data
+  por extenso e zeros visíveis.
+- Atividade extra não pede turma nem local.
+- Nas listas, o turno mostra a unidade curricular em destaque e o curso embaixo.
+- Abrir ou recarregar o app começa sempre no Mês.
+- Folha "Como fui orientado": os períodos sugeridos não se sobrepõem nem passam de 23:59, e o ajuste de um dia deixa de
+  valer quando os turnos dele mudam.
 - Um turno alterado ou excluído em outro aparelho não é mais sobrescrito: o app avisa. IDs repetidos ou um título de
   coluna diferente na aba Lançamentos param a operação, com a indicação do que conferir.
+- Reparar planilha usa o modelo de docente só se a própria planilha mostrar isso.
+- Desativar uma atividade pede confirmação. "Períodos lançados" mostra os horários e a turma de cada um.
+- Planilha (schema 3): a aba Turmas ganha a coluna "ID da turma". Planilhas anteriores são atualizadas sozinhas na
+  primeira abertura; só o cabeçalho muda.
 
-### Corrigido (mutirão de testes)
+### Corrigido
+- Valor da hora, planejamento, DSR e vale passam a valer pela data de cada turno. Antes, o mês inteiro usava o que
+  valia no dia 1: um reajuste no meio do mês era ignorado. **Se algum valor foi salvo com data no meio de um mês, o
+  total daquele mês muda.** Turnos anteriores ao primeiro valor da hora ficam fora do total em reais, com aviso.
 - Salvar depois de uma falha de conexão não sobrescreve o turno anterior nem cria repetidos; lançar um período insere
   linhas novas, sem escrever por cima das que já existem.
 - Sair e entrar em outra conta com um pedido pendente não leva mais dados de uma para a outra.
@@ -23,49 +49,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
   Conferências.
 - Reparar planilha, migração interrompida e abas criadas pela própria pessoa.
 - Vários dias: prévia antiga não é gravada, e o toque duplo não exclui um período.
-- Ajustes mantém o que foi digitado depois de um erro; Excel e telas com textos longos.
+- Folha: um mês inteiro escolhido em "De/Até" mostrava o mês errado no cabeçalho; no PDF de várias páginas, o total se
+  repetia.
+- Ajustes mantém o que foi digitado depois de um erro; textos longos e espaçamentos das telas.
 
-### Alterado
-- Vários dias: sugere as turmas cadastradas, e "Períodos lançados" mostra os horários e a turma de cada um.
-- Desativar uma atividade pede confirmação.
-- Aviso antes de fechar, recarregar ou sair com um turno digitado e não salvo.
-
-### Adicionado
-- Hoje: numa aula em sala com turma ainda sem cadastro, dá para informar curso e unidade curricular ali mesmo.
-- Ajustes > Turmas lista as turmas já lançadas sem cadastro e pede confirmação antes de remover.
-- Avisos mais claros: os dias sem turma no relatório de sala e a regra da noite na tabela de conversão.
-
-### Corrigido
-- Valor da hora, planejamento, DSR e vale passam a valer pela data de cada turno. Antes, o mês inteiro usava o que
-  valia no dia 1: um reajuste no meio do mês era ignorado. **Se algum valor foi salvo com data no meio de um mês, o
-  total daquele mês muda.** Turnos anteriores ao primeiro valor da hora ficam fora do total em reais, com aviso.
-- O aviso de turnos sem valor da hora diz o mês, e o convite para informar o valor aparece também no modelo simples.
-- Folha de frequência: um mês inteiro escolhido em "De/Até" mostrava no cabeçalho o mês aberto no app, e não o do período.
-- Turmas: se o Google falhasse no meio da troca de nome, "Tentar de novo" agora termina a troca nos turnos.
-- "Trocar nos outros turnos", ao editar um turno, também atualiza o nome no cadastro da turma.
-
-### Adicionado
-- Mês > Relatórios > Horas em sala: relatório de horas por curso e unidade curricular, só aulas em sala, em horas pagas
-  (com a conversão de aula), de qualquer período. Imprime ou salva em PDF e baixa em Excel. As horas de turnos sem turma
-  cadastrada aparecem na linha "Sem curso cadastrado", com aviso para cadastrar em Ajustes > Turmas.
-
-### Adicionado
-- Ajustes > Turmas: cadastro de cada turma com curso, unidade curricular (obrigatórios) e ID da turma (opcional). O nome da
-  turma é o texto de "Turma ou local" dos turnos, que passa a sugerir primeiro as turmas cadastradas.
-- Ao mudar o nome de uma turma (em Ajustes ou ao editar um turno), o app pergunta se troca também nos outros turnos que
-  tinham o nome antigo, mostrando quantos são.
-
-### Alterado
-- Planilha (schema 3): a aba Turmas ganha a coluna "ID da turma". Planilhas anteriores são atualizadas sozinhas na primeira
-  abertura; só o cabeçalho muda, as linhas ficam como estão.
-
-### Corrigido
-- PDF da folha com mais de uma página: a linha de total aparece só no fim, e não repetida no rodapé de cada página.
-
-### Adicionado
-- Folha de frequência por período livre: escolha "De" e "Até" (por exemplo, 21/10 a 15/11, até 62 dias) em Mês >
-  Relatórios, com atalhos de mês inteiro e quinzenas. O cabeçalho mostra "Período", o total vira "Total do período" e o
-  arquivo do Excel leva as datas no nome. A conta (horas pagas, hora extra por dia) é a mesma do mês.
+### Problemas conhecidos
+- Dois aparelhos gravando no mesmo instante ainda podem atingir o turno errado. Contorno: atualize da planilha antes de
+  editar num segundo aparelho.
+- "Desfazer" é recusado se a atividade do turno excluído foi desativada.
 
 ## [0.2.1] - 2026-12-15
 

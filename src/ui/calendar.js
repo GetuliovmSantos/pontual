@@ -2,7 +2,8 @@
 import { addDays, monthCalendar } from '../calc.js';
 import { formatDate, formatTime } from '../validate.js';
 import { el } from './dom.js';
-import { formatHours, formatHoursShort, paidText } from './format.js';
+import { formatHours, formatHoursShort } from './format.js';
+import { shiftBody, shiftHeading } from './shiftinfo.js';
 import { requestFocus } from './tabs.js';
 
 const WEEKDAYS_SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
@@ -107,8 +108,8 @@ export function dayPanel({ day, ctx, titled = true }) {
     day.shifts.length === 0 ? null : el('ul', { class: 'records' }, ...day.shifts.map((r) => {
       const when = `${formatTime(r.start)} a ${formatTime(r.end)}`;
       return el('li', { class: 'record' },
-        el('strong', {}, `${r.shift}, ${when}`),
-        el('div', {}, `${r.activity}${r.note ? ` (${r.note})` : ''} · ${paidText(r)}`),
+        el('strong', {}, shiftHeading({ ...r, when })),
+        ...shiftBody(r, ctx.records.state.classes ?? []),
         el('div', { class: 'actions' },
           button('Editar', () => ctx.editRecord(r.id, day.date), { id: `edit-day-${r.id}`, 'aria-label': `Editar ${r.shift}, ${when}` })));
     })),

@@ -34,7 +34,7 @@ function dayRow(day, ctx) {
   ' ',
   el('span', { class: 'total' }, formatHours(day.paidMinutes), ' ', day.vale ? valeMark() : null),
   ' ',
-  el('span', { class: 'what soft' }, dayLabels(day.shifts)),
+  el('span', { class: 'what soft' }, dayLabels(day.shifts, ctx.records.state.classes)),
   el('span', { class: 'chevron', 'aria-hidden': 'true' }, open ? '▾' : '▸')),
   open ? dayPanel({ day, ctx, titled: false }) : null);
 }
@@ -68,7 +68,7 @@ function gridView(days, ctx) {
 
   const slot = (r) => el('div', { class: 'slot', title: `${r.activity} · ${paidText(r)}` },
     el('span', { class: 'time' }, `${formatTime(r.start)}–${formatTime(r.end)}`),
-    el('span', { class: 'what' }, `${shiftLabel(r)} · ${formatHoursShort(r.paid)}`));
+    el('span', { class: 'what' }, `${shiftLabel(r, ctx.records.state.classes)} · ${formatHoursShort(r.paid)}`));
   const cell = (records) => (records.length
     ? el('td', {}, ...records.map(slot))
     : el('td', { class: 'none' }, el('span', { 'aria-hidden': 'true' }, '–'), el('span', { class: 'sr-only' }, 'sem turno')));

@@ -1,9 +1,10 @@
 // Sub-aba Período (em Hoje): formulário, prévia dia a dia e períodos já lançados.
-import { recentNotes } from '../records.js';
 import { advanceOnComplete } from './autoadvance.js';
+import { classPicker } from './classpicker.js';
 import { SHIFTS, defaultTimes, formatDate, isValidDate, parseTime, shiftTimes } from '../validate.js';
 import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../period.js';
 import { el } from './dom.js';
+import { classLabels } from './format.js';
 import { formatHours } from './format.js';
 import { notice, validationNotice } from './notice.js';
 import { requestFocus } from './tabs.js';
@@ -21,7 +22,7 @@ function newDraft(ctx) {
   const first = ctx.records.state.activities.find((a) => a.active);
   return {
     activity: first?.name ?? '', from: ctx.today(), to: ctx.today(), weekdays: [1, 2, 3, 4, 5],
-    slots: [{ shift: SHIFTS[0], start: '', end: '' }], label: '',
+    slots: [{ shift: SHIFTS[0], start: '', end: '' }], label: '', course: '', unit: '', code: '', adding: null,
   };
 }
 
@@ -44,17 +45,20 @@ function form(ctx, draft) {
   const mark = (bad) => (failed && bad ? { 'aria-invalid': 'true' } : {});
   const badEnd = (slot) => parseTime(slot.end) === null || parseTime(slot.end) <= parseTime(slot.start);
 
+  const isClass = () => ctx.records.state.activities.find((a) => a.name === draft.activity)?.type === 'Sala';
+  const turma = classPicker({
+    prefix: 'pe', target: draft, nameKey: 'label', classes: ctx.records.state.classes, hidden: !isClass(),
+    set: (key, value) => { draft[key] = value; },
+  });
+
   return el('form', { novalidate: true, onSubmit: (event) => { event.preventDefault(); periods.controller.preview(draft); } },
     el('fieldset', { disabled: busy },
       el('legend', {}, 'Novo período'),
       field('pe-activity', 'Atividade', el('select', {
-        id: 'pe-activity', onChange: (e) => { draft.activity = e.target.value; },
+        id: 'pe-activity', onChange: (e) => { draft.activity = e.target.value; turma.hidden = !isClass(); },
       }, ...names.map((name) => el('option', { value: name, selected: name === draft.activity }, name))),
       'Só aparecem as atividades ativas. Para criar uma nova, use Ajustes.'),
-      field('pe-label', 'Turma ou local (opcional)', el('input', {
-        id: 'pe-label', type: 'text', value: draft.label ?? '', maxlength: 500, list: 'pe-notes', autocomplete: 'off', onInput: (e) => { draft.label = e.target.value; },
-      }), 'Aparece em cada turno criado, no Mês. Se deixar em branco, vai a referência do período.'),
-      el('datalist', { id: 'pe-notes' }, ...[...new Set([...ctx.records.state.classes.map((c) => c.name), ...recentNotes(ctx.records.state.records)])].map((note) => el('option', { value: note }))),
+      turma,
       el('div', { class: 'cols two' },
         field('pe-from', 'De', el('input', { id: 'pe-from', type: 'date', ...mark(!isValidDate(draft.from)), value: draft.from, onInput: (e) => { draft.from = e.target.value; } })),
         field('pe-to', 'Até', el('input', { id: 'pe-to', type: 'date', ...mark(!isValidDate(draft.to) || draft.to < draft.from), value: draft.to, onInput: (e) => { draft.to = e.target.value; } }))),
@@ -141,6 +145,14 @@ function previewPanel(ctx) {
     totals.shifts === 0 ? el('p', { class: 'hint', id: 'pe-why' }, 'Não há turno para lançar: marque algum dia ou mude o período.') : null)];
 }
 
+// A turma do período pelo curso e unidade; sem cadastro, o que está anotado.
+function batchNote(classes, note) {
+  const cls = classes.find((c) => c.name === note);
+  if (!cls) return note;
+  const { unit, course } = classLabels(cls, classes);
+  return `${unit} · ${course}`;
+}
+
 function batchesPanel(ctx) {
   const { state, controller } = ctx.periods;
   const batches = periodBatches(ctx.records.state.records);
@@ -156,7 +168,7 @@ function batchesPanel(ctx) {
       : el('ul', { class: 'records' }, ...batches.map((batch) => el('li', { class: 'record' },
         el('strong', {}, `${batch.activity}: ${formatDate(batch.from)} a ${formatDate(batch.to)}`),
         el('div', {}, `${batch.count} turno${batch.count === 1 ? '' : 's'} · ${batch.slots.join(', ')}`),
-        batch.note ? el('div', { class: 'soft' }, batch.note) : null,
+        batch.note ? el('div', { class: 'soft' }, batchNote(ctx.records.state.classes, batch.note)) : null,
         state.confirmingBatch === batch.id
           ? el('div', { class: 'actions' },
             el('span', {}, `Excluir os ${batch.count} turnos deste período?`),

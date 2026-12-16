@@ -83,8 +83,10 @@ export function createSheets({ request }) {
 
   // Linha (a partir de 1) do registro, relida a cada gravação porque a planilha pode ter mudado.
   async function findRow(spreadsheetId, recordId) {
-    const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-    return rowOf(data.values ?? [], recordId);
+    const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:I`)}?valueRenderOption=UNFORMATTED_VALUE`);
+    const rows = data.values ?? [];
+    const row = rowOf(rows, recordId);
+    return row === null ? null : { row, cells: rows[row - 2] };
   }
 
   return {
@@ -143,10 +145,11 @@ export function createSheets({ request }) {
 
     // Grava pelo ID: repetir uma gravação que ficou sem resposta não duplica o registro.
     async save(spreadsheetId, record, { isNew }) {
-      const row = await findRow(spreadsheetId, record.id);
-      if (row === null && !isNew) throw new RecordNotFoundError();
+      const found = await findRow(spreadsheetId, record.id);
+      if (found === null && !isNew) throw new RecordNotFoundError();
       const body = { values: [recordToRow(record)] };
-      if (row === null) {
+      const row = found?.row;
+      if (found === null) {
         await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { method: 'POST', body });
       } else {
         await request(`${values(spreadsheetId, `${RECORDS}!A${row}:I${row}`)}?valueInputOption=RAW`, { method: 'PUT', body });
@@ -226,13 +229,15 @@ export function createSheets({ request }) {
       });
     },
 
-    // Remover o que já não existe é considerado sucesso.
+    // Remover o que já não existe é considerado sucesso. Devolve o registro apagado como estava na planilha
+    // (false se a linha era ilegível) ou null se já não existia.
     async remove(spreadsheetId, recordId) {
       const meta = await request(`${base(spreadsheetId)}?fields=sheets.properties(sheetId,title)`);
       const sheet = meta.sheets.find((s) => s.properties.title === SHEET_NAMES.records);
       if (!sheet) throw new Error(`A aba "${SHEET_NAMES.records}" não foi encontrada na planilha.`);
-      const row = await findRow(spreadsheetId, recordId);
-      if (row === null) return;
+      const found = await findRow(spreadsheetId, recordId);
+      if (found === null) return null;
+      const { row } = found;
       await request(`${base(spreadsheetId)}:batchUpdate`, {
         method: 'POST',
         body: {
@@ -243,6 +248,7 @@ export function createSheets({ request }) {
           }],
         },
       });
+      return rowToRecord(found.cells) ?? false;
     },
   };
 }

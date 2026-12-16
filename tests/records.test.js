@@ -18,7 +18,10 @@ function setup() {
       if (index >= 0) saved[index] = record;
       else saved.push(record);
     },
-    remove: async (id, recordId) => { saved.splice(saved.findIndex((r) => r.id === recordId), 1); },
+    remove: async (id, recordId) => {
+      const index = saved.findIndex((r) => r.id === recordId);
+      return index < 0 ? null : saved.splice(index, 1)[0];
+    },
   };
   let n = 0;
   const store = createStore({});
@@ -313,4 +316,57 @@ test('turno digitado e não salvo é reconhecido; depois de salvar, não', async
   assert.equal(records.hasUnsaved(), false, 'abrir para editar sem mudar nada não é pendência');
   records.change('end', '18:00');
   assert.equal(records.hasUnsaved(), true);
+});
+
+test('turno alterado em outro aparelho depois de aberto: a edição é recusada e nada é gravado', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  saved[0] = { ...saved[0], note: 'corrigido no celular', updatedAt: '2027-01-01T00:00:00.000Z' };
+  records.change('end', '18:45');
+  await records.save();
+  await records.save();
+  assert.deepEqual([saved[0].end, saved[0].note], [18 * 60 + 30, 'corrigido no celular']);
+  assert.match(store.get().errors[0], /alterado em outro aparelho.*Cancelar/);
+  assert.equal(store.get().records[0].note, 'corrigido no celular');
+  records.cancel();
+  records.edit(saved[0].id);
+  records.change('end', '18:45');
+  await records.save();
+  assert.equal(saved[0].end, 18 * 60 + 45);
+});
+
+test('edição gravada sem resposta: tentar de novo não acusa outro aparelho', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  records.change('end', '18:45');
+  const save = sheets.save;
+  sheets.save = async (...args) => { await save(...args); sheets.save = save; throw new Error('503'); };
+  await records.save();
+  await records.retry();
+  assert.equal(store.get().failure, null);
+  assert.deepEqual(store.get().errors, []);
+  assert.match(store.get().message, /Salvo/);
+  assert.equal(store.get().editingId, null);
+});
+
+test('Desfazer devolve a versão que estava na planilha; turno já excluído não tem Desfazer', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const { id } = saved[0];
+  saved[0] = { ...saved[0], note: 'do outro aparelho' };
+  await records.remove(id);
+  await records.undoRemove();
+  assert.equal(saved[0].note, 'do outro aparelho');
+  saved.length = 0;
+  await records.remove(id);
+  assert.equal(store.get().undo, null);
+  assert.equal(store.get().message, 'Esse turno já tinha sido excluído.');
 });

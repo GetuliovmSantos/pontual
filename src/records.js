@@ -12,6 +12,12 @@ const FAILURE_TEXT = {
   retryClass: 'Não foi possível cadastrar a turma.',
 };
 
+// Versão de um registro: se mudar entre abrir a edição e salvar, outro aparelho (ou a planilha) mexeu nele.
+const versionOf = (r) => JSON.stringify([r.date, r.shift, r.activity, r.type, r.start, r.end, r.note, r.updatedAt]);
+// O formulário diz o mesmo que o registro já gravado?
+const sameContent = (record, input) => record.date === input.date && record.shift === input.shift && record.activity === input.activity
+  && record.start === parseTime(input.start) && record.end === parseTime(input.end) && record.note === String(input.note ?? '').trim();
+
 const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const isPeriodRef = (note) => /^Período \d/.test(note);
 // Aula em sala com turma que ainda não está no cadastro: é quando Hoje oferece cadastrar.
@@ -36,6 +42,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   // Fica fora do estado para digitar sem redesenhar a tela; sobrevive a falhas e reconexões.
   let draft = null;
   let shiftChosen = false;
+  // Como estava o turno quando a edição foi aberta.
+  let opened = '';
   // O "hoje" que a tela está usando, para perceber quando o dia vira com o app aberto.
   let seenDay = null;
   // Assinatura do que o app já perguntou antes de salvar: o segundo toque em Salvar, com o mesmo conteúdo, grava.
@@ -250,6 +258,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const { id, date, shift, activity, start, end, note } = record;
       draft = { id, date, shift, activity, note, start: formatTime(start), end: formatTime(end), ...NO_CLASS };
       shiftChosen = true;
+      opened = versionOf(record);
       store.set({ editingId: id, confirmingId: null, errors: [], warnings: [], message: '', undo: null });
     },
 
@@ -269,6 +278,13 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return perform('saving', { name: 'save' }, gate, async () => {
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
         const data = await sheets.load(spreadsheetId);
+        const stored = data.records.find((r) => r.id === input.id);
+        // Já está gravado assim (a resposta se perdeu): é a mesma gravação, sem gravar de novo.
+        const same = Boolean(stored) && sameContent(stored, input);
+        if (!isNew && stored && !same && versionOf(stored) !== opened) {
+          store.set({ ...data, errors: ['Este turno foi alterado em outro aparelho. Toque em Cancelar para ver a versão atual.'], status: 'idle', confirm: null });
+          return;
+        }
         const { errors, record } = validateRecord(input, data);
         if (errors.length) {
           store.set({ ...data, errors, status: 'idle', confirm: null });
@@ -281,15 +297,15 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         const completeClass = wantsClass && String(input.course ?? '').trim() !== '' && String(input.unit ?? '').trim() !== '';
         if (wantsClass && !completeClass) checks.push('Falta o curso ou a unidade curricular: o turno será salvo, mas a turma não será cadastrada.');
         const signature = signatureOf(input);
-        if (checks.length > 0 && asked !== signature) {
+        if (checks.length > 0 && asked !== signature && !same) {
           asked = signature;
           store.set({ ...data, errors: [], warnings: [], message: '', status: 'idle', confirm: { signature, items: checks } });
           return;
         }
         asked = null;
-        const before = isNew ? null : data.records.find((r) => r.id === record.id);
-        const saved = { ...record, updatedAt: now() };
-        await sheets.save(spreadsheetId, saved, { isNew });
+        const before = isNew ? null : stored;
+        const saved = same ? stored : { ...record, updatedAt: now() };
+        if (!same) await sheets.save(spreadsheetId, saved, { isNew });
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
         store.set({ ...data, records });
         // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia. O Mês passa a mostrar o mês do
@@ -315,11 +331,12 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
       return perform('removing', { name: 'remove', arg: recordId }, gate, async () => {
-        await sheets.remove(spreadsheetId, recordId);
-        const removed = store.get().records.find((r) => r.id === recordId) ?? null;
+        // O que a planilha tinha na hora (não o que a tela mostrava); null se outro aparelho já tinha excluído.
+        const removed = await sheets.remove(spreadsheetId, recordId);
         const records = store.get().records.filter((r) => r.id !== recordId);
         // O registro excluído fica só na memória, para "Desfazer" logo em seguida (nada vai para o navegador).
-        const patch = { records, message: 'Registro excluído.', status: 'idle', confirmingId: null, undo: removed };
+        const message = removed === null ? 'Esse turno já tinha sido excluído.' : 'Registro excluído.';
+        const patch = { records, message, status: 'idle', confirmingId: null, undo: removed || null };
         if (store.get().editingId === recordId) resetForm(store.get().date, patch);
         else store.set(patch);
       });

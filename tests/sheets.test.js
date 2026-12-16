@@ -93,6 +93,15 @@ test('remove apaga só a linha do registro', async () => {
     { sheetId: 7, dimension: 'ROWS', startIndex: 2, endIndex: 3 });
 });
 
+test('remove devolve o registro como estava na planilha; inexistente, null', async () => {
+  const request = async (url, { method = 'GET' } = {}) => {
+    if (url.includes('fields=sheets.properties')) return { sheets: [{ properties: { sheetId: 7, title: 'Lançamentos' } }] };
+    return method === 'GET' ? { values: [recordToRow(record)] } : {};
+  };
+  assert.deepEqual(await createSheets({ request }).remove('x', 'a'), record);
+  assert.equal(await createSheets({ request }).remove('x', 'b'), null);
+});
+
 test('remover registro inexistente não altera a planilha', async () => {
   const { sheets, calls } = setup(['z']);
   await sheets.remove('x', 'a');

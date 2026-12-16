@@ -159,7 +159,7 @@ export function todayView(ctx) {
     state.message && notice('success', state.message, state.undo
       ? el('div', { class: 'row' }, button('Desfazer', () => { requestFocus('day-title'); controller.undoRemove(); }, { id: 'rec-undo', disabled: state.status !== 'idle' }))
       : null),
-    state.renameAsk && notice('warning', `Trocar também o nome nos outros ${state.renameAsk.count} turno${state.renameAsk.count === 1 ? '' : 's'} que tinham "${state.renameAsk.from}"?${renamesClass(state.classes, state.renameAsk) ? ' O cadastro da turma também passa a usar o nome novo.' : ''}`,
+    state.renameAsk && notice('warning', `Trocar também o nome nos outros ${state.renameAsk.count} turno${state.renameAsk.count === 1 ? '' : 's'} que tinham "${state.renameAsk.from}"?${renamesClass(state.classes.map((c) => c.name), state.renameAsk) ? ' O cadastro da turma também passa a usar o nome novo.' : ''}`,
       el('div', { class: 'row' },
         button('Trocar nos outros turnos', () => { requestFocus('day-title'); controller.renameNotes(); }, { id: 'rec-rename-yes', disabled: state.status !== 'idle' }),
         button('Só neste turno', () => { requestFocus('day-title'); controller.dismissRename(); }, { id: 'rec-rename-no' }))),

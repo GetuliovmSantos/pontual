@@ -131,7 +131,7 @@ test('reparar recria só a aba que falta, sem limpar dados', async () => {
   assert.ok(!calls.some((c) => c.url.includes('batchClear')));
   const batch = calls.find((c) => c.url.endsWith('values:batchUpdate')).body.data;
   assert.equal(batch.find((d) => d.range.includes('Atividades')).values.length, 3); // cabeçalho + 2 atividades
-  assert.equal(batch.find((d) => d.range.includes('Parâmetros')).values.length, 1); // só o cabeçalho
+  assert.equal(batch.find((d) => d.range.includes('Parâmetros')).values.length, 8); // existia sem nada: volta o modelo
   assert.ok(!calls.some((c) => c.method === 'PATCH'));
 });
 

@@ -9,6 +9,8 @@ const DRIVE = 'https://www.googleapis.com/drive/v3/files';
 const SHEETS_API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const SPREADSHEET_MIME = 'application/vnd.google-apps.spreadsheet';
 const FIELDS = 'id,mimeType,trashed,appProperties,webViewLink';
+// Cabeçalho da aba Turmas no schema 2 (v0.2.1).
+const OLD_CLASSES_HEADER = 'Atividade|Curso|Unidade curricular';
 
 export class NewerSchemaError extends Error {
   constructor() {
@@ -160,10 +162,10 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     });
   }
 
-  const headerOf = async (id, title) => {
-    const data = await request(`${sheetsBase(id)}/values/${encodeURIComponent(`'${title}'!1:1`)}`);
-    return (data.values?.[0] ?? []).map(String);
-  };
+  const rowsOf = async (id, range) => ((await request(`${sheetsBase(id)}/values/${encodeURIComponent(range)}`)).values ?? [])
+    .map((row) => row.map(String));
+  const headerOf = async (id, title) => (await rowsOf(id, `'${title}'!1:1`))[0] ?? [];
+  const filled = (row) => row.some((cell) => cell !== '');
 
   // Planilha de versão anterior: só acrescenta as abas novas e o cabeçalho delas; nada do que existe é alterado.
   // schemaVersion vem por último, então uma migração interrompida é refeita sem duplicar nada.
@@ -173,8 +175,12 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     const titles = new Set(meta.sheets.map((s) => s.properties.title));
     // Uma aba da pessoa com o mesmo nome não é aproveitada nem sobrescrita.
     for (const sheet of news.filter((s) => titles.has(s.title))) {
-      const header = await headerOf(id, sheet.title);
-      if (header.some((cell) => cell !== '') && header.join('|') !== sheet.headers.join('|')) throw new TabConflictError(sheet.title);
+      // A aba inteira: a da pessoa pode ter a 1ª linha vazia e dados abaixo.
+      const rows = await rowsOf(id, `'${sheet.title}'`);
+      const header = (rows[0] ?? []).join('|');
+      // O cabeçalho antigo de Turmas é nosso (migração interrompida na v0.2.1): o A1 é regravado abaixo.
+      const ours = header === sheet.headers.join('|') || (sheet.key === 'classes' && header === OLD_CLASSES_HEADER);
+      if (rows.some(filled) && !ours) throw new TabConflictError(sheet.title);
     }
     const used = new Set(meta.sheets.map((s) => s.properties.sheetId));
     let nextId = 1;
@@ -198,10 +204,10 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     const classes = SHEETS.find((s) => s.key === 'classes');
     if (from >= 2 && from < 3 && titles.has(classes.title)) {
       const header = await headerOf(id, classes.title);
-      if (header.join('|') === 'Atividade|Curso|Unidade curricular') data.push({ range: `'${classes.title}'!A1`, values: [classes.headers] });
-      else if (header.some((cell) => cell !== '') && !header[3]) data.push({ range: `'${classes.title}'!D1`, values: [[classes.headers[3]]] });
+      if (header.join('|') === OLD_CLASSES_HEADER) data.push({ range: `'${classes.title}'!A1`, values: [classes.headers] });
+      else if (filled(header) && !header[3]) data.push({ range: `'${classes.title}'!D1`, values: [[classes.headers[3]]] });
     }
-    await writeValues(id, data);
+    if (data.length > 0) await writeValues(id, data);
     await request(fileUrl(id), { method: 'PATCH', body: { appProperties: { schemaVersion: String(SCHEMA_VERSION) } } });
   }
 
@@ -301,17 +307,19 @@ export function createDrive({ request, storage, now = () => new Date() }) {
       }));
     },
 
-    // Recria só o que faltar: abas ausentes (com cabeçalho e, nas de configuração, os valores iniciais) e
+    // Recria só o que faltar: abas ausentes ou sem nada (cabeçalho e, nas de configuração, os valores iniciais) e
     // cabeçalhos apagados. Não sobrescreve o que existe nem renomeia abas da pessoa.
     async repair(id, presetId = 'generic') {
       const existing = await ensureStructure(id, { reuseBlank: false });
       const rows = presetRows(presetId);
       const added = SHEETS.filter((s) => !existing.has(s.title));
-      const data = added.map((s) => ({
-        range: `'${s.title}'!A1`, values: [s.headers, ...(s.key === 'records' ? [] : rows[s.key])],
-      }));
+      const whole = (s) => ({ range: `'${s.title}'!A1`, values: [s.headers, ...(s.key === 'records' ? [] : rows[s.key])] });
+      const data = added.map(whole);
       for (const sheet of SHEETS.filter((s) => existing.has(s.title))) {
-        if (!(await headerOf(id, sheet.title)).some((cell) => cell !== '')) data.push({ range: `'${sheet.title}'!A1`, values: [sheet.headers] });
+        const content = await rowsOf(id, `'${sheet.title}'`);
+        // Sem nada: sobrou de um reparo que parou entre criar a aba e gravar.
+        if (!content.some(filled)) data.push(whole(sheet));
+        else if (!filled(content[0])) data.push({ range: `'${sheet.title}'!A1`, values: [sheet.headers] });
       }
       if (data.length > 0) await writeValues(id, data);
       return { added: added.map((s) => s.title) };

@@ -200,3 +200,31 @@ test('Excel do relatório de sala: título, instrutor, período, linhas e total 
   const whole = sheetOf(unzip(classReportXlsx({ result, instructor: 'P', whole: true, monthName: 'Outubro de 2026' })));
   assert.match(whole, /RELATÓRIO DE HORAS MENSAL/);
 });
+
+test('folha orientada: a hora extra vai como número, do horário real, sem fórmula sobre as horas pagas', () => {
+  const long = [...records.slice(0, 2), { id: 'n', date: '2026-11-04', shift: 'Manhã', activity: 'Aula', type: 'Sala', start: 430, end: 750, note: '' }];
+  const data = buildTimesheet({ records: long, params: [], conversion: [[SINCE, 320, 360]], month: '2026-11', report: { modo: 'orientado' } });
+  const xml = sheetOf(unzip(timesheetXlsx({ result: data, monthName: 'Novembro de 2026' })));
+  assert.ok(!xml.includes('<f>IF('));
+  assert.match(xml, /<c r="G6" s="4"><v>1<\/v><\/c>/);
+  assert.match(xml, /<c r="G7" s="4"><v>0<\/v><\/c>/);
+});
+
+test('XML: U+FFFE e U+FFFF saem, e o texto da célula respeita o limite do Excel', () => {
+  assert.equal(escapeXml('a\uFFFFb\uFFFEc'), 'abc');
+  assert.equal(cell('A1', 2, 'x'.repeat(40000)).match(/x+/g).at(-1).length, 32767);
+});
+
+test('imagem JPEG com nome .png: o tipo vem dos bytes', () => {
+  const image = dataUrlToBytes(toDataUrl(jpeg(100, 40)).replace('image/jpeg', 'image/png'));
+  assert.equal(image.type, 'jpeg');
+  assert.deepEqual(imageSize(image), { width: 100, height: 40 });
+});
+
+test('Excel: a célula de texto quebra a linha, para curso e unidade não saírem cortados', () => {
+  const styles = text(unzip(classReportXlsx({
+    result: { rows: [], from: '2026-10-01', to: '2026-10-31', totalMinutes: 0 }, instructor: 'P', whole: true, monthName: 'Outubro de 2026',
+  })), 'xl/styles.xml');
+  const xfs = styles.split('<cellXfs')[1].match(/<xf [^>]*?(\/>|>.*?<\/xf>)/g);
+  assert.match(xfs[2], /wrapText="1"/);
+});

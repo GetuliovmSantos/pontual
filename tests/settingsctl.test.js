@@ -126,3 +126,38 @@ test('turma: falha na troca dos turnos, "Tentar de novo" termina a troca', async
   assert.equal(renames.length, 2);
   assert.match(store.get().message, /nome trocado em 2 turnos/);
 });
+
+test('pedido pendente, Sair e entrar com outra conta: os Ajustes não gravam nada na outra', async () => {
+  let current = 'A';
+  let release;
+  const writes = [];
+  const reloads = [];
+  const sheets = {
+    updateConfig: async (id) => { writes.push(id); await new Promise((resolve) => { release = resolve; }); },
+    renameNote: async (id) => { writes.push(id); return 1; },
+  };
+  const store = createStore({});
+  const settings = createSettings({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} }, sheets, store, sheetId: () => current, records: { load: async () => { reloads.push(1); } },
+  });
+  const pending = settings.saveClass({ original: 'T1', name: 'T2', course: 'C', unit: 'U', code: '', renameRecords: true });
+  await new Promise((resolve) => setTimeout(resolve));
+  current = 'B';
+  settings.open();
+  release();
+  await pending;
+  assert.deepEqual(writes, ['A']);
+  assert.equal(reloads.length, 0);
+  assert.deepEqual([store.get().message, store.get().failure], ['', null]);
+});
+
+test('salvar o modelo também tira o ajuste próprio do dia', async () => {
+  const { store, tabs } = setup();
+  tabs.timesheet = [['2026-12-10@07:00-12:00', '07:00', '12:00', '', '']];
+  const sheets = { updateConfig: async (id, key, transform) => { tabs[key] = transform(tabs[key]); } };
+  const settings = (await import('../src/settingsctl.js')).createSettings({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} }, sheets, store, sheetId: () => 'x', records: { load: async () => {} },
+  });
+  await settings.saveTimesheetRow({ key: 'modelo@07:00-12:00', input: { start1: '07:10', end1: '12:10', start2: '', end2: '' }, label: 'x', clear: '2026-12-10' });
+  assert.deepEqual(tabs.timesheet.map((row) => row[0]), ['modelo@07:00-12:00']);
+});

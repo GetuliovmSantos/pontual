@@ -38,7 +38,7 @@ export const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <cellXfs count="14">
 <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
 <xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
-<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
 <xf numFmtId="166" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center"/></xf>
 <xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
 <xf numFmtId="0" fontId="0" fillId="2" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>
@@ -120,7 +120,9 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
       cell(`${hours}${r}`, weekend ? S.weekHours : S.hours, {
         formula: `ROUND((${pairs.map((pair) => `(${pair.end}${r}-${pair.start}${r})`).join('+')})*24,2)`, value: round2(day.minutes),
       }),
-      cell(`${extra}${r}`, weekend ? S.weekHours : S.hours, { ...extraRule(r), value: round2(day.extraMinutes) }),
+      // Em "orientado" as colunas trazem as horas pagas, e a extra é a do horário real: vai como número.
+      cell(`${extra}${r}`, weekend ? S.weekHours : S.hours,
+        config.modo === 'orientado' ? round2(day.extraMinutes) : { ...extraRule(r), value: round2(day.extraMinutes) }),
     ]);
   });
 

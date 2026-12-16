@@ -129,11 +129,11 @@ export function createApp({ auth, drive, store, onReady = () => {}, onSignedOut 
       }, gate);
     },
     // Recria só as abas e cabeçalhos que faltam, sem limpar dados.
-    repair(presetId) {
+    repair() {
       const { id } = store.get().sheet;
       const gate = auth.ensureFresh();
       return run('Reparando a planilha…', async () => {
-        await drive.repair(id, presetId);
+        await drive.repair(id);
         return drive.locate();
       }, gate);
     },

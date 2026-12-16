@@ -112,6 +112,8 @@ window.addEventListener('hashchange', () => {
   Object.assign(settingsStore.get(), { message: '', errors: [] });
   Object.assign(periodStore.get(), { message: '' });
   Object.assign(recordsStore.get(), { message: '', undo: null });
+  // Sem "undo", o "Tentar de novo" do Desfazer não faria nada.
+  if (recordsStore.get().failure?.action === 'undoRemove') recordsStore.get().failure = null;
   uiStore.get().shiftDraft = null;
   routeStore.set(parseRoute(window.location.hash));
 });
@@ -171,11 +173,11 @@ async function start() {
       auth, sheets: createSheets({ request }), store: recordsStore, today, newId: () => crypto.randomUUID(),
     });
     settings.controller = createSettings({
-      auth, sheets: createSheets({ request }), store: settingsStore, records: records.controller, sheetId: () => store.get().sheet.id,
+      auth, sheets: createSheets({ request }), store: settingsStore, records: records.controller, sheetId: () => store.get().sheet?.id,
     });
     periods.controller = createPeriods({
       auth, sheets: createSheets({ request }), store: periodStore, data: () => recordsStore.get(),
-      reload: () => records.controller.load(), sheetId: () => store.get().sheet.id, newId: () => crypto.randomUUID(),
+      reload: () => records.controller.load(), sheetId: () => store.get().sheet?.id, newId: () => crypto.randomUUID(),
       // Depois de lançar, o formulário volta ao começo (atividade, datas, dias, horários e turma).
       onLaunched: () => uiStore.set({ periodDraft: null }),
     });

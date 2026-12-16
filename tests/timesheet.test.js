@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildTimesheet, hoursDecimal, parseSlotInputs, patternKey, removeTimesheetRow, reportConfig, setReportKeys, setTimesheetRow,
+  buildTimesheet, dayKey, hoursDecimal, parseSlotInputs, patternKey, removeTimesheetRow, reportConfig, setReportKeys, setTimesheetRow,
 } from '../src/timesheet.js';
 
 const SINCE = 36526; // 01/01/2000
@@ -56,7 +56,7 @@ test('com três turnos, os dois primeiros viram um período e há aviso', () => 
   const d = day(sheet(records, { report: { modo: 'orientado' } }), '2026-11-10');
   assert.deepEqual(hhmm(d.slots), [[480, 960], [1080, 1320]]);
   assert.equal(d.minutes, 720);
-  assert.equal(d.extraMinutes, 240);
+  assert.equal(d.extraMinutes, 180); // 11 h reais, e não as 12 h pagas
   assert.match(d.warnings[0], /mais de dois turnos/);
 });
 
@@ -225,4 +225,47 @@ test('período atravessa o ano', () => {
   const result = sheet([shift('2027-01-02', 'Manhã', 'Sala', '07:10', '12:30')], { month: undefined, from: '2026-12-28', to: '2027-01-03' });
   assert.equal(result.days.length, 7);
   assert.equal(result.days.filter((d) => d.shifts > 0).length, 1);
+});
+
+test('como fui orientado: a hora extra segue o horário real, não as horas pagas', () => {
+  const records = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-04', 'Noite', 'Sala', '18:30', '21:50')];
+  const result = sheet(records, { report: { modo: 'orientado' } });
+  assert.equal(day(result, '2026-11-04').minutes, 600);
+  assert.deepEqual([day(result, '2026-11-04').extraMinutes, result.extraMinutes], [0, 0]);
+});
+
+test('como fui orientado: o período sugerido não começa antes do fim do anterior', () => {
+  const records = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-04', 'Tarde', 'Sala', '13:00', '17:00')];
+  const d = day(sheet(records, { report: { modo: 'orientado' } }), '2026-11-04');
+  assert.deepEqual(hhmm(d.slots), [[430, 790], [790, 1030]]);
+  assert.deepEqual(d.warnings, []);
+});
+
+test('o ajuste gravado pela tela fica preso aos turnos do dia', () => {
+  const orientado = { modo: 'orientado' };
+  const two = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-04', 'Tarde', 'Sala', '13:00', '17:00')];
+  const rows = setTimesheetRow([], dayKey(day(sheet(two, { report: orientado }), '2026-11-04')), [{ start: 430, end: 790 }, { start: 790, end: 1030 }]);
+  const d = day(sheet([two[0]], { rows, report: orientado }), '2026-11-04');
+  assert.deepEqual([d.source, d.minutes], ['desatualizado', 360]);
+  assert.equal(dayKey(day(sheet([]), '2026-11-04')), '2026-11-04');
+});
+
+test('hora-aula noturna sem arredondar: o período sugerido fica em minutos inteiros e sem aviso', () => {
+  const records = [shift('2026-11-04', 'Noite', 'Sala', '18:30', '21:50')];
+  const d = day(sheet(records, { params: [[SINCE, 'noiteMinutosHoraAula', 45], [SINCE, 'noiteArredonda', 0]], report: { modo: 'orientado' } }), '2026-11-04');
+  assert.deepEqual(hhmm(d.slots), [[1110, 1377]]);
+  assert.deepEqual(d.warnings, []);
+});
+
+test('período sugerido nunca passa de 23:59 e a diferença é avisada', () => {
+  const base = { activity: 'Aula', type: 'Sala', note: '', updatedAt: '', date: '2026-12-14' };
+  const records = [
+    { ...base, id: 'a', shift: 'Manhã', start: 510, end: 830 },
+    { ...base, id: 'b', shift: 'Tarde', start: 830, end: 1115 },
+    { ...base, id: 'c', shift: 'Noite', start: 1115, end: 1355 },
+  ];
+  const sheet = buildTimesheet({ records, params: [], conversion: [], month: '2026-12', report: { modo: 'orientado' }, rows: [] });
+  const day = sheet.days.find((d) => d.date === '2026-12-14');
+  assert.ok(day.slots.every((slot) => slot.end <= 1439));
+  assert.ok(sheet.warnings.some((w) => w.date === '2026-12-14'));
 });

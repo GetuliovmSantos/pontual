@@ -62,7 +62,7 @@ export function isValidDate(text) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text ?? '')) return false;
   const [year, month, day] = text.split('-').map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  return year >= 2000 && year <= 2100 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return year >= 2000 && year <= 2099 && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 }
 
 export function formatDate(text) {
@@ -160,7 +160,7 @@ export function validateRecord(input, { records, activities }) {
 // Conferências de registros já lidos da planilha (inclusive os editados à mão).
 // Cada registro pode trazer "paid" (minutos pagos); sem ele vale a duração.
 // Devolve itens { level: "erro" | "aviso", text }, erros primeiro.
-export function monthChecks({ records, problems = [], activities = [] }) {
+export function monthChecks({ records, problems = [], configProblems = [], activities = [] }) {
   const items = [];
   const names = new Set(activities.map((a) => a.name));
   const when = (r) => `${formatDate(r.date)}, ${formatTime(r.start)} a ${formatTime(r.end)}`;
@@ -168,6 +168,8 @@ export function monthChecks({ records, problems = [], activities = [] }) {
   if (problems.length > 0) {
     items.push({ level: 'erro', text: `Linhas da aba Lançamentos que o app não consegue ler: ${problems.join(', ')}.` });
   }
+
+  for (const problem of configProblems) items.push({ level: 'erro', text: `${problem}. A linha é ignorada.` });
 
   const byDay = new Map();
   for (const record of records) byDay.set(record.date, [...(byDay.get(record.date) ?? []), record]);

@@ -14,14 +14,22 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
 
   // "gate" é a autorização iniciada pelo clique, antes de qualquer espera.
   async function perform(action, gate, work) {
+    const id = sheetId();
+    // Toda espera passa por aqui: se a conta mudou no meio, o que viria depois (gravar, mostrar) não acontece.
+    const live = async (promise) => {
+      const result = await promise;
+      if (sheetId() !== id) throw new Error('A sessão acabou.');
+      return result;
+    };
     store.set({ status: 'saving', failure: null, errors: [], message: '' });
     try {
-      await gate;
-      const message = await work();
+      await live(gate);
+      const message = await work(id, live);
       // Recarrega para a tela mostrar o que ficou realmente na planilha.
-      const shown = await records.load();
+      const shown = await live(records.load());
       store.set({ status: 'idle', message: shown === false ? `${message} ${STALE}` : message });
     } catch (error) {
+      if (sheetId() !== id) return;
       if (error instanceof SettingsError) {
         store.set({ status: 'idle', errors: [error.message] });
         return;
@@ -45,8 +53,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     addActivity(input, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'addActivity', arg: input }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'activities', (rows) => addActivity(rows, input));
+      return perform({ name: 'addActivity', arg: input }, gate, async (id) => {
+        await sheets.updateConfig(id, 'activities', (rows) => addActivity(rows, input));
         return `Atividade "${input.name.trim()}" adicionada.`;
       });
     },
@@ -54,8 +62,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     setActivityActive({ name, active }, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'setActivityActive', arg: { name, active } }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'activities', (rows) => setActivityActive(rows, name, active));
+      return perform({ name: 'setActivityActive', arg: { name, active } }, gate, async (id) => {
+        await sheets.updateConfig(id, 'activities', (rows) => setActivityActive(rows, name, active));
         return active ? `"${name}" ativada.` : `"${name}" desativada: continua nos turnos já lançados.`;
       });
     },
@@ -65,10 +73,11 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
       const arg = { original, name, course, unit, code, renameRecords };
-      return perform({ name: 'saveClass', arg }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'classes', (rows) => saveClass(rows, { name, course, unit, code }, original));
+      return perform({ name: 'saveClass', arg }, gate, async (id, live) => {
+        await live(sheets.updateConfig(id, 'classes', (rows) => saveClass(rows, { name, course, unit, code }, original)));
         const renamed = original !== null && renameRecords && original.trim() !== name.trim()
-          ? await sheets.renameNote(sheetId(), original, name.trim()) : 0;
+          ? await sheets.renameNote(id, original, name.trim()) : 0;
+        if (renamed) records.noteRenamed?.(original, name);
         const done = original === null ? 'adicionada' : 'salva';
         return `Turma "${name.trim()}" ${done}${renamed ? `; nome trocado em ${renamed} turno${renamed === 1 ? '' : 's'}` : ''}.`;
       });
@@ -77,8 +86,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     removeClass({ name }, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'removeClass', arg: { name } }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'classes', (rows) => removeClass(rows, name));
+      return perform({ name: 'removeClass', arg: { name } }, gate, async (id) => {
+        await sheets.updateConfig(id, 'classes', (rows) => removeClass(rows, name));
         return `Turma "${name}" removida do cadastro: os turnos já lançados continuam como estão.`;
       });
     },
@@ -90,8 +99,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       if (!parsed.ok) return invalid([`${field?.label ?? 'Parâmetro'}: ${parsed.error}`]);
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'saveParam', arg: { key, text, date } }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'params', (rows) => setParam(rows, { date, key, value: parsed.value }));
+      return perform({ name: 'saveParam', arg: { key, text, date } }, gate, async (id) => {
+        await sheets.updateConfig(id, 'params', (rows) => setParam(rows, { date, key, value: parsed.value }));
         return `${field.label} salvo, valendo a partir de ${formatDate(date)}.`;
       });
     },
@@ -102,8 +111,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       if (parsed.errors.length) return invalid(parsed.errors);
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'saveConversion', arg: { date, pairs } }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'conversion', (rows) => setConversion(rows, { date, pairs: parsed.pairs }));
+      return perform({ name: 'saveConversion', arg: { date, pairs } }, gate, async (id) => {
+        await sheets.updateConfig(id, 'conversion', (rows) => setConversion(rows, { date, pairs: parsed.pairs }));
         return `Tabela de conversão salva, valendo a partir de ${formatDate(date)}.`;
       });
     },
@@ -112,20 +121,21 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     saveReport(patch, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'saveReport', arg: patch }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'report', (rows) => setReportKeys(rows, patch));
+      return perform({ name: 'saveReport', arg: patch }, gate, async (id) => {
+        await sheets.updateConfig(id, 'report', (rows) => setReportKeys(rows, patch));
         return 'Dados da folha salvos.';
       });
     },
 
     // Horários de um dia (chave = data) ou de todos os dias com os mesmos horários (chave = os horários lançados).
-    saveTimesheetRow({ key, input, label }, pendingGate) {
+    // "clear": o ajuste próprio do dia sai, para o dia passar a seguir o modelo que está sendo salvo.
+    saveTimesheetRow({ key, input, label, clear }, pendingGate) {
       const parsed = parseSlotInputs(input);
       if (parsed.error) return invalid([parsed.error]);
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'saveTimesheetRow', arg: { key, input, label } }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'timesheet', (rows) => setTimesheetRow(rows, key, parsed.slots));
+      return perform({ name: 'saveTimesheetRow', arg: { key, input, label, clear } }, gate, async (id) => {
+        await sheets.updateConfig(id, 'timesheet', (rows) => setTimesheetRow(clear ? removeTimesheetRow(rows, clear) : rows, key, parsed.slots));
         return `Horários salvos ${label}.`;
       });
     },
@@ -133,8 +143,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
     removeTimesheetRow({ key, label }, pendingGate) {
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'removeTimesheetRow', arg: { key, label } }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'timesheet', (rows) => removeTimesheetRow(rows, key));
+      return perform({ name: 'removeTimesheetRow', arg: { key, label } }, gate, async (id) => {
+        await sheets.updateConfig(id, 'timesheet', (rows) => removeTimesheetRow(rows, key));
         return `Voltou ao horário sugerido ${label}.`;
       });
     },
@@ -145,8 +155,8 @@ export function createSettings({ auth, sheets, store, records, sheetId }) {
       if (parsed.error) return invalid([parsed.error]);
       if (isBusy()) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
-      return perform({ name: 'saveShiftTimes', arg: input }, gate, async () => {
-        await sheets.updateConfig(sheetId(), 'report', (rows) => setReportKeys(rows, parsed.patch));
+      return perform({ name: 'saveShiftTimes', arg: input }, gate, async (id) => {
+        await sheets.updateConfig(id, 'report', (rows) => setReportKeys(rows, parsed.patch));
         return 'Horários dos turnos salvos.';
       });
     },

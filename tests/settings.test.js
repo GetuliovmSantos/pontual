@@ -4,6 +4,10 @@ import {
   addActivity, formatParam, paramHistory, parseConversionPairs, parseParam, setActivityActive, setConversion,
   setParam, validateActivity,
 } from '../src/settings.js';
+import { createSettings } from '../src/settingsctl.js';
+import { createStore } from '../src/state.js';
+import { settingsView } from '../src/ui/settings.js';
+import { fakeDom } from './fake-dom.js';
 
 const value = (kind, text) => parseParam(kind, text).value;
 const error = (kind, text) => parseParam(kind, text).error;
@@ -144,4 +148,75 @@ test('turmas lançadas sem cadastro: só aulas em sala, sem repetir nem referên
   const sala = (note) => ({ type: 'Sala', note });
   const records = [sala('b'), sala('B '), sala('A'), sala(''), sala('Período 3'), { type: 'Extra', note: 'C' }, sala('Feita')];
   assert.deepEqual(unregisteredNotes(records, [{ name: 'feita' }]), [{ name: 'A', count: 1 }, { name: 'b', count: 2 }]);
+});
+
+test('atividade com nome numérico pode ser desativada', () => {
+  assert.deepEqual(setActivityActive([[101, 'Sala', 'Sim']], '101', false), [[101, 'Sala', 'Não']]);
+});
+
+// Ajustes montados num DOM mínimo, com o controlador de verdade e a gravação falsa.
+function screen(sub, { records = {}, sheetId = 'a' } = {}) {
+  const written = [];
+  const repaired = [];
+  const fail = { next: null };
+  const store = createStore({ status: 'idle', errors: [], message: '', failure: null });
+  const controller = createSettings({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} },
+    sheets: {
+      updateConfig: async (id, key, transform) => {
+        const rows = transform([]);
+        if (fail.next) { const error = fail.next; fail.next = null; throw error; }
+        written.push(rows);
+      },
+    },
+    store, records: { load: async () => true }, sheetId: () => sheetId,
+  });
+  const uiState = {};
+  const ctx = {
+    state: { sheet: { id: sheetId, url: 'link' } }, route: { sub }, today: () => '2026-12-16',
+    records: { state: { loaded: true, params: [], activities: [], conversion: [], records: [], report: {}, ...records } },
+    settings: { controller, get state() { return store.get(); } },
+    ui: { state: uiState, quiet: (patch) => Object.assign(uiState, patch), set: (patch) => Object.assign(uiState, patch) },
+    app: { repair: (preset) => repaired.push(preset) }, navigate() {},
+  };
+  const dom = fakeDom();
+  const find = (match) => dom.all(settingsView(ctx)).find(match);
+  const byId = (id) => find((node) => node.attrs.id === id);
+  const formOf = (key) => find((node) => node.tag === 'form' && dom.all(node.children).some((n) => n.attrs.id === `p-${key}`));
+  const type = (key, text, date) => formOf(key).on.input({ currentTarget: { elements: { value: { value: text }, date: { value: date } } } });
+  const submit = (key, text, date) => {
+    type(key, text, date);
+    formOf(key).on.submit({ preventDefault() {}, target: { elements: { value: { value: text }, date: { value: date } } } });
+  };
+  return { byId, type, submit, written, repaired, fail, store, restore: dom.restore };
+}
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('o valor e a data digitados num parâmetro continuam depois de um erro', async () => {
+  const ui = screen('parametros');
+  ui.submit('valorHora', 'abc', '2026-12-15');
+  await settle();
+  assert.equal(ui.byId('p-valorHora').attrs.value, 'abc');
+  assert.equal(ui.byId('pd-valorHora').attrs.value, '2026-12-15');
+  ui.restore();
+});
+
+test('"Tentar de novo" grava o que está no campo agora, e depois o campo volta à planilha', async () => {
+  const ui = screen('parametros');
+  ui.fail.next = new Error('sem rede');
+  ui.submit('valorHora', '31', '2026-12-15');
+  await settle();
+  ui.type('valorHora', '32', '2026-12-10');
+  ui.byId('set-retry').on.click();
+  await settle();
+  assert.deepEqual(ui.written, [[[46366, 'valorHora', 32]]]);
+  assert.equal(ui.byId('pd-valorHora').attrs.value, '2026-12-01');
+  ui.restore();
+});
+
+test('reparar não escolhe o modelo pela tela: quem decide lê a planilha', () => {
+  const ui = screen('planilha', { records: { activities: [{ name: 'Aula', type: 'Sala' }] } });
+  ui.byId('sh-repair').on.click();
+  assert.deepEqual(ui.repaired, [undefined]);
+  ui.restore();
 });

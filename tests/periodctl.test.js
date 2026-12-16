@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { ReauthRequiredError } from '../src/auth.js';
 import { createPeriods } from '../src/periodctl.js';
 import { createStore } from '../src/state.js';
+import { periodView } from '../src/ui/period.js';
+import { fakeDom } from './fake-dom.js';
 
 const activities = [{ name: 'Turma X', type: 'Sala', active: true }];
 const form = (over = {}) => ({
@@ -15,9 +17,12 @@ function setup() {
   const sheet = { records: [] };
   const fail = { next: null };
   let reloads = 0;
+  const session = { id: 'x', hold: null };
+  const writes = [];
   const sheets = {
-    load: async () => ({ records: [...sheet.records], activities }),
+    load: async () => { await session.hold; return { records: [...sheet.records], activities }; },
     saveMany: async (id, records) => {
+      writes.push(id);
       if (fail.next) { const error = fail.next; fail.next = null; throw error; }
       const known = new Set(sheet.records.map((r) => r.id));
       const fresh = records.filter((r) => !known.has(r.id));
@@ -25,6 +30,8 @@ function setup() {
       return fresh.length;
     },
     removeMany: async (id, ids) => {
+      writes.push(id);
+      await session.hold;
       const before = sheet.records.length;
       sheet.records = sheet.records.filter((r) => !ids.includes(r.id));
       return before - sheet.records.length;
@@ -35,10 +42,11 @@ function setup() {
   const periods = createPeriods({
     auth: { ensureFresh: async () => {}, signIn: async () => {} },
     sheets, store, data: () => ({ records: sheet.records, activities }),
-    reload: async () => { reloads += 1; }, sheetId: () => 'x', newId: () => `ID-${(n += 1)}-abcdef`,
+    reload: async () => { reloads += 1; }, // Fora da conta não há planilha: ler o id lança, como em ui/main.js.
+    sheetId: () => { if (!session.id) throw new TypeError('sem planilha'); return session.id; }, newId: () => `ID-${(n += 1)}-abcdef`,
     onLaunched: () => launched.push(1),
   });
-  return { periods, store, sheet, fail, reloads: () => reloads, launched };
+  return { periods, store, sheet, fail, reloads: () => reloads, launched, session, writes };
 }
 
 test('a prévia não grava nada e mostra o que seria criado', () => {
@@ -139,4 +147,95 @@ test('mensagem usa o que a prévia mostrou, no singular e no plural', async () =
   again.periods.preview(form());
   await again.periods.confirm();
   assert.equal(again.store.get().message, '5 turnos lançados.');
+});
+
+const held = (session) => {
+  let release;
+  session.hold = new Promise((resolve) => { release = resolve; });
+  return () => release();
+};
+
+test('confirmação pendente não grava nem mexe na tela depois de trocar de conta', async () => {
+  for (const other of ['B', null]) {
+    const { periods, store, session, writes, launched } = setup();
+    periods.preview(form());
+    const release = held(session);
+    const pending = periods.confirm();
+    session.id = other;
+    periods.open();
+    release();
+    await pending;
+    assert.deepEqual(writes, []);
+    assert.equal(launched.length, 0);
+    assert.deepEqual([store.get().status, store.get().message, store.get().preview, store.get().failure], ['idle', '', null, null]);
+  }
+});
+
+test('exclusão pendente não deixa mensagem na conta seguinte', async () => {
+  const { periods, store, sheet, session, reloads } = setup();
+  periods.preview(form());
+  await periods.confirm();
+  const [batch] = (await import('../src/period.js')).periodBatches(sheet.records);
+  const release = held(session);
+  const pending = periods.removeBatch(batch.id);
+  await new Promise((resolve) => setImmediate(resolve));
+  session.id = 'B';
+  periods.open();
+  release();
+  await pending;
+  assert.equal(store.get().message, '');
+  assert.equal(reloads(), 1);
+});
+
+test('depois de confirmação sem resposta, desmarcar um dia não muda a prévia', async () => {
+  const { periods, store, fail } = setup();
+  periods.preview(form());
+  fail.next = new Error('sem resposta');
+  await periods.confirm();
+  periods.toggleDay('2027-01-05', false);
+  assert.deepEqual(store.get().preview.overrides, {});
+});
+
+test('descartar a prévia leva junto o "Tentar de novo"', async () => {
+  const { periods, store, fail } = setup();
+  periods.preview(form());
+  fail.next = new Error('sem resposta');
+  await periods.confirm();
+  periods.discardPreview();
+  assert.equal(store.get().failure, null);
+});
+
+test('formulário mudado depois da prévia: refaz a prévia e não grava', async () => {
+  const { periods, store, sheet } = setup();
+  periods.preview(form());
+  await periods.confirm(undefined, form({ from: '2027-01-11', to: '2027-01-12' }));
+  assert.equal(sheet.records.length, 0);
+  assert.equal(store.get().preview.plan.records.length, 2);
+  assert.match(store.get().message, /O formulário mudou/);
+  // Mesmo conteúdo, com os dias remarcados em outra ordem, grava.
+  await periods.confirm(undefined, form({ from: '2027-01-11', to: '2027-01-12', weekdays: [5, 4, 3, 2, 1] }));
+  assert.equal(sheet.records.length, 2);
+});
+
+test('tela: "Não" vem antes de "Sim, excluir", e os dias travam enquanto a confirmação está sem resposta', async () => {
+  const { periods, store, sheet, fail } = setup();
+  periods.preview(form());
+  await periods.confirm();
+  const [batch] = (await import('../src/period.js')).periodBatches(sheet.records);
+  periods.askRemove(batch.id);
+  periods.preview(form({ from: '2027-01-11', to: '2027-01-15' }));
+  periods.askRemove(batch.id);
+  fail.next = new Error('sem resposta');
+  await periods.confirm();
+  periods.askRemove(batch.id);
+  const dom = fakeDom();
+  const records = { activities, records: sheet.records, classes: [], params: [], conversion: [], report: {}, loaded: true };
+  const view = periodView({
+    periods: { controller: periods, get state() { return store.get(); } }, records: { state: records },
+    ui: { state: { periodDraft: form({ label: '' }) }, quiet() {}, set() {} }, today: () => '2027-01-11',
+  });
+  const ids = dom.all(view).map((node) => node.attrs.id).filter(Boolean);
+  assert.ok(ids.indexOf(`pb-no-${batch.id}`) < ids.indexOf(`pb-yes-${batch.id}`));
+  assert.equal(dom.all(view).find((node) => node.attrs.id === 'pv-2027-01-11').attrs.disabled, '');
+  dom.restore();
 });

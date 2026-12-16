@@ -30,7 +30,7 @@ function feedback(ctx) {
   return [
     state.errors?.length > 0 && validationNotice('Corrija antes de continuar:', state.errors),
     state.failure && notice('error', state.failure.text, el('div', { class: 'row' },
-      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'pe-retry' }))),
+      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(ctx.ui.state.periodDraft), { id: 'pe-retry' }))),
     state.message && notice('success', state.message),
     state.status === 'working' && el('p', { 'data-announce': true, class: 'soft' }, 'Trabalhando na planilha…'),
   ];
@@ -95,12 +95,12 @@ function form(ctx, draft) {
       el('button', { type: 'submit', id: 'pe-preview' }, 'Pré-visualizar')));
 }
 
-function dayItem(day, ctx) {
+function dayItem(day, ctx, locked) {
   const { controller } = ctx.periods;
   const label = `${WEEKDAY_LABELS[day.weekday]} ${formatDate(day.date).slice(0, 5)}`;
   return el('li', { class: ['preview-day', !day.selected && 'off'].filter(Boolean).join(' ') },
     el('div', { class: 'check' },
-      el('input', { type: 'checkbox', id: `pv-${day.date}`, checked: day.selected, onChange: (e) => controller.toggleDay(day.date, e.target.checked) }),
+      el('input', { type: 'checkbox', id: `pv-${day.date}`, checked: day.selected, disabled: locked, onChange: (e) => controller.toggleDay(day.date, e.target.checked) }),
       el('label', { for: `pv-${day.date}` }, label)),
     day.holiday ? el('span', { class: 'soft' }, `Feriado nacional: ${day.holiday}.`) : null,
     ...day.items.map((item) => el('div', { class: 'preview-item' },
@@ -117,6 +117,8 @@ function previewPanel(ctx) {
   const records = ctx.records.state;
   const totals = periodTotals(plan.records, records.params, records.conversion, records.records);
   const busy = state.status === 'working';
+  // Gravação sem resposta: os dias ficam como foram confirmados (ver toggleDay).
+  const locked = state.failure?.action === 'confirm';
 
   return [el('div', { class: 'card' },
     el('h3', {}, 'Prévia do período'),
@@ -125,11 +127,12 @@ function previewPanel(ctx) {
     plan.conflicts > 0 ? notice('warning', plan.conflicts === 1 ? '1 horário já tem turno e será ignorado.' : `${plan.conflicts} horários já têm turno e serão ignorados.`) : null,
     ...plan.warnings.map((text) => notice('warning', text)),
     el('p', { class: 'hint' }, 'Feriados nacionais já vêm desmarcados. Feriados do estado e do município não são conhecidos: desmarque os dias sem aula.'),
-    el('ul', { class: 'preview-list' }, ...plan.days.map((day) => dayItem(day, ctx))),
+    locked ? el('p', { class: 'hint' }, 'Para mudar os dias, primeiro toque em "Tentar de novo" ou em "Descartar prévia".') : null,
+    el('ul', { class: 'preview-list' }, ...plan.days.map((day) => dayItem(day, ctx, locked))),
     el('div', { class: 'row' },
       button(`Lançar ${totals.shifts} turnos`, () => {
         requestFocus('pe-preview');
-        controller.confirm();
+        controller.confirm(undefined, ctx.ui.state.periodDraft);
       }, { id: 'pe-confirm', disabled: busy || totals.shifts === 0, class: 'btn-primary', 'aria-describedby': totals.shifts === 0 ? 'pe-why' : null }),
       button('Descartar prévia', () => {
         requestFocus('pe-preview');
@@ -157,8 +160,9 @@ function batchesPanel(ctx) {
         state.confirmingBatch === batch.id
           ? el('div', { class: 'actions' },
             el('span', {}, `Excluir os ${batch.count} turnos deste período?`),
-            button('Sim, excluir', go('pe-batches', () => controller.removeBatch(batch.id)), { id: `pb-yes-${batch.id}`, disabled: busy, class: 'btn-danger' }),
-            button('Não', go(`pb-del-${batch.id}`, () => controller.askRemove(null)), { id: `pb-no-${batch.id}`, disabled: busy }))
+            // "Não" primeiro: o segundo toque de um toque duplo em "Excluir período" não apaga.
+            button('Não', go(`pb-del-${batch.id}`, () => controller.askRemove(null)), { id: `pb-no-${batch.id}`, disabled: busy }),
+            button('Sim, excluir', go('pe-batches', () => controller.removeBatch(batch.id)), { id: `pb-yes-${batch.id}`, disabled: busy, class: 'btn-danger' }))
           : el('div', { class: 'actions' },
             button('Excluir período', go(`pb-no-${batch.id}`, () => controller.askRemove(batch.id)), {
               id: `pb-del-${batch.id}`, disabled: busy, 'aria-label': `Excluir o período de ${batch.activity}, ${formatDate(batch.from)} a ${formatDate(batch.to)}`,

@@ -18,7 +18,10 @@ function setup() {
       if (index >= 0) saved[index] = record;
       else saved.push(record);
     },
-    remove: async (id, recordId) => { saved.splice(saved.findIndex((r) => r.id === recordId), 1); },
+    remove: async (id, recordId) => {
+      const index = saved.findIndex((r) => r.id === recordId);
+      return index < 0 ? null : saved.splice(index, 1)[0];
+    },
   };
   let n = 0;
   const store = createStore({});
@@ -313,4 +316,225 @@ test('turno digitado e não salvo é reconhecido; depois de salvar, não', async
   assert.equal(records.hasUnsaved(), false, 'abrir para editar sem mudar nada não é pendência');
   records.change('end', '18:00');
   assert.equal(records.hasUnsaved(), true);
+});
+
+test('turno alterado em outro aparelho depois de aberto: a edição é recusada e nada é gravado', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  saved[0] = { ...saved[0], note: 'corrigido no celular', updatedAt: '2027-01-01T00:00:00.000Z' };
+  records.change('end', '18:45');
+  await records.save();
+  await records.save();
+  assert.deepEqual([saved[0].end, saved[0].note], [18 * 60 + 30, 'corrigido no celular']);
+  assert.match(store.get().errors[0], /alterado em outro aparelho.*Cancelar/);
+  assert.equal(store.get().records[0].note, 'corrigido no celular');
+  records.cancel();
+  records.edit(saved[0].id);
+  records.change('end', '18:45');
+  await records.save();
+  assert.equal(saved[0].end, 18 * 60 + 45);
+});
+
+test('edição gravada sem resposta: tentar de novo não acusa outro aparelho', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  records.change('end', '18:45');
+  const save = sheets.save;
+  sheets.save = async (...args) => { await save(...args); sheets.save = save; throw new Error('503'); };
+  await records.save();
+  await records.retry();
+  assert.equal(store.get().failure, null);
+  assert.deepEqual(store.get().errors, []);
+  assert.match(store.get().message, /Salvo/);
+  assert.equal(store.get().editingId, null);
+});
+
+test('Desfazer devolve a versão que estava na planilha; turno já excluído não tem Desfazer', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const { id } = saved[0];
+  saved[0] = { ...saved[0], note: 'do outro aparelho' };
+  await records.remove(id);
+  await records.undoRemove();
+  assert.equal(saved[0].note, 'do outro aparelho');
+  saved.length = 0;
+  await records.remove(id);
+  assert.equal(store.get().undo, null);
+  assert.equal(store.get().message, 'Esse turno já tinha sido excluído.');
+});
+
+// A gravação chega à planilha, mas a resposta se perde.
+const loseNextSave = (sheets) => {
+  const save = sheets.save;
+  sheets.save = async (...args) => { await save(...args); sheets.save = save; throw new Error('503'); };
+};
+
+test('turno sem confirmação e depois outro turno no mesmo formulário: os dois ficam', async () => {
+  const { records, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  loseNextSave(sheets);
+  await records.save();
+  records.change('date', '2026-09-30');
+  await records.save();
+  assert.deepEqual(saved.map((r) => r.date), ['2026-10-01', '2026-09-30']);
+  assert.notEqual(saved[0].id, saved[1].id);
+});
+
+test('turno sem confirmação salvo de novo sem mudar nada: não grava outra vez nem pergunta', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  records.change('start', '07:00'); // Manhã marcada como Tarde: pede confirmação
+  records.pickShift('Tarde');
+  records.change('start', '07:00');
+  await records.save();
+  loseNextSave(sheets);
+  await records.save();
+  let writes = 0;
+  sheets.save = async () => { writes += 1; };
+  await records.retry();
+  assert.equal(writes, 0);
+  assert.equal(saved.length, 1);
+  assert.match(store.get().message, /Salvo/);
+});
+
+// Segura a próxima chamada de "name" até liberar.
+const holdNext = (sheets, name) => {
+  const original = sheets[name];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  sheets[name] = async (...args) => { sheets[name] = original; await gate; return original(...args); };
+  return release;
+};
+const tick = () => new Promise((resolve) => setTimeout(resolve));
+
+test('salvamento pendente continua ocupando mesmo depois de outra tela recarregar os registros', async () => {
+  const { records, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  const release = holdNext(sheets, 'save');
+  const first = records.save();
+  await tick();
+  await records.load(); // é o que Ajustes faz ao salvar um parâmetro
+  let writes = 0;
+  const inner = sheets.save;
+  sheets.save = async (...args) => { writes += 1; return inner(...args); };
+  await records.save();
+  release();
+  await first;
+  assert.equal(writes, 0);
+  assert.equal(saved.length, 1);
+});
+
+test('pedido pendente, Sair e entrar com outra conta: nada é gravado nem mostrado na outra', async () => {
+  for (const action of ['save', 'remove']) {
+    const { records, store, sheets, saved, fill } = setup();
+    await records.open('A');
+    fill();
+    await records.save();
+    records.change('shift', 'Noite');
+    records.change('start', '19:00');
+    records.change('end', '21:00');
+    records.change('note', 'da conta A');
+    const writes = [];
+    const save = sheets.save;
+    sheets.save = async (id, ...rest) => { writes.push(id); return save(id, ...rest); };
+    const release = holdNext(sheets, action === 'save' ? 'load' : 'remove');
+    const pending = action === 'save' ? records.save() : records.remove(saved[0].id);
+    await tick();
+    records.close();
+    sheets.load = async () => ({ records: [], activities: [], problems: [] });
+    await records.open('B');
+    release();
+    await pending;
+    assert.deepEqual(writes, []);
+    assert.deepEqual(store.get().records, []);
+    assert.deepEqual([store.get().message, store.get().undo, store.get().failure], ['', null, null]);
+  }
+});
+
+test('"+ Lançar neste dia" no mesmo dia durante a edição volta a ser um turno novo', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  records.setDate('2026-10-01');
+  assert.equal(store.get().editingId, null);
+  assert.notEqual(records.getDraft().id, saved[0].id);
+});
+
+test('descartar a pergunta também tira o "Tentar de novo" dela', async () => {
+  const { records, store, sheets } = setup();
+  sheets.updateConfig = async () => { throw new Error('503'); };
+  sheets.renameNote = async () => { throw new Error('503'); };
+  await records.open('x');
+  store.set({ renameAsk: { from: 'T1', to: 'T2', count: 1 } });
+  await records.renameNotes();
+  records.dismissRename();
+  assert.equal(store.get().failure, null);
+  store.set({ classPending: { name: 'T9', course: 'C', unit: 'U', code: '' } });
+  sheets.load = async () => { throw new Error('503'); };
+  await records.load();
+  records.skipClass();
+  assert.equal(store.get().failure.action, 'load', 'falha de outra ação continua');
+});
+
+test('edição com resposta perdida: mudar de novo e salvar não é "outro aparelho"', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const save = sheets.save;
+  records.edit(saved[0].id);
+  records.change('end', '18:00');
+  sheets.save = async (...args) => { await save(...args); throw new Error('sem resposta'); };
+  await records.save();
+  sheets.save = save;
+  records.change('end', '17:45');
+  await records.save();
+  assert.equal(store.get().errors.length, 0);
+  assert.equal(saved[0].end, 1065);
+});
+
+test('renomear a turma com um turno dela aberto não acusa outro aparelho', async () => {
+  const { records, store, saved, sheets } = setup();
+  saved.push({ id: 'a', date: '2026-10-01', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 430, end: 750, note: 'T1', updatedAt: '' });
+  await records.open('x');
+  await records.load();
+  records.edit('a');
+  sheets.renameNote = async () => { saved[0] = { ...saved[0], note: 'T2' }; return 1; };
+  store.set({ renameAsk: { from: 'T1', to: 'T2', count: 1 } });
+  await records.renameNotes();
+  assert.equal(records.getDraft().note, 'T2');
+  await records.save();
+  assert.equal(store.get().errors.length, 0);
+});
+
+test('exclusão com resposta perdida: tentar de novo ainda oferece Desfazer', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const id = saved[0].id;
+  let lost = true;
+  sheets.remove = async () => {
+    const index = saved.findIndex((r) => r.id === id);
+    if (index < 0) return null;
+    const [removed] = saved.splice(index, 1);
+    if (lost) { lost = false; throw new Error('sem resposta'); }
+    return removed;
+  };
+  await records.remove(id);
+  await records.retry();
+  assert.equal(store.get().undo?.id, id);
 });

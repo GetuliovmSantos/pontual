@@ -19,13 +19,32 @@ const check = (id, checked, label, onChange) => el('div', { class: 'check' },
   el('input', { type: 'checkbox', id, checked, onChange: (e) => onChange(e.target.checked) }),
   el('label', { for: id }, label));
 
+// O que foi digitado num parâmetro sobrevive ao redesenho. A chave leva a planilha: não passa de uma conta para outra.
+const paramDraftKey = (ctx, key) => `${ctx.state.sheet.id}|${key}`;
+
+// Salvou: o campo volta a mostrar o que está na planilha.
+function forgetTyped(ctx, draftKey) {
+  const { failure, errors } = ctx.settings.state;
+  if (!failure && !errors?.length) ctx.ui.set({ paramInput: { ...ctx.ui.state.paramInput, [draftKey]: undefined } });
+}
+
+function retry(ctx) {
+  const { state, controller } = ctx.settings;
+  const { action, arg } = state.failure;
+  if (action !== 'saveParam') return controller.retry();
+  // Vale o que está no campo agora, e não o que foi enviado quando falhou.
+  const draftKey = paramDraftKey(ctx, arg.key);
+  Object.assign(arg, ctx.ui.state.paramInput?.[draftKey]);
+  return controller.retry().then(() => forgetTyped(ctx, draftKey));
+}
+
 // Mensagens de validação, de falha e de sucesso das gravações em Ajustes.
 function feedback(ctx) {
   const { state, controller } = ctx.settings;
   return [
     state.errors?.length > 0 && validationNotice('Corrija antes de salvar:', state.errors),
     state.failure && notice('error', state.failure.text, el('div', { class: 'row' },
-      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'set-retry' }))),
+      button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => retry(ctx), { id: 'set-retry' }))),
     state.message && notice('success', state.message),
     state.status === 'saving' && el('p', { 'data-announce': true, class: 'soft' }, 'Salvando…'),
   ];
@@ -121,12 +140,7 @@ function sheetTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Reparar planilha'),
       el('p', {}, 'Se alguém apagou uma aba da planilha, isto recria as abas e os cabeçalhos que faltam. Não apaga nem altera seus lançamentos e parâmetros.'),
-      button('Reparar planilha', () => {
-        // Planejamento ou hora-aula noturna ligados: a planilha segue o modelo de docente.
-        const rows = records.params ?? [];
-        const teaching = rows.some(([, key, value]) => (key === 'planejamentoPercentual' || key === 'noiteMinutosHoraAula') && value > 0);
-        ctx.app.repair(teaching ? 'senai' : 'generic');
-      }, { id: 'sh-repair' })),
+      button('Reparar planilha', () => ctx.app.repair(), { id: 'sh-repair' })),
     ui.state.restartOpen
       ? restartPanel(ctx, turnCount)
       : el('div', { class: 'card' },
@@ -276,26 +290,34 @@ function paramCard(ctx, fieldDef, rows, today) {
   const current = paramsAt(rows, today)[fieldDef.key];
   const history = paramHistory(rows, fieldDef.key);
   const since = history.find((h) => h.date <= today);
+  const { ui } = ctx;
+  const draftKey = paramDraftKey(ctx, fieldDef.key);
+  const typed = ui.state.paramInput?.[draftKey];
+  const value = typed?.text ?? formatParam(fieldDef.kind, current);
   const control = fieldDef.kind === 'boolean'
     ? el('select', { id: `p-${fieldDef.key}`, name: 'value' },
-      ...['Sim', 'Não'].map((label) => el('option', { value: label, selected: formatParam('boolean', current) === label }, label)))
-    : el('input', { id: `p-${fieldDef.key}`, name: 'value', type: 'text', inputmode: 'decimal', value: formatParam(fieldDef.kind, current) });
+      ...['Sim', 'Não'].map((label) => el('option', { value: label, selected: value === label }, label)))
+    : el('input', { id: `p-${fieldDef.key}`, name: 'value', type: 'text', inputmode: 'decimal', value });
 
   // Recolhido numa linha com o valor de hoje; o que está aberto sobrevive ao redesenho.
-  const { ui } = ctx;
   const summary = `${fieldDef.label}: ${since ? formatParam(fieldDef.kind, since.value) : 'sem valor'}`;
   const body = el('form', {
     novalidate: true,
+    onInput: (event) => {
+      const form = event.currentTarget.elements;
+      ui.quiet({ paramInput: { ...ui.state.paramInput, [draftKey]: { text: form.value.value, date: form.date.value } } });
+    },
     onSubmit: (event) => {
       event.preventDefault();
       const form = event.target.elements;
-      controller.saveParam({ key: fieldDef.key, text: form.value.value, date: form.date.value });
+      controller.saveParam({ key: fieldDef.key, text: form.value.value, date: form.date.value })
+        .then(() => forgetTyped(ctx, draftKey));
     },
   }, el('fieldset', { disabled: settings.status === 'saving' },
     el('legend', { class: 'sr-only' }, fieldDef.label),
     el('p', { class: 'soft' }, since ? `Hoje vale ${formatParam(fieldDef.kind, since.value)}, desde ${formatDate(since.date)}.` : 'Ainda sem valor definido (vale zero).'),
     field(`p-${fieldDef.key}`, 'Novo valor', control, fieldDef.help),
-    field(`pd-${fieldDef.key}`, 'Começa a valer em', el('input', { id: `pd-${fieldDef.key}`, name: 'date', type: 'date', value: `${today.slice(0, 8)}01` }), 'Para valer o mês inteiro, deixe o dia 1.'),
+    field(`pd-${fieldDef.key}`, 'Começa a valer em', el('input', { id: `pd-${fieldDef.key}`, name: 'date', type: 'date', value: typed?.date ?? `${today.slice(0, 8)}01` }), 'Para valer o mês inteiro, deixe o dia 1.'),
     el('button', { type: 'submit', id: `ps-${fieldDef.key}` }, 'Salvar'),
     history.length > 0 ? el('details', {}, el('summary', { id: `hist-${fieldDef.key}` }, 'Histórico'),
       el('ul', {}, ...history.map((h) => el('li', {}, `${formatDate(h.date)}: ${formatParam(fieldDef.kind, h.value)}`)))) : null));

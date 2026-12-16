@@ -1,6 +1,8 @@
 // Leitura e gravação de registros na planilha.
 import { SHEET_NAMES } from './config.js';
+import { PRESETS } from './presets.js';
 import { SHEETS } from './schema.js';
+import { SHIFTS } from './validate.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const RECORDS = `'${SHEET_NAMES.records}'`;
@@ -23,6 +25,16 @@ export class RecordNotFoundError extends Error {
   }
 }
 
+// Com o ID repetido (linha copiada à mão) não dá para saber qual é a certa: nada é gravado nem apagado.
+function rowOf(rows, recordId) {
+  const lines = rows.flatMap((row, index) => (String(row[0]) === recordId ? [index + 2] : []));
+  if (lines.length > 1) {
+    throw new Error(`Há ${lines.length} linhas com o mesmo ID (linhas ${lines.slice(0, -1).join(', ')} e ${lines.at(-1)}). `
+      + 'Apague ou mude o ID de uma delas na planilha.');
+  }
+  return lines[0] ?? null;
+}
+
 export const dateToSerial = (text) => (Date.parse(`${text}T00:00:00Z`) - EPOCH) / DAY_MS;
 export const serialToDate = (serial) => new Date(EPOCH + Math.floor(serial) * DAY_MS).toISOString().slice(0, 10);
 
@@ -34,15 +46,19 @@ export const recordToRow = (r) => [
 const plain = (value) => String(value ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const TYPES = { sala: 'Sala', extra: 'Extra' };
 const normalizeType = (value) => TYPES[plain(value)] ?? String(value ?? '');
+const SHIFT_NAMES = Object.fromEntries(SHIFTS.map((shift) => [plain(shift), shift]));
+const PARAM_KEYS = Object.fromEntries(Object.keys(PRESETS.generic.params).map((key) => [plain(key), key]));
 
 // Devolve null para linha que o app não consegue interpretar (editada à mão, por exemplo).
 export function rowToRecord([id, date, shift, activity, type, start, end, note, updatedAt]) {
   const isTime = (v) => typeof v === 'number' && v >= 0 && v < 1;
-  if (!id || typeof date !== 'number' || !isTime(start) || !isTime(end)) return null;
+  // Datas de 2000 a 2099: fora disso é número digitado por engano (14 viraria 1900; 1e9 nem é data).
+  const isDate = typeof date === 'number' && date >= 36526 && date < 73051;
+  if (!id || !isDate || !isTime(start) || !isTime(end) || Math.round(end * 1440) <= Math.round(start * 1440)) return null;
   return {
     id: String(id),
     date: serialToDate(date),
-    shift: String(shift ?? ''),
+    shift: SHIFT_NAMES[plain(shift)] ?? String(shift ?? ''),
     activity: String(activity ?? ''),
     type: normalizeType(type),
     start: Math.round(start * 1440),
@@ -52,16 +68,34 @@ export function rowToRecord([id, date, shift, activity, type, start, end, note, 
   };
 }
 
+// Coluna inserida, apagada ou trocada de lugar faria o app ler e gravar a célula errada.
+function checkHeader(found) {
+  SHEETS.find((s) => s.key === 'records').headers.forEach((name, index) => {
+    if (plain(found[index]) === plain(name)) return;
+    throw new Error(`A aba "${SHEET_NAMES.records}" mudou: a coluna ${column(index + 1)} deveria ser "${name}" e está `
+      + `"${String(found[index] ?? '')}". Desfaça a mudança de colunas na planilha.`);
+  });
+}
+
 export function createSheets({ request }) {
   const base = (spreadsheetId) => `${API}/${encodeURIComponent(spreadsheetId)}`;
   const values = (spreadsheetId, range) => `${base(spreadsheetId)}/values/${encodeURIComponent(range)}`;
 
   // Linha (a partir de 1) do registro, relida a cada gravação porque a planilha pode ter mudado.
-  async function findRow(spreadsheetId, recordId) {
-    const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-    const index = (data.values ?? []).findIndex((row) => String(row[0]) === recordId);
-    return index < 0 ? null : index + 2;
+  const readRecords = async (spreadsheetId) => (await request(`${values(spreadsheetId, `${RECORDS}!A2:I`)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
+
+  async function findRow(spreadsheetId, recordId, rows = null) {
+    const all = rows ?? await readRecords(spreadsheetId);
+    const row = rowOf(all, recordId);
+    return row === null ? null : { row, cells: all[row - 2] };
   }
+
+  // Acrescenta logo depois da última linha ocupada (a API só corta as vazias do fim). Começar dali, e não do
+  // cabeçalho, evita escrever por cima do que vem depois de uma linha vazia, sem herdar o formato do cabeçalho.
+  const append = (spreadsheetId, used, rows) => request(
+    `${values(spreadsheetId, `${RECORDS}!A${used + 2}:I${used + 2}`)}:append?valueInputOption=RAW`,
+    { method: 'POST', body: { values: rows } },
+  );
 
   return {
     async load(spreadsheetId) {
@@ -73,12 +107,16 @@ export function createSheets({ request }) {
         ['ranges', `${REPORT}!A2:B`],
         ['ranges', `${TIMESHEET}!A2:E`],
         ['ranges', `${CLASSES}!A2:D`],
+        // Por último, para não mudar a posição das outras faixas.
+        ['ranges', `${RECORDS}!A1:I1`],
         ['valueRenderOption', 'UNFORMATTED_VALUE'],
         ['dateTimeRenderOption', 'SERIAL_NUMBER'],
       ]);
       const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`);
-      const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = []] = valueRanges
+      const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = [], headerRows] = valueRanges
         .map((range) => range.values ?? []);
+      // Cabeçalho todo apagado não é coluna movida: abre, e o Reparar regrava.
+      if ((headerRows?.[0] ?? []).some((cell) => String(cell ?? '').trim() !== '')) checkHeader(headerRows[0]);
       const records = [];
       const problems = [];
       recordRows.forEach((row, index) => {
@@ -90,26 +128,39 @@ export function createSheets({ request }) {
       const activities = activityRows
         .filter(([name]) => name)
         .map(([name, type, active]) => ({ name: String(name), type: normalizeType(type), active: plain(active) !== 'nao' }));
-      // Linhas de parâmetros com vigência ou números ilegíveis são ignoradas.
       const numeric = (cell) => typeof cell === 'number' && Number.isFinite(cell);
-      const params = paramRows.filter(([since, key, value]) => numeric(since) && key && numeric(value))
-        .map(([since, key, value]) => [since, String(key), value]);
-      const conversion = conversionRows.filter((row) => row.slice(0, 3).every(numeric));
       const text = (cell) => String(cell ?? '').trim();
+      // Linha de parâmetro ou de conversão ilegível (ou pela metade) é ignorada, com aviso nas Conferências.
+      const configProblems = [];
+      const readable = (rows, title, reason) => rows.filter((row, index) => {
+        if (row.every((cell) => text(cell) === '')) return false;
+        const why = reason(row);
+        if (why) configProblems.push(`${title}, linha ${index + 2}: ${why}`);
+        return !why;
+      });
+      const noDate = (since) => (numeric(since) ? '' : 'vigência não é data');
+      const params = readable(paramRows, SHEET_NAMES.params, ([since, key, value]) => noDate(since)
+        || (!text(key) && 'falta o nome do parâmetro') || (!numeric(value) && 'valor não é número'))
+        .map(([since, key, value]) => [since, PARAM_KEYS[plain(key)] ?? text(key), value]);
+      const conversion = readable(conversionRows, SHEET_NAMES.conversion, ([since, real, paid]) => noDate(since)
+        || (!numeric(real) && 'minutos reais não é número') || (!numeric(paid) && 'minutos pagos não é número'));
       const filled = (rows) => rows.filter((row) => text(row[0]) !== '');
       const report = Object.fromEntries(filled(reportRows).map(([key, value]) => [text(key), text(value)]));
-      const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4].map((i) => text(row[i])));
+      const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4]
+        .map((i) => (i > 0 && typeof row[i] === 'number' ? row[i] : text(row[i]))));
       const classes = filled(classRows).map(([name, course, unit, code]) => ({ name: text(name), course: text(course), unit: text(unit), code: text(code) }));
-      return { records, activities, problems, params, conversion, report, timesheet, classes };
+      return { records, activities, problems, configProblems, params, conversion, report, timesheet, classes };
     },
 
     // Grava pelo ID: repetir uma gravação que ficou sem resposta não duplica o registro.
     async save(spreadsheetId, record, { isNew }) {
-      const row = await findRow(spreadsheetId, record.id);
-      if (row === null && !isNew) throw new RecordNotFoundError();
+      const all = await readRecords(spreadsheetId);
+      const found = await findRow(spreadsheetId, record.id, all);
+      if (found === null && !isNew) throw new RecordNotFoundError();
       const body = { values: [recordToRow(record)] };
-      if (row === null) {
-        await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW`, { method: 'POST', body });
+      const row = found?.row;
+      if (found === null) {
+        await append(spreadsheetId, all.length, body.values);
       } else {
         await request(`${values(spreadsheetId, `${RECORDS}!A${row}:I${row}`)}?valueInputOption=RAW`, { method: 'PUT', body });
       }
@@ -119,14 +170,11 @@ export function createSheets({ request }) {
     // então repetir depois de uma falha de rede não duplica. Devolve quantos foram gravados.
     async saveMany(spreadsheetId, records) {
       if (records.length === 0) return 0;
-      const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-      const existing = new Set((data.values ?? []).map((row) => String(row[0])));
+      const all = await readRecords(spreadsheetId);
+      const existing = new Set(all.map((row) => String(row[0])));
       const fresh = records.filter((record) => !existing.has(record.id));
       if (fresh.length === 0) return 0;
-      await request(`${values(spreadsheetId, `${RECORDS}!A1:I1`)}:append?valueInputOption=RAW`, {
-        method: 'POST',
-        body: { values: fresh.map(recordToRow) },
-      });
+      await append(spreadsheetId, all.length, fresh.map(recordToRow));
       return fresh.length;
     },
 
@@ -137,9 +185,7 @@ export function createSheets({ request }) {
       const sheet = meta.sheets.find((s) => s.properties.title === SHEET_NAMES.records);
       if (!sheet) throw new Error(`A aba "${SHEET_NAMES.records}" não foi encontrada na planilha.`);
       const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-      const wanted = new Set(ids);
-      const rows = [];
-      (data.values ?? []).forEach((row, index) => { if (wanted.has(String(row[0]))) rows.push(index + 2); });
+      const rows = [...new Set(ids)].map((id) => rowOf(data.values ?? [], id)).filter((row) => row !== null);
       if (rows.length === 0) return 0;
       await request(`${base(spreadsheetId)}:batchUpdate`, {
         method: 'POST',
@@ -190,13 +236,15 @@ export function createSheets({ request }) {
       });
     },
 
-    // Remover o que já não existe é considerado sucesso.
+    // Remover o que já não existe é considerado sucesso. Devolve o registro apagado como estava na planilha
+    // (false se a linha era ilegível) ou null se já não existia.
     async remove(spreadsheetId, recordId) {
       const meta = await request(`${base(spreadsheetId)}?fields=sheets.properties(sheetId,title)`);
       const sheet = meta.sheets.find((s) => s.properties.title === SHEET_NAMES.records);
       if (!sheet) throw new Error(`A aba "${SHEET_NAMES.records}" não foi encontrada na planilha.`);
-      const row = await findRow(spreadsheetId, recordId);
-      if (row === null) return;
+      const found = await findRow(spreadsheetId, recordId);
+      if (found === null) return null;
+      const { row } = found;
       await request(`${base(spreadsheetId)}:batchUpdate`, {
         method: 'POST',
         body: {
@@ -207,6 +255,7 @@ export function createSheets({ request }) {
           }],
         },
       });
+      return rowToRecord(found.cells) ?? false;
     },
   };
 }

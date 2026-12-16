@@ -14,7 +14,7 @@ export const MODE_HELP = Object.freeze({
     + 'Para mudar um horário, edite o turno em Hoje.',
   orientado: 'A folha calcula as horas pela entrada e pela saída. Como a hora-aula pode ser paga com duração diferente do relógio '
     + '(07:10 a 12:30 são 5 h 20 min, pagas como 6 h), cada turno aparece com a duração das horas pagas, e não com o horário real. '
-    + 'Use esta forma quando a sua gestão pediu assim.',
+    + 'A hora extra segue o horário real. Use esta forma quando a sua gestão pediu assim.',
 });
 
 const number = (value, fallback) => {
@@ -45,6 +45,9 @@ export const patternKey = (shifts) => shifts.map((s) => `${formatTime(s.start)}-
 const isDateKey = (key) => /^\d{4}-\d{2}-\d{2}(@.*)?$/.test(key);
 const datePart = (key) => key.split('@')[0];
 
+// Chave do ajuste de um dia: a data com os turnos do momento (dia sem turno: só a data).
+export const dayKey = ({ date, key }) => (key ? `${date}@${key}` : date);
+
 // "07:10-12:30+18:00-21:00" -> "07:10 a 12:30 e 18:00 a 21:00".
 export const patternText = (key) => key.split('+').map((part) => part.replace('-', ' a ')).join(' e ');
 
@@ -65,11 +68,17 @@ export const slotsToCells = (slots) => [0, 1].flatMap((i) => (slots[i] ? [format
 
 // Horários reais: um par por turno, como foi lançado (há no máximo um turno por Manhã, Tarde e Noite).
 // Como fui orientado: o modelo da gestão tem dois pares, então com três turnos os primeiros são juntados e cada par
-// dura as horas pagas.
+// dura as horas pagas, sem começar antes do fim do anterior (período sobreposto invalida a folha).
 function suggestSlots(shifts, mode) {
   if (mode !== 'orientado') return shifts.map((shift) => ({ start: shift.start, end: shift.end }));
   const groups = shifts.length <= 2 ? shifts.map((shift) => [shift]) : [shifts.slice(0, -1), [shifts.at(-1)]];
-  return groups.map((group) => ({ start: group[0].start, end: group[0].start + group.reduce((total, shift) => total + shift.paid, 0) }));
+  let previousEnd = 0;
+  return groups.map((group) => {
+    const start = Math.max(group[0].start, previousEnd);
+    // Nunca passa de 23:59: a folha mostra menos horas, e o aviso de soma diz a diferença.
+    previousEnd = Math.min(1439, Math.round(start + group.reduce((total, shift) => total + shift.paid, 0)));
+    return { start, end: previousEnd };
+  });
 }
 
 const valid = (slot) => slot.start !== null && slot.end !== null && slot.end > slot.start;
@@ -110,7 +119,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
     const shifts = paid.filter((r) => r.date === date).sort((a, b) => a.start - b.start);
     const key = shifts.length ? patternKey(shifts) : null;
     const adjustable = config.modo === 'orientado';
-    const exact = adjustable && key ? stored.get(`${date}@${key}`) ?? null : null;
+    const exact = adjustable && key ? stored.get(dayKey({ date, key })) ?? null : null;
     const legacy = adjustable ? stored.get(date) ?? null : null;
     const staleKey = adjustable && !exact && !legacy ? [...stored.keys()].find((k) => k.startsWith(`${date}@`)) ?? null : null;
     const own = exact ?? legacy;
@@ -135,10 +144,11 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
     if (slots.some((slot) => slot.end > 1440)) warnings.push('passa da meia-noite');
     if (adjustable && shifts.length > 2 && !row) warnings.push('mais de dois turnos: a folha tem só duas entradas e saídas, e os primeiros foram juntados');
     const expected = config.modo === 'orientado' ? paidTotal : worked;
-    if (shifts.length > 0 && slots.every(valid) && minutes !== expected) {
+    if (shifts.length > 0 && slots.every(valid) && minutes !== Math.round(expected)) {
       warnings.push(`a folha soma ${hoursDecimal(minutes)} h e ${config.modo === 'orientado' ? 'as horas pagas são' : 'os turnos somam'} ${hoursDecimal(expected)} h`);
     }
-    const extraMinutes = minutes >= config.extraAPartirDe * 60 ? minutes - config.jornada * 60 : 0;
+    // Hora extra pelo horário real, também em "orientado": a folha é assinada, e a hora-aula paga não cria tempo trabalhado.
+    const extraMinutes = worked >= config.extraAPartirDe * 60 ? worked - config.jornada * 60 : 0;
 
     return {
       date, weekday: new Date(`${date}T00:00:00Z`).getUTCDay(), shifts: shifts.length, key, source, slots,
@@ -160,7 +170,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
 }
 
 // A regra da hora extra, para a pessoa ler na tela.
-export const extraRuleText = (config) => `Hora extra: nos dias com ${String(config.extraAPartirDe).replace('.', ',')} h ou mais na folha, `
+export const extraRuleText = (config) => `Hora extra: nos dias com ${String(config.extraAPartirDe).replace('.', ',')} h ou mais trabalhadas (horário real), `
   + `conta o que passa de ${String(config.jornada).replace('.', ',')} h.`;
 
 // Entradas digitadas ({ start1, end1, start2, end2 }) -> { slots } ou { error }.

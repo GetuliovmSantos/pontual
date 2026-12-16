@@ -41,3 +41,8 @@ test('erros aparecem antes dos avisos', () => {
   const items = monthChecks({ records: [rec({ activity: 'Outra' })], problems: [3], activities });
   assert.deepEqual(items.map((i) => i.level), ['erro', 'aviso']);
 });
+
+test('linha ilegível de Parâmetros ou Conversão aparece como erro', () => {
+  const items = monthChecks({ records: [], configProblems: ['Parâmetros, linha 5: valor não é número'] });
+  assert.deepEqual(items, [{ level: 'erro', text: 'Parâmetros, linha 5: valor não é número. A linha é ignorada.' }]);
+});

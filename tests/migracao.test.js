@@ -8,7 +8,7 @@ const OLD_TABS = ['Lançamentos', 'Atividades', 'Parâmetros', 'Conversão de au
 const NEW_TABS = ['Relatórios', 'Folha', 'Turmas'];
 
 // Planilha falsa com estado: guarda abas, cabeçalhos e a versão, como o Google guardaria.
-function fakeGoogle({ version = '1', extraTabs = {}, failOnce } = {}) {
+function fakeGoogle({ version = '1', extraTabs = {}, rows = {}, failOnce } = {}) {
   const tabs = new Map(OLD_TABS.map((title) => [title, [`cabeçalho de ${title}`]]));
   Object.entries(extraTabs).forEach(([title, header]) => tabs.set(title, header));
   const file = {
@@ -43,11 +43,18 @@ function fakeGoogle({ version = '1', extraTabs = {}, failOnce } = {}) {
       return {};
     }
     if (address.endsWith('values:batchUpdate')) {
+      if (body.data.length === 0) throw new Error('batchUpdate sem nenhum intervalo');
       body.data.forEach(({ range, values }) => tabs.set(/'(.+)'!/.exec(range)[1], values[0]));
       return {};
     }
     const header = /\/values\/'(.+)'!1:1$/.exec(address);
     if (header) return tabs.get(header[1]).length ? { values: [tabs.get(header[1])] } : {};
+    // Aba inteira (sem "!"): as linhas declaradas ou, sem elas, só o cabeçalho.
+    const whole = /\/values\/'([^!']+)'$/.exec(address);
+    if (whole) {
+      const all = rows[whole[1]] ?? (tabs.get(whole[1]).length ? [tabs.get(whole[1])] : []);
+      return all.length ? { values: all } : {};
+    }
     return {};
   };
   const storage = { getItem: () => null, setItem() {}, removeItem() {} };
@@ -150,4 +157,24 @@ test('trocar o nome da turma grava só as células que mudam, sem diferenciar ma
   ]);
   assert.equal(await sheets.renameNote('x', 'Não existe', 'Z'), 0);
   assert.equal(calls.at(-1).method, 'GET');
+});
+
+test('migração da v0.2.1 interrompida (Turmas com o cabeçalho antigo) é concluída', async () => {
+  const google = fakeGoogle({ extraTabs: { Turmas: ['Atividade', 'Curso', 'Unidade curricular'] } });
+  assert.equal((await google.drive.locate()).ready, true);
+  assert.deepEqual(google.tabs.get('Turmas'), ['Turma', 'Curso', 'Unidade curricular', 'ID da turma']);
+  assert.equal(google.file.appProperties.schemaVersion, String(SCHEMA_VERSION));
+});
+
+test('aba da pessoa com a 1ª linha vazia também é conflito, e nada é gravado', async () => {
+  const google = fakeGoogle({ rows: { Folha: [[], ['Pagamentos'], ['Ana', 1000]] }, extraTabs: { Folha: [] } });
+  await assert.rejects(google.drive.locate(), TabConflictError);
+  assert.equal(google.writes.length, 0);
+});
+
+test('nada a gravar na migração: não chama values:batchUpdate vazio', async () => {
+  const google = fakeGoogle({ version: '2', extraTabs: { Turmas: ['Turma', 'Curso', 'Unidade curricular', 'ID da turma'] } });
+  await google.drive.locate();
+  assert.ok(!google.writes.some((w) => w.url.endsWith('values:batchUpdate')));
+  assert.equal(google.file.appProperties.schemaVersion, String(SCHEMA_VERSION));
 });

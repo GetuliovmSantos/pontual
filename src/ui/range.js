@@ -34,7 +34,7 @@ export function rangePresets(today, month) {
 // Tudo o que a tela mostra. filter: nome de turma ou atividade ('' = todas).
 export function rangeReport({ records, params, conversion }, from, to, filter = '') {
   const inRange = records.filter((r) => r.date >= from && r.date <= to);
-  const labels = [...new Set(inRange.map(shiftLabel))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const labels = [...new Set(inRange.map((r) => shiftLabel(r)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const chosen = labels.includes(filter) ? filter : '';
   const shown = chosen ? inRange.filter((r) => shiftLabel(r) === chosen) : inRange;
   const totals = rangeTotals(shown, params, conversion, from, to);

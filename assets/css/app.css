@@ -399,6 +399,19 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .sheet-freq .sheet-table tr.sunday td.worked { background: #fff; color: #000; }
 .sheet-freq .sheet-table tbody tr td.ok { background: #c6efce; color: #006100; }
 .sheet-freq .sheet-table tbody tr td.sheet-actions { background: var(--surface); color: var(--text); }
+.record-title { font-weight: 600; }
+/* Relatório de horas em sala: as cores do modelo, iguais nos dois temas e na impressão. */
+.class-report { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.class-report h3 { margin: 0; font-size: 1.05rem; }
+.class-report .sheet-table { background: #deebf7; color: #000; }
+.class-report .sheet-table th, .class-report .sheet-table td { border-color: #000; }
+.class-report .sheet-table thead th, .class-report .sheet-table thead td { background: #5b9bd5; color: #000; font-weight: 700; text-align: center; }
+.class-report .sheet-table thead th { text-transform: uppercase; }
+.class-report .sheet-table thead tr.class-who th { text-align: right; }
+.class-report .sheet-table thead tr.class-cols th:not(:last-child) { text-align: left; }
+.class-report .sheet-table tbody td { height: 1.8em; }
+.class-report .sheet-table tfoot th, .class-report .sheet-table tfoot td { background: #fff; color: #c00000; font-weight: 700; text-align: right; }
+.class-report .sheet-table tfoot td.blank { border-color: transparent; border-right-color: #000; }
 .sheet-actions { white-space: nowrap; }
 .sheet-actions button { min-height: 2rem; padding: 0.15rem 0.6rem; }
 .sheet-edit td { padding: 0.75rem; }

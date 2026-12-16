@@ -5,7 +5,8 @@ import { announcer } from './announce.js';
 import { advanceOnComplete } from './autoadvance.js';
 import { classPicker } from './classpicker.js';
 import { el } from './dom.js';
-import { formatHours, paidText, typeLabel } from './format.js';
+import { formatHours, typeLabel } from './format.js';
+import { shiftBody, shiftHeading } from './shiftinfo.js';
 import { hrefFor } from './route.js';
 import { notice, validationNotice } from './notice.js';
 import { requestFocus } from './tabs.js';
@@ -121,10 +122,9 @@ function item(record, state, controller) {
       button('Excluir', go(`no-${record.id}`, () => controller.askRemove(record.id)), { id: `del-${record.id}`, disabled: busy, 'aria-label': `Excluir ${label}` }),
     ];
   return el('li', { class: 'record' },
-    el('strong', {}, label),
-    // O tipo (aula em sala ou outra atividade) só importa para quem tem atividades de aula.
-    el('div', {}, [record.activity, state.activities.some((a) => a.type === 'Sala') ? typeLabel(record.type) : null, paidText(record)].filter(Boolean).join(' · ')),
-    record.note && el('div', { class: 'soft' }, record.note),
+    el('strong', {}, shiftHeading({ ...record, when: `${formatTime(record.start)} a ${formatTime(record.end)}` })),
+    // O tipo (aula em sala ou outra atividade) só importa para quem tem atividades de aula e turno sem turma.
+    ...shiftBody(record, state.classes ?? [], state.activities.some((a) => a.type === 'Sala') ? typeLabel(record.type) : null),
     el('div', { class: 'actions' }, ...actions));
 }
 

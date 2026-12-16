@@ -4,6 +4,7 @@ import { classPicker } from './classpicker.js';
 import { SHIFTS, defaultTimes, formatDate, isValidDate, parseTime, shiftTimes } from '../validate.js';
 import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../period.js';
 import { el } from './dom.js';
+import { classLabels } from './format.js';
 import { formatHours } from './format.js';
 import { notice, validationNotice } from './notice.js';
 import { requestFocus } from './tabs.js';
@@ -144,6 +145,14 @@ function previewPanel(ctx) {
     totals.shifts === 0 ? el('p', { class: 'hint', id: 'pe-why' }, 'Não há turno para lançar: marque algum dia ou mude o período.') : null)];
 }
 
+// A turma do período pelo curso e unidade; sem cadastro, o que está anotado.
+function batchNote(classes, note) {
+  const cls = classes.find((c) => c.name === note);
+  if (!cls) return note;
+  const { unit, course } = classLabels(cls, classes);
+  return `${unit} · ${course}`;
+}
+
 function batchesPanel(ctx) {
   const { state, controller } = ctx.periods;
   const batches = periodBatches(ctx.records.state.records);
@@ -159,7 +168,7 @@ function batchesPanel(ctx) {
       : el('ul', { class: 'records' }, ...batches.map((batch) => el('li', { class: 'record' },
         el('strong', {}, `${batch.activity}: ${formatDate(batch.from)} a ${formatDate(batch.to)}`),
         el('div', {}, `${batch.count} turno${batch.count === 1 ? '' : 's'} · ${batch.slots.join(', ')}`),
-        batch.note ? el('div', { class: 'soft' }, batch.note) : null,
+        batch.note ? el('div', { class: 'soft' }, batchNote(ctx.records.state.classes, batch.note)) : null,
         state.confirmingBatch === batch.id
           ? el('div', { class: 'actions' },
             el('span', {}, `Excluir os ${batch.count} turnos deste período?`),

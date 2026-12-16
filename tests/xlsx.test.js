@@ -193,8 +193,8 @@ test('Excel do relatório de sala: título, instrutor, período, linhas e total 
   });
   const xml = sheetOf(unzip(classReportXlsx({ result, instructor: 'Pessoa Exemplo', whole: false, monthName: 'Outubro de 2026' })));
   assert.match(xml, /RELATÓRIO DE HORAS</);
-  assert.match(xml, /Instrutor: Pessoa Exemplo/);
-  assert.match(xml, /Período: 21\/10\/2026 a 15\/11\/2026/);
+  assert.match(xml, /INSTRUTOR:.*Pessoa Exemplo/s);
+  assert.match(xml, /PERÍODO:.*21\/10\/2026 a 15\/11\/2026/s);
   assert.match(xml, /Cibersistemas/);
   assert.match(xml, /SUM\(C5:C5\)/);
   const whole = sheetOf(unzip(classReportXlsx({ result, instructor: 'P', whole: true, monthName: 'Outubro de 2026' })));

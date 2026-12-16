@@ -26,12 +26,24 @@ export function paidText(record) {
   return `${formatHours(worked)}, conta como ${formatHours(record.paid)}`;
 }
 
+const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+
+// A turma cadastrada de uma aula em sala, ou undefined.
+export const classOf = (record, classes) => (record.type === 'Sala' ? classes.find((c) => same(c.name, record.note)) : undefined);
+
+// O ID só aparece quando há duas turmas do mesmo curso e unidade.
+export function classLabels(cls, classes) {
+  const twin = classes.some((c) => c !== cls && same(c.course, cls.course) && same(c.unit, cls.unit));
+  return { unit: cls.unit, course: [cls.course, twin ? cls.code : ''].filter(Boolean).join(' · ') };
+}
+
 // Como chamar um turno em pouco espaço: a turma ou local, se houver; senão a atividade.
 // A observação automática dos períodos ("Período 04/01 a 15/01") não é nome de turma.
-export const shiftLabel = (record) => (record.note && !/^Período \d/.test(record.note) ? record.note : record.activity);
+export const shiftLabel = (record, classes = []) => classOf(record, classes)?.unit
+  ?? (record.note && !/^Período \d/.test(record.note) ? record.note : record.activity);
 
 // Nomes dos turnos de um dia, sem repetir. A barra separa porque o próprio nome pode ter vírgula.
-export const dayLabels = (shifts) => [...new Set(shifts.map(shiftLabel))].join(' | ');
+export const dayLabels = (shifts, classes = []) => [...new Set(shifts.map((shift) => shiftLabel(shift, classes)))].join(' | ');
 
 // Formato curto para espaços apertados (células do calendário): "8h20", "6h", "45min".
 export function formatHoursShort(minutes) {

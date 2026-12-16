@@ -25,6 +25,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Ajustes mantém o que foi digitado depois de um erro; Excel e telas com textos longos.
 
 ### Alterado
+- Nas listas, o turno mostra a unidade curricular em destaque e o curso embaixo; o ID só aparece para desempatar.
+- Relatório de horas em sala no desenho do modelo em papel.
 - Folha de frequência no desenho do modelo em papel: cores, "Horas no Mês" só no topo (sem linha de total no rodapé), data por extenso e zeros visíveis.
 - Aula em sala: a turma é escolhida numa lista, com o botão "Cadastrar turma" (curso, UC e ID; o nome da turma sai deles); atividade extra não pede turma nem local.
 - Abrir ou recarregar o app começa sempre no Mês.

@@ -305,19 +305,25 @@ function sheetArticle(ctx, result) {
 
 // ---------- Relatório de horas em sala ----------
 
+// O modelo em papel tem linhas em branco até completar o quadro.
+const CLASS_ROWS = 12;
+
 function classArticle(ctx, result, config, period) {
-  const line = (label, value) => el('p', {}, el('strong', {}, `${label}: `), value);
+  const who = (label, value) => el('tr', { class: 'class-who' }, el('th', { scope: 'row' }, `${label}: `), el('td', { colspan: 2 }, value));
+  const rows = result.rows.length > 0 ? result.rows.map((row) => el('tr', { class: row.unassigned ? 'warn' : '' },
+    el('td', {}, row.course), el('td', {}, row.unit), el('td', { class: 'num' }, classHoursText(row.minutes))))
+    : [el('tr', {}, el('td', { colspan: 3 }, 'Nenhuma aula em sala neste período.'))];
+  const blanks = Array.from({ length: Math.max(0, CLASS_ROWS - rows.length) }, () => el('tr', { class: 'blank', 'aria-hidden': 'true' },
+    el('td', {}), el('td', {}), el('td', {})));
   return el('article', { class: 'sheet class-report', 'aria-label': 'Relatório de horas em sala' },
-    el('header', { class: 'sheet-head' }, el('div', {},
-      el('h3', {}, period.wholeMonth ? 'RELATÓRIO DE HORAS MENSAL' : 'RELATÓRIO DE HORAS'),
-      line('Instrutor', config.nome || '—'),
-      period.wholeMonth ? line('Mês/Ano de Referência', monthLabel(period.from.slice(0, 7)).replace(' de ', '/')) : line('Período', periodTitle(period)))),
     el('div', { class: 'scroll' }, el('table', { class: 'sheet-table' },
-      el('thead', {}, el('tr', {}, ...['Curso', 'Unidade curricular', 'Carga horária'].map((name) => el('th', { scope: 'col' }, name)))),
-      el('tbody', {}, ...(result.rows.length > 0 ? result.rows.map((row) => el('tr', { class: row.unassigned ? 'warn' : '' },
-        el('td', {}, row.course), el('td', {}, row.unit), el('td', { class: 'num' }, classHoursText(row.minutes))))
-        : [el('tr', {}, el('td', { colspan: 3 }, 'Nenhuma aula em sala neste período.'))])),
-      el('tfoot', {}, el('tr', {}, el('th', { scope: 'row', colspan: 2 }, 'TOTAL DE HORAS:'), el('td', { class: 'num' }, classHoursText(result.totalMinutes)))))));
+      el('thead', {},
+        el('tr', {}, el('th', { colspan: 3 }, el('h3', {}, period.wholeMonth ? 'RELATÓRIO DE HORAS MENSAL' : 'RELATÓRIO DE HORAS'))),
+        who('Instrutor', config.nome || '—'),
+        period.wholeMonth ? who('Mês/Ano de Referência', monthLabel(period.from.slice(0, 7)).replace(' de ', '/')) : who('Período', periodTitle(period)),
+        el('tr', { class: 'class-cols' }, ...['Curso', 'Unidade curricular', 'Carga horária'].map((name) => el('th', { scope: 'col' }, name)))),
+      el('tbody', {}, ...rows, ...blanks),
+      el('tfoot', {}, el('tr', {}, el('td', { class: 'blank' }), el('th', { scope: 'row' }, 'TOTAL DE HORAS:'), el('td', { class: 'num' }, classHoursText(result.totalMinutes)))))));
 }
 
 function classView(ctx) {

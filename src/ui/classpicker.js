@@ -1,5 +1,6 @@
 // Campo "Turma" das aulas em sala: lista das cadastradas e cadastro na hora. Usado em "Um dia" e "Vários dias".
 import { el } from './dom.js';
+import { classLabels } from './format.js';
 
 const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
@@ -7,7 +8,8 @@ const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').
 export function classPicker({ prefix, target, nameKey, classes, hidden, set }) {
   const current = String(target[nameKey] ?? '').trim();
   const known = classes.some((c) => same(c.name, current));
-  const options = [['', 'Sem turma'], ...classes.map((c) => [same(c.name, current) ? current : c.name, c.name])];
+  const label = (cls) => { const { unit, course } = classLabels(cls, classes); return `${course} · ${unit}`; };
+  const options = [['', 'Sem turma'], ...classes.map((c) => [same(c.name, current) ? current : c.name, label(c)])];
   // Turno antigo com nome fora do cadastro: continua na lista, para não se perder ao editar.
   if (current && !known) options.push([current, /^Período \d/.test(current) ? current : `${current} (sem cadastro)`]);
 
@@ -18,7 +20,7 @@ export function classPicker({ prefix, target, nameKey, classes, hidden, set }) {
     }));
 
   const select = el('select', { id: `${prefix}-turma`, onChange: (e) => set(nameKey, e.target.value) },
-    ...options.map(([value, label]) => el('option', { value, selected: value === current }, label)));
+    ...options.map(([value, text]) => el('option', { value, selected: value === current }, text)));
   const show = (adding) => {
     list.hidden = adding;
     fields.hidden = !adding;

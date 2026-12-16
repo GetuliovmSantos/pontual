@@ -26,7 +26,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Alterado
 - Folha de frequência no desenho do modelo em papel: cores, "Horas no Mês" só no topo (sem linha de total no rodapé), data por extenso e zeros visíveis.
-- Aula em sala: a turma é escolhida numa lista, com o botão "Cadastrar turma"; atividade extra não pede turma nem local.
+- Aula em sala: a turma é escolhida numa lista, com o botão "Cadastrar turma" (curso, UC e ID; o nome da turma sai deles); atividade extra não pede turma nem local.
 - Abrir ou recarregar o app começa sempre no Mês.
 - Vários dias: "Períodos lançados" mostra os horários e a turma de cada um.
 - Desativar uma atividade pede confirmação.

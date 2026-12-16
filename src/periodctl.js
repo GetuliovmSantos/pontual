@@ -1,6 +1,7 @@
 // Fluxo do lançamento por período: prévia, confirmação e exclusão. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
 import { periodBatches, planPeriod } from './period.js';
+import { classNameFor, findClass } from './settings.js';
 
 const FAILURE_TEXT = {
   confirm: 'Não foi possível confirmar o lançamento na planilha.',
@@ -24,13 +25,21 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
     return planPeriod({ form, overrides, records: source.records, activities: source.activities, batchId });
   }
 
+  const asksClass = (form) => Boolean(form.adding) && data().activities.find((a) => a.name === form.activity)?.type === 'Sala';
+  const complete = (form) => String(form.course ?? '').trim() !== '' && String(form.unit ?? '').trim() !== '';
+
+  // Com cadastro pedido, a turma dos turnos é a que sai do curso, da unidade e do ID.
+  function normalized(form) {
+    const copy = copyForm(form);
+    if (asksClass(copy) && complete(copy)) copy.label = findClass(data().classes ?? [], copy)?.name ?? classNameFor(copy);
+    return copy;
+  }
+
   // Turma nova pedida no formulário (só em aula em sala, e se ainda não estiver no cadastro).
   function newClass(form) {
-    const { activities, classes = [] } = data();
-    if (!form.adding || activities.find((a) => a.name === form.activity)?.type !== 'Sala') return null;
-    const [name, course, unit, code] = [form.label, form.course, form.unit, form.code].map((value) => String(value ?? '').trim());
-    if (name && classes.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) return null;
-    return { name, course, unit, code };
+    if (!asksClass(form) || findClass(data().classes ?? [], form)) return null;
+    const [course, unit, code] = [form.course, form.unit, form.code].map((value) => String(value ?? '').trim());
+    return { name: form.label, course, unit, code };
   }
 
   // Fora da conta não há planilha, e ler o id lança.
@@ -68,11 +77,10 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
     preview(form) {
       if (isBusy()) return;
       const batchId = freshBatchId();
-      const copy = copyForm(form);
+      const copy = normalized(form);
       const result = plan(copy, {}, batchId);
-      const cls = newClass(copy);
-      if (cls && !(cls.name && cls.course && cls.unit)) {
-        result.errors.push('Para cadastrar a turma, preencha o nome, o curso e a unidade curricular, ou toque em "Não cadastrar".');
+      if (asksClass(copy) && !complete(copy)) {
+        result.errors.push('Para cadastrar a turma, preencha o curso e a unidade curricular, ou toque em "Não cadastrar".');
       }
       if (result.errors.length > 0) {
         store.set({ preview: null, errors: result.errors, message: '', failure: null });
@@ -99,7 +107,7 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
     confirm(pendingGate, form) {
       const { preview } = store.get();
       if (!preview || isBusy()) return Promise.resolve();
-      if (form && JSON.stringify(copyForm(form)) !== JSON.stringify(preview.form)) {
+      if (form && JSON.stringify(normalized(form)) !== JSON.stringify(preview.form)) {
         controller.preview(form);
         if (store.get().preview) store.set({ message: 'O formulário mudou: confira a nova prévia.' });
         return Promise.resolve();

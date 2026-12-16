@@ -256,7 +256,7 @@ test('turma em Hoje: salva o turno e cadastra; se o cadastro falhar, repete só 
   };
   await records.open('x');
   fill();
-  records.change('note', 'T9');
+  records.change('note', '');
   assert.equal(records.isClass(), true);
   records.change('adding', { previous: '' });
   records.change('course', 'Curso');
@@ -264,13 +264,13 @@ test('turma em Hoje: salva o turno e cadastra; se o cadastro falhar, repete só 
   await records.save();
   assert.equal(saved.length, 1);
   assert.equal(store.get().failure, null);
-  assert.equal(store.get().classPending.name, 'T9');
+  assert.equal(store.get().classPending.name, 'Curso · UC');
   down = false;
   await records.retryClass();
   assert.equal(saves, 1, 'o turno não é regravado');
-  assert.deepEqual(rows, [['T9', 'Curso', 'UC', '']]);
+  assert.deepEqual(rows, [['Curso · UC', 'Curso', 'UC', '']]);
   assert.equal(store.get().classPending, null);
-  assert.equal(store.get().classes[0].name, 'T9');
+  assert.equal(store.get().classes[0].name, 'Curso · UC');
 });
 
 test('turma em Hoje: bloco pela metade pergunta antes e salva o turno sem cadastrar', async () => {

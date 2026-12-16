@@ -256,9 +256,9 @@ test('turma no período: exige curso e UC para cadastrar, e cadastra depois de l
   assert.match(store.get().errors[0], /curso/);
   periods.preview({ ...fields, course: 'Redes', unit: 'Cabos' });
   await periods.confirm();
-  assert.deepEqual(added, [{ name: 'T9', course: 'Redes', unit: 'Cabos', code: '' }]);
-  assert.equal(sheet.records[0].note, 'T9');
-  assert.match(store.get().message, /Turma "T9" cadastrada/);
+  assert.deepEqual(added, [{ name: 'Redes · Cabos', course: 'Redes', unit: 'Cabos', code: '' }]);
+  assert.equal(sheet.records[0].note, 'Redes · Cabos');
+  assert.match(store.get().message, /Turma "Redes · Cabos" cadastrada/);
   // Atividade extra: a turma que ficou no formulário não vai junto.
   sheet.records = [];
   periods.preview({ ...fields, activity: 'Reunião' });

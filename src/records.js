@@ -1,6 +1,6 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { saveClass } from './settings.js';
+import { classNameFor, findClass, saveClass } from './settings.js';
 import { confirmChecks, defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
@@ -297,6 +297,11 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         if (typeOf(stored, input.activity, data.activities) === 'Extra') input.note = !isNew && stored?.type === 'Extra' ? stored.note : '';
         // Já está gravado assim (a resposta se perdeu): é a mesma gravação, sem gravar de novo.
         const same = Boolean(stored) && sameContent(stored, input);
+        // Cadastro pedido no formulário: o nome da turma sai do curso, da unidade e do ID.
+        const adding = typeOf(stored, input.activity, data.activities) === 'Sala' && Boolean(input.adding);
+        const completeClass = adding && String(input.course ?? '').trim() !== '' && String(input.unit ?? '').trim() !== '';
+        const already = completeClass ? findClass(data.classes ?? [], input) : null;
+        if (completeClass) input.note = already?.name ?? classNameFor(input);
         // Turno novo com o ID de um já gravado e outro conteúdo: é outro turno e não pode escrever por cima.
         if (isNew && stored && !same) {
           input.id = draft.id = newId();
@@ -313,12 +318,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         }
         // Parece erro? Pergunta uma vez; o segundo toque em Salvar, com o mesmo conteúdo, grava.
         const checks = confirmChecks(input, data.records, today());
-        const adding = record.type === 'Sala' && Boolean(input.adding);
-        const isNewClass = adding && record.note !== '' && !registered(data.classes ?? [], record.note);
-        const completeClass = isNewClass && String(input.course ?? '').trim() !== '' && String(input.unit ?? '').trim() !== '';
-        if (adding && (record.note === '' || (isNewClass && !completeClass))) {
-          checks.push('Falta o nome, o curso ou a unidade curricular: o turno será salvo, mas a turma não será cadastrada.');
-        }
+        const isNewClass = completeClass && !already && !registered(data.classes ?? [], record.note);
+        if (adding && !completeClass) checks.push('Falta o curso ou a unidade curricular: o turno será salvo, mas a turma não será cadastrada.');
         const signature = signatureOf(input);
         if (checks.length > 0 && asked !== signature && !same) {
           asked = signature;
@@ -341,10 +342,10 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         const oldNote = String(before?.note ?? '').trim();
         const others = oldNote && !isPeriodRef(oldNote) && !sameNote(saved.note, oldNote) && !registered(data.classes ?? [], oldNote)
           ? records.filter((r) => sameNote(r.note, oldNote)).length : 0;
-        const classPatch = completeClass
+        const classPatch = isNewClass
           ? await live(registerClass(id, { name: saved.note, course: input.course, unit: input.unit, code: input.code ?? '' }))
           : { classPending: null };
-        const classDone = completeClass && !classPatch.classPending ? ` Turma "${saved.note}" cadastrada.` : '';
+        const classDone = isNewClass && !classPatch.classPending ? ` Turma "${saved.note}" cadastrada.` : '';
         resetForm(saved.date, {
           ...classPatch,
           renameAsk: others > 0 ? { from: oldNote, to: saved.note, count: others } : null,

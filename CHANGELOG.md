@@ -7,6 +7,22 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Mudanças de regra (mutirão de testes)
+- Folha "Como fui orientado": a hora extra conta pelo horário real trabalhado, e não pelo horário que aparece na folha.
+  Os períodos sugeridos não se sobrepõem, e o ajuste de um dia deixa de valer quando os turnos dele mudam.
+- Um turno alterado ou excluído em outro aparelho não é mais sobrescrito: o app avisa. IDs repetidos ou um título de
+  coluna diferente na aba Lançamentos param a operação, com a indicação do que conferir.
+
+### Corrigido (mutirão de testes)
+- Salvar depois de uma falha de conexão não sobrescreve o turno anterior nem cria repetidos; lançar um período insere
+  linhas novas, sem escrever por cima das que já existem.
+- Sair e entrar em outra conta com um pedido pendente não leva mais dados de uma para a outra.
+- Linhas digitadas à mão na planilha que o app não entende não travam a abertura nem são adivinhadas: aparecem nas
+  Conferências.
+- Reparar planilha, migração interrompida e abas criadas pela própria pessoa.
+- Vários dias: prévia antiga não é gravada, e o toque duplo não exclui um período.
+- Ajustes mantém o que foi digitado depois de um erro; Excel e telas com textos longos.
+
 ### Alterado
 - Vários dias: sugere as turmas cadastradas, e "Períodos lançados" mostra os horários e a turma de cada um.
 - Desativar uma atividade pede confirmação.

@@ -116,6 +116,8 @@ export function createDrive({ request, storage, now = () => new Date() }) {
   }
 
   const preference = (file) => Number(file.appProperties?.preferred ?? 0);
+  // A escolha nova vence as anteriores, mesmo as gravadas por um aparelho com o relógio adiantado.
+  const nextPreference = (files) => String(Math.max(now().getTime(), ...files.map((f) => preference(f) + 1)));
 
   // Qual usar entre as planilhas do Pontual: a escolhida por último ("preferred", vale em todos os aparelhos);
   // sem escolha, a do atalho deste navegador; senão, a mais antiga já completa.
@@ -251,15 +253,16 @@ export function createDrive({ request, storage, now = () => new Date() }) {
     async create(presetId, { forceNew = false } = {}) {
       presetRows(presetId); // valida o perfil antes de criar qualquer arquivo
       // Procura antes para não duplicar (outro aparelho ou tentativa anterior que parou no meio).
+      const existing = forceNew ? await list(APP_ID) : [];
       let file = forceNew
-        ? (await list(APP_ID)).find((f) => !f.appProperties?.schemaVersion) ?? null
+        ? existing.find((f) => !f.appProperties?.schemaVersion) ?? null
         : await search();
       if (!forceNew && file?.appProperties.schemaVersion) return openFile(file);
       file ??= await request(`${DRIVE}?fields=${FIELDS}`, {
         method: 'POST',
         body: { name: SPREADSHEET_TITLE, mimeType: SPREADSHEET_MIME, appProperties: { app: APP_ID } },
       });
-      return describe(await initialize(file.id, presetId, forceNew ? { preferred: String(now().getTime()) } : {}));
+      return describe(await initialize(file.id, presetId, forceNew ? { preferred: nextPreference(existing) } : {}));
     },
 
     // Tira a planilha de uso sem apagá-la: renomeia, remarca e, se pedido, move para a lixeira.
@@ -286,10 +289,8 @@ export function createDrive({ request, storage, now = () => new Date() }) {
 
     // Passa a usar esta planilha neste e nos outros aparelhos (a escolha fica na própria planilha).
     async use(id) {
-      await request(fileUrl(id), {
-        method: 'PATCH',
-        body: { appProperties: { preferred: String(now().getTime()) } },
-      });
+      const preferred = nextPreference(await list(APP_ID));
+      await request(fileUrl(id), { method: 'PATCH', body: { appProperties: { preferred } } });
       remember(id);
     },
 

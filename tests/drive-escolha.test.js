@@ -113,3 +113,17 @@ test('reparo de aba com dados e sem cabeçalho devolve só o cabeçalho', async 
   await drive.repair('x', 'senai');
   assert.equal(written(calls).find((d) => d.range === "'Parâmetros'!A1").values.length, 1);
 });
+
+test('"Usar esta" vence a escolha gravada por um aparelho com o relógio adiantado', async () => {
+  const ahead = Date.parse('2026-12-03T14:00:00Z');
+  const { drive, calls } = setup({ files: [file('a', { preferred: String(ahead) }), file('b')] });
+  await drive.use('b');
+  assert.equal(calls.find((c) => c.method === 'PATCH').body.appProperties.preferred, String(ahead + 1));
+});
+
+test('começar de novo também vence a escolha de um relógio adiantado', async () => {
+  const ahead = Date.parse('2026-12-03T14:00:00Z');
+  const { drive, calls } = setup({ files: [file('a', { preferred: String(ahead) })] });
+  await drive.create('generic', { forceNew: true });
+  assert.equal(calls.find((c) => c.method === 'PATCH').body.appProperties.preferred, String(ahead + 1));
+});

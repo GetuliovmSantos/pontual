@@ -135,7 +135,8 @@ export function createSheets({ request }) {
         || (!numeric(real) && 'minutos reais não é número') || (!numeric(paid) && 'minutos pagos não é número'));
       const filled = (rows) => rows.filter((row) => text(row[0]) !== '');
       const report = Object.fromEntries(filled(reportRows).map(([key, value]) => [text(key), text(value)]));
-      const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4].map((i) => text(row[i])));
+      const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4]
+        .map((i) => (i > 0 && typeof row[i] === 'number' ? row[i] : text(row[i]))));
       const classes = filled(classRows).map(([name, course, unit, code]) => ({ name: text(name), course: text(course), unit: text(unit), code: text(code) }));
       return { records, activities, problems, configProblems, params, conversion, report, timesheet, classes };
     },

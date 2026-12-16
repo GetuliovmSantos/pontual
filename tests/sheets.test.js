@@ -47,6 +47,18 @@ test('load separa linhas ilegíveis e ignora linhas vazias', async () => {
   assert.deepEqual(data.conversion, [[36526, 320, 360]]);
 });
 
+test('horário digitado à mão na aba Folha continua sendo número', async () => {
+  const { sheets } = setup([], [{}, {}, {}, {}, {}, { values: [[' 2026-12-14 ', 8 / 24, 12 / 24]] }]);
+  const { timesheet } = await sheets.load('x');
+  assert.deepEqual(timesheet, [['2026-12-14', 8 / 24, 12 / 24, '', '']]);
+  const { buildTimesheet } = await import('../src/timesheet.js');
+  const sheet = buildTimesheet({
+    records: [{ ...record, date: '2026-12-14', start: 480, end: 720 }], params: [], conversion: [], month: '2026-12',
+    report: { modo: 'orientado' }, rows: timesheet,
+  });
+  assert.equal(sheet.days.find((day) => day.date === '2026-12-14').minutes, 240);
+});
+
 test('coluna inserida em Lançamentos: não lê e diz qual coluna mudou', async () => {
   const header = ['ID', 'Data', 'Turno', 'Atividade', 'Tipo', 'Entrada', 'Saída', 'Observação', 'Atualizado em'];
   const load = (row) => setup([], [...Array(7).fill({}), { values: [row] }]).sheets.load('x');

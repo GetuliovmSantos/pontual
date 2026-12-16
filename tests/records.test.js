@@ -286,6 +286,8 @@ test('turma em Hoje: bloco pela metade pergunta antes e salva o turno sem cadast
   sheets.updateConfig = async () => { throw new Error('não devia gravar'); };
   await records.open('x');
   fill();
+  records.change('note', 'T'.repeat(81));
+  assert.equal(records.needsClass(), false, 'nome que o cadastro não aceita não é oferecido');
   records.change('note', 'T9');
   records.change('course', 'Curso');
   await records.save();

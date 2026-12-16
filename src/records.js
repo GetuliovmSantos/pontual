@@ -1,6 +1,6 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
-import { renameClass, renamesClass, saveClass } from './settings.js';
+import { MAX_CLASS_TEXT, renameClass, renamesClass, saveClass } from './settings.js';
 import { confirmChecks, defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
@@ -15,7 +15,8 @@ const FAILURE_TEXT = {
 const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const isPeriodRef = (note) => /^Período \d/.test(note);
 // Aula em sala com turma que ainda não está no cadastro: é quando Hoje oferece cadastrar.
-const unregistered = (classes, type, note) => type === 'Sala' && note !== '' && !isPeriodRef(note)
+// Nome maior do que o cadastro aceita não é oferecido: não haveria como gravar.
+const unregistered = (classes, type, note) => type === 'Sala' && note !== '' && note.length <= MAX_CLASS_TEXT && !isPeriodRef(note)
   && !classes.some((c) => sameNote(c.name, note));
 
 // Turmas ou locais já anotados, do mais recente para o mais antigo, sem repetir. A referência automática de período
@@ -329,10 +330,11 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (isBusy() || !renameAsk) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
       return perform('saving', { name: 'renameNotes' }, gate, async () => {
-        const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
+        // Cadastro primeiro: repetir não o altera de novo, e a contagem dos turnos sai certa.
         if (renamesClass(store.get().classes.map((c) => c.name), renameAsk)) {
           await sheets.updateConfig(spreadsheetId, 'classes', (rows) => renameClass(rows, renameAsk));
         }
+        const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
         const data = await sheets.load(spreadsheetId);
         store.set({ ...data, renameAsk: null, message: `Nome trocado em ${changed} turno${changed === 1 ? '' : 's'}.`, status: 'idle' });
       });

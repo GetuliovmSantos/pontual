@@ -209,3 +209,8 @@ test('folha orientada: a hora extra vai como número, do horário real, sem fór
   assert.match(xml, /<c r="G6" s="4"><v>1<\/v><\/c>/);
   assert.match(xml, /<c r="G7" s="4"><v>0<\/v><\/c>/);
 });
+
+test('XML: U+FFFE e U+FFFF saem, e o texto da célula respeita o limite do Excel', () => {
+  assert.equal(escapeXml('a\uFFFFb\uFFFEc'), 'abc');
+  assert.equal(cell('A1', 2, 'x'.repeat(40000)).match(/x+/g).at(-1).length, 32767);
+});

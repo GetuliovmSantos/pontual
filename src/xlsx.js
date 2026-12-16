@@ -95,10 +95,10 @@ export function zip(files, now = new Date()) {
 
 // ---------- XML ----------
 
-// Caracteres de controle não são aceitos em XML 1.0 (menos tabulação e quebras de linha).
+// Caracteres de controle (menos tabulação e quebras de linha), U+FFFE e U+FFFF não são aceitos em XML 1.0.
 export const escapeXml = (value) => String(value)
   // eslint-disable-next-line no-control-regex
-  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
   .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export const columnName = (index) => String.fromCharCode(65 + index); // 0 = A (as planilhas do app têm poucas colunas)
@@ -110,7 +110,7 @@ export function cell(ref, style, value) {
   if (typeof value === 'object' && 'formula' in value) {
     return `<c r="${ref}" s="${style}"><f>${escapeXml(value.formula)}</f><v>${value.value ?? 0}</v></c>`;
   }
-  return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`;
+  return `<c r="${ref}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(String(value).slice(0, 32767))}</t></is></c>`;
 }
 
 // ---------- Imagem: tipo e tamanho (PNG e JPEG) ----------

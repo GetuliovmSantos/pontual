@@ -247,7 +247,7 @@ test('"Trocar nos outros turnos" também leva o nome novo ao cadastro da turma',
   sheets.updateConfig = async (id, key, transform) => { tabs[key] = transform(tabs[key]); };
   await records.open('x');
   await records.load();
-  store.set({ classes: tabs.classes, renameAsk: { from: 'T1', to: 'T1-A', count: 1 } });
+  store.set({ classes: [{ name: 'T1', course: 'C', unit: 'U', code: '' }], renameAsk: { from: 'T1', to: 'T1-A', count: 1 } });
   await records.renameNotes();
   assert.deepEqual(tabs.classes, [['T1-A', 'C', 'U', '']]);
 });

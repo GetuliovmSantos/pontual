@@ -277,7 +277,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const gate = pendingGate ?? auth.ensureFresh();
       return perform('saving', { name: 'renameNotes' }, gate, async () => {
         const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
-        if (renamesClass(store.get().classes, renameAsk)) {
+        if (renamesClass(store.get().classes.map((c) => c.name), renameAsk)) {
           await sheets.updateConfig(spreadsheetId, 'classes', (rows) => renameClass(rows, renameAsk));
         }
         const data = await sheets.load(spreadsheetId);

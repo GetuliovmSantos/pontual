@@ -125,8 +125,8 @@ test('conversão: nova vigência soma linhas; mesma data substitui só aquele co
 test('turma: nome, curso e unidade obrigatórios; nome sem repetir; ID opcional', async () => {
   const { saveClass, validateClass, removeClass, countNote, renameClass, renamesClass } = await import('../src/settings.js');
   const two = [['A', 'C', 'U', ''], ['B', 'C', 'U', '']];
-  assert.equal(renamesClass(two, { from: 'a', to: 'N' }), true);
-  assert.equal(renamesClass(two, { from: 'A', to: 'b' }), false);
+  assert.equal(renamesClass(['A', 'B'], { from: 'a', to: 'N' }), true);
+  assert.equal(renamesClass(['A', 'B'], { from: 'A', to: 'b' }), false);
   assert.deepEqual(renameClass(two, { from: 'A', to: 'N' }), [['N', 'C', 'U', ''], ['B', 'C', 'U', '']]);
   assert.deepEqual(renameClass(two, { from: 'A', to: 'B' }), two);
   const rows = [['Cibersistemas T1', 'Cibersistemas', 'Manutenção', '']];

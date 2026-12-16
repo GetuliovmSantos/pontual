@@ -214,3 +214,9 @@ test('XML: U+FFFE e U+FFFF saem, e o texto da célula respeita o limite do Excel
   assert.equal(escapeXml('a\uFFFFb\uFFFEc'), 'abc');
   assert.equal(cell('A1', 2, 'x'.repeat(40000)).match(/x+/g).at(-1).length, 32767);
 });
+
+test('imagem JPEG com nome .png: o tipo vem dos bytes', () => {
+  const image = dataUrlToBytes(toDataUrl(jpeg(100, 40)).replace('image/jpeg', 'image/png'));
+  assert.equal(image.type, 'jpeg');
+  assert.deepEqual(imageSize(image), { width: 100, height: 40 });
+});

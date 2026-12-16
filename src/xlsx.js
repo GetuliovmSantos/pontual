@@ -120,7 +120,8 @@ export function dataUrlToBytes(dataUrl) {
   if (!match) return null;
   const binary = atob(match[2]);
   const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return { type: match[1], bytes };
+  // O tipo vem dos bytes: o nome do arquivo (e a data URL) pode mentir, e o Excel não mostra a imagem.
+  return { type: bytes[0] === 0xff ? 'jpeg' : 'png', bytes };
 }
 
 export function imageSize({ type, bytes }) {

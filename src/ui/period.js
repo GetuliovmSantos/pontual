@@ -54,7 +54,7 @@ function form(ctx, draft) {
       field('pe-label', 'Turma ou local (opcional)', el('input', {
         id: 'pe-label', type: 'text', value: draft.label ?? '', maxlength: 500, list: 'pe-notes', autocomplete: 'off', onInput: (e) => { draft.label = e.target.value; },
       }), 'Aparece em cada turno criado, no Mês. Se deixar em branco, vai a referência do período.'),
-      el('datalist', { id: 'pe-notes' }, ...recentNotes(ctx.records.state.records).map((note) => el('option', { value: note }))),
+      el('datalist', { id: 'pe-notes' }, ...[...new Set([...ctx.records.state.classes.map((c) => c.name), ...recentNotes(ctx.records.state.records)])].map((note) => el('option', { value: note }))),
       el('div', { class: 'cols two' },
         field('pe-from', 'De', el('input', { id: 'pe-from', type: 'date', ...mark(!isValidDate(draft.from)), value: draft.from, onInput: (e) => { draft.from = e.target.value; } })),
         field('pe-to', 'Até', el('input', { id: 'pe-to', type: 'date', ...mark(!isValidDate(draft.to) || draft.to < draft.from), value: draft.to, onInput: (e) => { draft.to = e.target.value; } }))),
@@ -122,7 +122,7 @@ function previewPanel(ctx) {
     el('h3', {}, 'Prévia do período'),
     el('p', { 'data-announce': true },
       `Serão criados ${totals.shifts} turnos, somando ${formatHours(totals.paidMinutes)}.${totals.valeDays > 0 ? ` Em ${totals.valeDays} desses dias você terá vale.` : ''}`),
-    plan.conflicts > 0 ? notice('warning', `${plan.conflicts} horários já têm turno e serão ignorados.`) : null,
+    plan.conflicts > 0 ? notice('warning', plan.conflicts === 1 ? '1 horário já tem turno e será ignorado.' : `${plan.conflicts} horários já têm turno e serão ignorados.`) : null,
     ...plan.warnings.map((text) => notice('warning', text)),
     el('p', { class: 'hint' }, 'Feriados nacionais já vêm desmarcados. Feriados do estado e do município não são conhecidos: desmarque os dias sem aula.'),
     el('ul', { class: 'preview-list' }, ...plan.days.map((day) => dayItem(day, ctx))),
@@ -152,7 +152,8 @@ function batchesPanel(ctx) {
       ? el('p', { class: 'soft' }, 'Nenhum período lançado ainda.')
       : el('ul', { class: 'records' }, ...batches.map((batch) => el('li', { class: 'record' },
         el('strong', {}, `${batch.activity}: ${formatDate(batch.from)} a ${formatDate(batch.to)}`),
-        el('div', {}, `${batch.count} turnos`),
+        el('div', {}, `${batch.count} turno${batch.count === 1 ? '' : 's'} · ${batch.slots.join(', ')}`),
+        batch.note ? el('div', { class: 'soft' }, batch.note) : null,
         state.confirmingBatch === batch.id
           ? el('div', { class: 'actions' },
             el('span', {}, `Excluir os ${batch.count} turnos deste período?`),

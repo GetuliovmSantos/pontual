@@ -33,7 +33,7 @@ const settingsStore = createStore({ status: 'idle', errors: [], message: '', fai
 const periodStore = createStore({ status: 'idle', preview: null, errors: [], message: '', failure: null, confirmingBatch: null });
 const uiStore = createStore({
   restartOpen: false, restartPreset: 'generic', restartTrash: false, restartAck: false, conversionDraft: null, conversionDate: null,
-  periodDraft: null, monthDay: null, listDay: null, gridDay: null, rangeFrom: null, rangeTo: null, rangeFilter: '', summaryOpen: false, advancedOpen: false, openParams: {}, openReport: {}, reportDraft: null, classDraft: null, classAsk: null, reportKind: 'folha', sheetFrom: null, sheetTo: null, sheetEdit: null, shiftDraft: null, logoError: null, signOutForget: false, revokeOpen: false, revokeAck: false,
+  periodDraft: null, monthDay: null, listDay: null, gridDay: null, rangeFrom: null, rangeTo: null, rangeFilter: '', summaryOpen: false, advancedOpen: false, openParams: {}, openReport: {}, reportDraft: null, classDraft: null, classAsk: null, classRemove: null, activityOff: null, reportKind: 'folha', sheetFrom: null, sheetTo: null, sheetEdit: null, shiftDraft: null, logoError: null, signOutForget: false, revokeOpen: false, revokeAck: false,
 });
 // Cópia do estado inicial da tela, para zerar ao sair.
 const freshUi = { ...uiStore.get() };
@@ -102,6 +102,12 @@ routeStore.subscribe(() => window.scrollTo(0, 0));
 recordsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 settingsStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
 periodStore.subscribe(() => { if (store.get().screen === 'ready') draw(); });
+// Fechar ou recarregar com um turno digitado e não salvo: o navegador pergunta antes.
+window.addEventListener('beforeunload', (event) => {
+  if (!records.controller?.hasUnsaved()) return;
+  event.preventDefault();
+  event.returnValue = '';
+});
 window.addEventListener('hashchange', () => {
   Object.assign(settingsStore.get(), { message: '', errors: [] });
   Object.assign(periodStore.get(), { message: '' });

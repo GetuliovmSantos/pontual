@@ -295,3 +295,17 @@ test('turma em Hoje: bloco pela metade pergunta antes e salva o turno sem cadast
   assert.equal(saved.length, 1);
   assert.equal(store.get().classPending, null);
 });
+
+test('turno digitado e não salvo é reconhecido; depois de salvar, não', async () => {
+  const { records, saved, fill } = setup();
+  await records.open('x');
+  assert.equal(records.hasUnsaved(), false);
+  fill();
+  assert.equal(records.hasUnsaved(), true);
+  await records.save();
+  assert.equal(records.hasUnsaved(), false);
+  records.edit(saved[0].id);
+  assert.equal(records.hasUnsaved(), false, 'abrir para editar sem mudar nada não é pendência');
+  records.change('end', '18:00');
+  assert.equal(records.hasUnsaved(), true);
+});

@@ -153,10 +153,22 @@ function activitiesTab(ctx) {
       ...activities.map((activity) => el('li', { class: 'record' },
         el('strong', {}, activity.name),
         el('div', {}, `${typeLabel(activity.type)} · ${activity.active ? 'ativa' : 'inativa'}`),
-        el('div', { class: 'actions' },
-          button(activity.active ? 'Desativar' : 'Ativar',
-            () => controller.setActivityActive({ name: activity.name, active: !activity.active }),
-            { id: `act-${activity.name}`, disabled: busy, 'aria-label': `${activity.active ? 'Desativar' : 'Ativar'} ${activity.name}` }))))),
+        el('div', { class: 'actions' }, ...(ctx.ui.state.activityOff === activity.name
+          ? [
+            el('span', { id: `ask-${activity.name}` }, `Desativar "${activity.name}"? Ela sai da lista de Hoje; os turnos lançados não mudam.`),
+            button('Sim, desativar', () => {
+              requestFocus(`act-${activity.name}`);
+              ctx.ui.quiet({ activityOff: null });
+              controller.setActivityActive({ name: activity.name, active: false });
+            }, { id: `off-yes-${activity.name}`, disabled: busy, class: 'btn-danger' }),
+            button('Não', () => { requestFocus(`act-${activity.name}`); ctx.ui.set({ activityOff: null }); },
+              { id: `off-no-${activity.name}`, 'aria-describedby': `ask-${activity.name}` }),
+          ]
+          : [button(activity.active ? 'Desativar' : 'Ativar', () => {
+            if (!activity.active) return controller.setActivityActive({ name: activity.name, active: true });
+            requestFocus(`off-no-${activity.name}`);
+            return ctx.ui.set({ activityOff: activity.name });
+          }, { id: `act-${activity.name}`, disabled: busy, 'aria-label': `${activity.active ? 'Desativar' : 'Ativar'} ${activity.name}` })]))))),
     el('form', {
       novalidate: true,
       onSubmit: (event) => {
@@ -452,6 +464,7 @@ function accountTab(ctx) {
       el('p', {}, 'O Pontual esquece o acesso à sua conta nesta aba. Suas horas continuam na planilha do seu Google Drive.'),
       check('so-forget', forget, 'Computador compartilhado: esquecer também a planilha, o tema e o logo da folha neste navegador.',
         (value) => ui.set({ signOutForget: value })),
+      ctx.records.controller.hasUnsaved() ? notice('warning', 'Há um turno digitado em Hoje que não foi salvo. Ao sair, ele é descartado.') : null,
       button('Sair', () => {
         if (forget) {
           ctx.theme.forget();

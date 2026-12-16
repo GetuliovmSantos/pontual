@@ -145,6 +145,15 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return previous;
     },
 
+    // Há algo digitado no formulário que ainda não foi para a planilha? (Aviso antes de fechar ou sair.)
+    hasUnsaved() {
+      if (!draft) return false;
+      const saved = store.get().records.find((record) => record.id === draft.id);
+      if (!saved) return Boolean(draft.start || draft.end || draft.note);
+      return draft.date !== saved.date || draft.shift !== saved.shift || draft.activity !== saved.activity
+        || draft.start !== formatTime(saved.start) || draft.end !== formatTime(saved.end) || draft.note !== saved.note;
+    },
+
     // A pergunta de confirmação pendente, se ainda vale para o que está no formulário.
     confirmFor() {
       const { confirm } = store.get();

@@ -133,8 +133,10 @@ export function addActivity(rows, { name, type }) {
 }
 
 export function setActivityActive(rows, name, active) {
-  if (!rows.some((r) => r[0] === name)) throw new SettingsError('A atividade não está mais na planilha.');
-  return rows.map((row) => (row[0] === name ? [row[0], row[1], active ? 'Sim' : 'Não'] : [...row]));
+  // Nome digitado na planilha pode vir como número.
+  const same = (row) => String(row[0]) === name;
+  if (!rows.some(same)) throw new SettingsError('A atividade não está mais na planilha.');
+  return rows.map((row) => (same(row) ? [row[0], row[1], active ? 'Sim' : 'Não'] : [...row]));
 }
 
 // Turmas: linhas [nome, curso, unidade curricular, ID da turma]. O nome é o texto de "Turma ou local" dos turnos.

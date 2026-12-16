@@ -65,11 +65,16 @@ export const slotsToCells = (slots) => [0, 1].flatMap((i) => (slots[i] ? [format
 
 // Horários reais: um par por turno, como foi lançado (há no máximo um turno por Manhã, Tarde e Noite).
 // Como fui orientado: o modelo da gestão tem dois pares, então com três turnos os primeiros são juntados e cada par
-// dura as horas pagas.
+// dura as horas pagas, sem começar antes do fim do anterior (período sobreposto invalida a folha).
 function suggestSlots(shifts, mode) {
   if (mode !== 'orientado') return shifts.map((shift) => ({ start: shift.start, end: shift.end }));
   const groups = shifts.length <= 2 ? shifts.map((shift) => [shift]) : [shifts.slice(0, -1), [shifts.at(-1)]];
-  return groups.map((group) => ({ start: group[0].start, end: group[0].start + group.reduce((total, shift) => total + shift.paid, 0) }));
+  let previousEnd = 0;
+  return groups.map((group) => {
+    const start = Math.max(group[0].start, previousEnd);
+    previousEnd = start + group.reduce((total, shift) => total + shift.paid, 0);
+    return { start, end: previousEnd };
+  });
 }
 
 const valid = (slot) => slot.start !== null && slot.end !== null && slot.end > slot.start;

@@ -44,8 +44,8 @@ Em **Mês > Relatórios**:
 4. Escolha o **logo** (PNG ou JPG, até 400 KB), se quiser.
 5. Use **Imprimir ou salvar em PDF** ou **Baixar Excel (.xlsx)**. Os dois são gerados no seu aparelho.
 
-A hora extra conta nos dias com 9 h ou mais trabalhadas (horário real), e é o que passa de 8 h. O modelo tem duas entradas e saídas por dia: com três
-turnos, "Horários reais" abre uma terceira coluna, e "Como fui orientado" junta os dois primeiros.
+A hora extra conta nos dias com 9 h ou mais trabalhadas (horário real), e é o que passa de 8 h. O modelo tem duas entradas e
+saídas por dia: com três turnos, "Horários reais" abre uma terceira coluna, e "Como fui orientado" junta os dois primeiros.
 
 O logo não vem com o app porque o código é público e o logo pertence à instituição. A imagem fica só no navegador em que
 foi escolhida.

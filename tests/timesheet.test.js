@@ -233,3 +233,10 @@ test('como fui orientado: a hora extra segue o horário real, não as horas paga
   assert.equal(day(result, '2026-11-04').minutes, 600);
   assert.deepEqual([day(result, '2026-11-04').extraMinutes, result.extraMinutes], [0, 0]);
 });
+
+test('como fui orientado: o período sugerido não começa antes do fim do anterior', () => {
+  const records = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-04', 'Tarde', 'Sala', '13:00', '17:00')];
+  const d = day(sheet(records, { report: { modo: 'orientado' } }), '2026-11-04');
+  assert.deepEqual(hhmm(d.slots), [[430, 790], [790, 1030]]);
+  assert.deepEqual(d.warnings, []);
+});

@@ -461,3 +461,14 @@ test('pedido pendente, Sair e entrar com outra conta: nada é gravado nem mostra
     assert.deepEqual([store.get().message, store.get().undo, store.get().failure], ['', null, null]);
   }
 });
+
+test('"+ Lançar neste dia" no mesmo dia durante a edição volta a ser um turno novo', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  records.setDate('2026-10-01');
+  assert.equal(store.get().editingId, null);
+  assert.notEqual(records.getDraft().id, saved[0].id);
+});

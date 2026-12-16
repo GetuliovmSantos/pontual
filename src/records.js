@@ -245,8 +245,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     },
 
     setDate(date) {
-      if (isBusy() || !isValidDate(date) || date === store.get().date) return;
+      if (isBusy() || !isValidDate(date)) return;
       if (store.get().editingId) return resetForm(date, { warnings: [], message: '' });
+      if (date === store.get().date) return;
       draft.date = date;
       store.set({ date, confirmingId: null, errors: [], warnings: [], message: '' });
     },

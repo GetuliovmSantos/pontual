@@ -266,11 +266,9 @@ function classesTab(ctx) {
       novalidate: true,
       onSubmit: (event) => {
         event.preventDefault();
-        // Sem mudar curso, unidade ou ID, a turma mantém o nome (as antigas foram digitadas à mão).
-        const previous = classes.find((c) => c.name === draft.original);
-        const kept = previous && findClass([previous], draft);
+        // Salvar uma turma antiga, de nome digitado à mão, passa a usar o nome montado.
         const linked = draft.from ? findClass(classes, draft) : null;
-        const input = { ...draft, name: kept?.name ?? linked?.name ?? classNameFor(draft) };
+        const input = { ...draft, name: linked?.name ?? classNameFor(draft) };
         // Cadastrar um nome solto é para ligar os turnos dele à turma: não há o que perguntar.
         if (input.from) { finish(controller.saveClass({ ...input, renameRecords: true })); return; }
         const renamed = input.original !== null && input.original.trim() !== input.name;

@@ -107,7 +107,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       draft = null;
       seenDay = today();
       store.set({
-        status: 'loading', records: [], activities: [], problems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
+        status: 'loading', records: [], activities: [], problems: [], configProblems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, confirm: null, undo: null, renameAsk: null, classPending: null,
       });
       return controller.load();
@@ -119,7 +119,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       draft = null;
       seenDay = null;
       store.set({
-        status: 'idle', records: [], activities: [], problems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], loaded: false,
+        status: 'idle', records: [], activities: [], problems: [], configProblems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, classPending: null,
       });
     },

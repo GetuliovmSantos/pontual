@@ -1,5 +1,6 @@
 // Leitura e gravação de registros na planilha.
 import { SHEET_NAMES } from './config.js';
+import { PRESETS } from './presets.js';
 import { SHEETS } from './schema.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
@@ -44,6 +45,7 @@ export const recordToRow = (r) => [
 const plain = (value) => String(value ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const TYPES = { sala: 'Sala', extra: 'Extra' };
 const normalizeType = (value) => TYPES[plain(value)] ?? String(value ?? '');
+const PARAM_KEYS = Object.fromEntries(Object.keys(PRESETS.generic.params).map((key) => [plain(key), key]));
 
 // Devolve null para linha que o app não consegue interpretar (editada à mão, por exemplo).
 export function rowToRecord([id, date, shift, activity, type, start, end, note, updatedAt]) {
@@ -111,17 +113,27 @@ export function createSheets({ request }) {
       const activities = activityRows
         .filter(([name]) => name)
         .map(([name, type, active]) => ({ name: String(name), type: normalizeType(type), active: plain(active) !== 'nao' }));
-      // Linhas de parâmetros com vigência ou números ilegíveis são ignoradas.
       const numeric = (cell) => typeof cell === 'number' && Number.isFinite(cell);
-      const params = paramRows.filter(([since, key, value]) => numeric(since) && key && numeric(value))
-        .map(([since, key, value]) => [since, String(key), value]);
-      const conversion = conversionRows.filter((row) => row.slice(0, 3).every(numeric));
       const text = (cell) => String(cell ?? '').trim();
+      // Linha de parâmetro ou de conversão ilegível (ou pela metade) é ignorada, com aviso nas Conferências.
+      const configProblems = [];
+      const readable = (rows, title, reason) => rows.filter((row, index) => {
+        if (row.every((cell) => text(cell) === '')) return false;
+        const why = reason(row);
+        if (why) configProblems.push(`${title}, linha ${index + 2}: ${why}`);
+        return !why;
+      });
+      const noDate = (since) => (numeric(since) ? '' : 'vigência não é data');
+      const params = readable(paramRows, SHEET_NAMES.params, ([since, key, value]) => noDate(since)
+        || (!text(key) && 'falta o nome do parâmetro') || (!numeric(value) && 'valor não é número'))
+        .map(([since, key, value]) => [since, PARAM_KEYS[plain(key)] ?? text(key), value]);
+      const conversion = readable(conversionRows, SHEET_NAMES.conversion, ([since, real, paid]) => noDate(since)
+        || (!numeric(real) && 'minutos reais não é número') || (!numeric(paid) && 'minutos pagos não é número'));
       const filled = (rows) => rows.filter((row) => text(row[0]) !== '');
       const report = Object.fromEntries(filled(reportRows).map(([key, value]) => [text(key), text(value)]));
       const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4].map((i) => text(row[i])));
       const classes = filled(classRows).map(([name, course, unit, code]) => ({ name: text(name), course: text(course), unit: text(unit), code: text(code) }));
-      return { records, activities, problems, params, conversion, report, timesheet, classes };
+      return { records, activities, problems, configProblems, params, conversion, report, timesheet, classes };
     },
 
     // Grava pelo ID: repetir uma gravação que ficou sem resposta não duplica o registro.

@@ -155,3 +155,22 @@ test('ID repetido na planilha: não grava nem exclui "no chute" e diz quais são
     assert.ok(calls.every((c) => c.method === 'GET'));
   }
 });
+
+const loadWith = async ({ records = [], params = [], conversion = [] }) => setup([], [
+  { values: records }, {}, { values: params }, { values: conversion },
+]).sheets.load('x');
+
+test('linha ilegível de Parâmetros ou Conversão é ignorada com aviso; vazia não anula a tabela', async () => {
+  const data = await loadWith({
+    params: [[36526, ' ValorHora ', 25], [], [36526, 'valorHora', 'R$ 50,00'], ['ontem', 'dsrFator', 0]],
+    conversion: [[36526, 320, 360], [], ['', '', ''], [46000], [46000, 'x', 360]],
+  });
+  assert.deepEqual(data.params, [[36526, 'valorHora', 25]]);
+  assert.deepEqual(data.conversion, [[36526, 320, 360]]);
+  assert.deepEqual(data.configProblems, [
+    'Parâmetros, linha 4: valor não é número',
+    'Parâmetros, linha 5: vigência não é data',
+    'Conversão de aula, linha 5: minutos reais não é número',
+    'Conversão de aula, linha 6: minutos reais não é número',
+  ]);
+});

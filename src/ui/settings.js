@@ -1,7 +1,7 @@
 // Aba Ajustes: planilha, atividades, parâmetros, conversão de aula, aparência e conta.
 import { conversionAt, paramsAt } from '../calc.js';
 import { PRESETS } from '../presets.js';
-import { ACTIVITY_TYPES, PARAM_FIELDS, countNote, formatParam, paramHistory } from '../settings.js';
+import { ACTIVITY_TYPES, PARAM_FIELDS, countNote, formatParam, paramHistory, unregisteredNotes } from '../settings.js';
 import { SHIFTS, formatDate, formatTime, shiftTimes } from '../validate.js';
 import { advanceOnComplete } from './autoadvance.js';
 import { typeLabel } from './format.js';
@@ -186,6 +186,8 @@ function classesTab(ctx) {
   const { records } = ctx.records.state;
   const draft = ui.state.classDraft ?? ui.quiet({ classDraft: blankClass() }).classDraft;
   const ask = ui.state.classAsk;
+  const removing = ui.state.classRemove;
+  const missing = unregisteredNotes(records, classes);
   const finish = (promise) => promise.then(() => {
     if (!ctx.settings.state.failure && !ctx.settings.state.errors?.length) ui.set({ classDraft: null, classAsk: null });
   });
@@ -202,14 +204,32 @@ function classesTab(ctx) {
           el('strong', {}, item.name),
           el('div', {}, `${item.course} · ${item.unit}${item.code ? ` · ID ${item.code}` : ''}`),
           el('div', { class: 'soft' }, `${used} turno${used === 1 ? '' : 's'} lançado${used === 1 ? '' : 's'}`),
-          el('div', { class: 'actions' },
-            button('Editar', () => {
-              requestFocus('t-name');
-              ui.set({ classDraft: { original: item.name, name: item.name, course: item.course, unit: item.unit, code: item.code }, classAsk: null });
-            }, { id: `cls-edit-${index}`, disabled: busy, 'aria-label': `Editar a turma ${item.name}` }),
-            button('Remover do cadastro', () => finish(controller.removeClass({ name: item.name })),
-              { id: `cls-del-${index}`, disabled: busy, 'aria-label': `Remover a turma ${item.name} do cadastro` })));
+          el('div', { class: 'actions' }, ...(removing === item.name
+            ? [
+              el('span', { id: `cls-ask-${index}` }, `Remover "${item.name}" do cadastro? Os turnos continuam lançados.`),
+              button('Sim, remover', () => { requestFocus('t-name'); ui.quiet({ classRemove: null }); finish(controller.removeClass({ name: item.name })); },
+                { id: `cls-yes-${index}`, disabled: busy, class: 'btn-danger' }),
+              button('Não', () => { requestFocus(`cls-del-${index}`); ui.set({ classRemove: null }); },
+                { id: `cls-no-${index}`, 'aria-describedby': `cls-ask-${index}` }),
+            ]
+            : [
+              button('Editar', () => {
+                requestFocus('t-name');
+                ui.set({ classDraft: { original: item.name, name: item.name, course: item.course, unit: item.unit, code: item.code }, classAsk: null });
+              }, { id: `cls-edit-${index}`, disabled: busy, 'aria-label': `Editar a turma ${item.name}` }),
+              button('Remover do cadastro', () => { requestFocus(`cls-no-${index}`); ui.set({ classRemove: item.name }); },
+                { id: `cls-del-${index}`, disabled: busy, 'aria-label': `Remover a turma ${item.name} do cadastro` }),
+            ])));
       })),
+    missing.length === 0 ? null : el('div', { class: 'card' },
+      el('h3', {}, 'Lançadas sem cadastro'),
+      el('ul', { class: 'records' }, ...missing.map((item, index) => el('li', { class: 'record' },
+        el('strong', {}, item.name),
+        el('div', { class: 'soft' }, `${item.count} turno${item.count === 1 ? '' : 's'} de sala`),
+        el('div', { class: 'actions' }, button('Cadastrar', () => {
+          requestFocus('t-course');
+          ui.set({ classDraft: { ...blankClass(), name: item.name }, classAsk: null });
+        }, { id: `cls-add-${index}`, disabled: busy, 'aria-label': `Cadastrar a turma ${item.name}` })))))),
     ask && notice('warning', `Trocar também o nome nos ${ask.count} turno${ask.count === 1 ? '' : 's'} que usam "${ask.input.original}"?`,
       el('div', { class: 'row' },
         button('Trocar nos turnos', () => finish(controller.saveClass({ ...ask.input, renameRecords: true })), { id: 't-ask-yes', disabled: busy }),
@@ -340,10 +360,12 @@ function conversionTab(ctx) {
   }
   const draft = ui.state.conversionDraft;
   const busy = settings.status === 'saving';
+  const night = paramsAt(state.params, today).noiteMinutosHoraAula;
 
   return [
     ...feedback(ctx),
     el('p', { class: 'soft' }, 'Só vale para atividades de aula em sala. Duração fora da tabela é paga como foi. Durações no formato H:MM.'),
+    night > 0 ? el('p', { class: 'hint' }, `No turno Noite vale a hora-aula de ${night} minutos (Ajustes > Parâmetros), no lugar desta tabela.`) : null,
     el('form', {
       novalidate: true,
       onSubmit: (event) => {

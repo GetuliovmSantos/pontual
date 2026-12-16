@@ -46,7 +46,8 @@ test('turno sem turma, com turma fora do cadastro ou com cadastro incompleto vai
   assert.equal(result.rows.length, 1);
   assert.equal(result.rows[0].course, UNASSIGNED_COURSE);
   assert.equal(result.rows[0].unassigned, true);
-  assert.deepEqual(result.unassigned, { minutes: 1080, shifts: 3, names: ['(sem turma)', 'Desconhecida', 'Incompleta'] });
+  assert.deepEqual(result.unassigned, { minutes: 1080, shifts: 3, names: ['(sem turma)', 'Desconhecida', 'Incompleta'], blankDates: result.unassigned.blankDates });
+  assert.ok(result.unassigned.blankDates.length > 0);
   assert.equal(result.totalMinutes, 1080);
 });
 

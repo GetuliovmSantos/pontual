@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- Hoje: numa aula em sala com turma ainda sem cadastro, dá para informar curso e unidade curricular ali mesmo.
+- Ajustes > Turmas lista as turmas já lançadas sem cadastro e pede confirmação antes de remover.
+- Avisos mais claros: os dias sem turma no relatório de sala e a regra da noite na tabela de conversão.
+
 ### Corrigido
 - Valor da hora, planejamento, DSR e vale passam a valer pela data de cada turno. Antes, o mês inteiro usava o que
   valia no dia 1: um reajuste no meio do mês era ignorado. **Se algum valor foi salvo com data no meio de um mês, o

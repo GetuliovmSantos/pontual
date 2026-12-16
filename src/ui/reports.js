@@ -244,6 +244,9 @@ function chosenRange(ui) {
   return error ? { error } : { from, to };
 }
 
+// "02/12, 03/12 e mais 4": os primeiros dias, para a pessoa achar os turnos.
+const dayList = (dates) => `${dates.slice(0, 6).map((date) => formatDate(date).slice(0, 5)).join(', ')}${dates.length > 6 ? ` e mais ${dates.length - 6}` : ''}`;
+
 const periodTitle = (period) => (period.wholeMonth ? monthLabel(period.from.slice(0, 7)) : `${formatDate(period.from)} a ${formatDate(period.to)}`);
 
 function periodBox(ctx, period, error) {
@@ -330,9 +333,9 @@ function classView(ctx) {
     el('div', { class: 'no-print' },
       periodBox(ctx, period, range.error),
       el('p', { class: 'soft' }, 'Horas pagas das aulas em sala (tipo "Sala"), por curso e unidade curricular, de acordo com o cadastro em Ajustes > Turmas.'),
-      !instructor ? notice('warning', 'O nome do instrutor está vazio. Preencha em "Folha de frequência" > Dados do cabeçalho.') : null,
+      !instructor ? notice('warning', 'O nome que sai como "Instrutor" está vazio. Preencha "Nome do funcionário" em "Folha de frequência" > Dados do cabeçalho.') : null,
       result.unassigned
-        ? notice('warning', `${result.unassigned.shifts} turno${result.unassigned.shifts === 1 ? '' : 's'} de sala (${classHoursText(result.unassigned.minutes)} h) sem curso cadastrado: ${result.unassigned.names.join(', ')}. Cadastre em Ajustes > Turmas; até lá, essas horas aparecem na linha "${'Sem curso cadastrado'}".`)
+        ? notice('warning', `${result.unassigned.shifts} turno${result.unassigned.shifts === 1 ? '' : 's'} de sala (${classHoursText(result.unassigned.minutes)} h) sem curso cadastrado: ${result.unassigned.names.map((name) => (name === '(sem turma)' ? `(sem turma, em ${dayList(result.unassigned.blankDates)})` : name)).join(', ')}. Cadastre em Ajustes > Turmas; até lá, essas horas aparecem na linha "${'Sem curso cadastrado'}".`)
         : null,
       el('div', { class: 'row' },
         button('Imprimir ou salvar em PDF', () => ctx.print(), { id: 'rep-print', class: 'btn-primary' }),

@@ -47,6 +47,13 @@ test('load separa linhas ilegíveis e ignora linhas vazias', async () => {
   assert.deepEqual(data.conversion, [[36526, 320, 360]]);
 });
 
+test('coluna inserida em Lançamentos: não lê e diz qual coluna mudou', async () => {
+  const header = ['ID', 'Data', 'Turno', 'Atividade', 'Tipo', 'Entrada', 'Saída', 'Observação', 'Atualizado em'];
+  const load = (row) => setup([], [...Array(7).fill({}), { values: [row] }]).sheets.load('x');
+  await assert.rejects(load(header.toSpliced(7, 0, 'Sala usada').slice(0, 9)), /coluna H deveria ser "Observação".*"Sala usada"/);
+  await load(header.map((name) => ` ${name.toUpperCase()} `));
+});
+
 test('registro novo é acrescentado sem interpretar fórmulas', async () => {
   const { sheets, calls } = setup();
   await sheets.save('x', record, { isNew: true });

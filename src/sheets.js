@@ -62,6 +62,15 @@ export function rowToRecord([id, date, shift, activity, type, start, end, note, 
   };
 }
 
+// Coluna inserida, apagada ou trocada de lugar faria o app ler e gravar a célula errada.
+function checkHeader(found) {
+  SHEETS.find((s) => s.key === 'records').headers.forEach((name, index) => {
+    if (plain(found[index]) === plain(name)) return;
+    throw new Error(`A aba "${SHEET_NAMES.records}" mudou: a coluna ${column(index + 1)} deveria ser "${name}" e está `
+      + `"${String(found[index] ?? '')}". Desfaça a mudança de colunas na planilha.`);
+  });
+}
+
 export function createSheets({ request }) {
   const base = (spreadsheetId) => `${API}/${encodeURIComponent(spreadsheetId)}`;
   const values = (spreadsheetId, range) => `${base(spreadsheetId)}/values/${encodeURIComponent(range)}`;
@@ -82,12 +91,15 @@ export function createSheets({ request }) {
         ['ranges', `${REPORT}!A2:B`],
         ['ranges', `${TIMESHEET}!A2:E`],
         ['ranges', `${CLASSES}!A2:D`],
+        // Por último, para não mudar a posição das outras faixas.
+        ['ranges', `${RECORDS}!A1:I1`],
         ['valueRenderOption', 'UNFORMATTED_VALUE'],
         ['dateTimeRenderOption', 'SERIAL_NUMBER'],
       ]);
       const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`);
-      const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = []] = valueRanges
+      const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = [], headerRows] = valueRanges
         .map((range) => range.values ?? []);
+      if (headerRows) checkHeader(headerRows[0] ?? []);
       const records = [];
       const problems = [];
       recordRows.forEach((row, index) => {

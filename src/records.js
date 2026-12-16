@@ -1,5 +1,6 @@
 // Fluxo dos registros do dia: carregar, salvar, editar e excluir. Sem DOM e sem fetch direto.
 import { ReauthRequiredError } from './auth.js';
+import { renameClass, renamesClass } from './settings.js';
 import { confirmChecks, defaultTimes, shiftTimes, suggestShift, parseTime, formatTime, formatDate, SHIFTS, validateRecord, isValidDate } from './validate.js';
 
 const FAILURE_TEXT = {
@@ -276,6 +277,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const gate = pendingGate ?? auth.ensureFresh();
       return perform('saving', { name: 'renameNotes' }, gate, async () => {
         const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
+        if (renamesClass(store.get().classes, renameAsk)) {
+          await sheets.updateConfig(spreadsheetId, 'classes', (rows) => renameClass(rows, renameAsk));
+        }
         const data = await sheets.load(spreadsheetId);
         store.set({ ...data, renameAsk: null, message: `Nome trocado em ${changed} turno${changed === 1 ? '' : 's'}.`, status: 'idle' });
       });

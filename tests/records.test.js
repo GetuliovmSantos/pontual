@@ -29,7 +29,7 @@ function setup() {
     records.change('start', '13:10');
     records.change('end', '18:30');
   };
-  return { records, store, saved, fail, fill };
+  return { records, store, saved, fail, fill, sheets };
 }
 
 test('salva o registro, sugere o turno e limpa o formulário', async () => {
@@ -238,4 +238,16 @@ test('editar o nome da turma de um turno pergunta se troca nos outros com o nome
   assert.deepEqual(store.get().renameAsk, { from: 'Turma X', to: 'Turma Y', count: 1 });
   records.dismissRename();
   assert.equal(store.get().renameAsk, null);
+});
+
+test('"Trocar nos outros turnos" também leva o nome novo ao cadastro da turma', async () => {
+  const { records, store, sheets } = setup();
+  const tabs = { classes: [['T1', 'C', 'U', '']] };
+  sheets.renameNote = async () => 1;
+  sheets.updateConfig = async (id, key, transform) => { tabs[key] = transform(tabs[key]); };
+  await records.open('x');
+  await records.load();
+  store.set({ classes: tabs.classes, renameAsk: { from: 'T1', to: 'T1-A', count: 1 } });
+  await records.renameNotes();
+  assert.deepEqual(tabs.classes, [['T1-A', 'C', 'U', '']]);
 });

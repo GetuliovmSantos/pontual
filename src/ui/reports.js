@@ -280,7 +280,7 @@ function sheetArticle(ctx, result) {
         el('h3', {}, 'REGISTRO DE FREQ. MANUAL'),
         line('Empresa', config.empresa),
         line('CNPJ', config.cnpj),
-        result.period.wholeMonth ? line('Mês/Ano de Referência', monthLabel(state.month).replace(' de ', '/')) : line('Período', periodTitle(result.period)),
+        result.period.wholeMonth ? line('Mês/Ano de Referência', monthLabel(result.period.from.slice(0, 7)).replace(' de ', '/')) : line('Período', periodTitle(result.period)),
         line('Nome Funcionário', config.nome),
         line('Matrícula', config.matricula))),
     editingDay ? editor(ctx, editingDay) : null,

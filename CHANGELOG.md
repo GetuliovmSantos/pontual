@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+- Folha de frequência: um mês inteiro escolhido em "De/Até" mostrava no cabeçalho o mês aberto no app, e não o do período.
+- Turmas: se o Google falhasse no meio da troca de nome, "Tentar de novo" agora termina a troca nos turnos.
+- "Trocar nos outros turnos", ao editar um turno, também atualiza o nome no cadastro da turma.
+
 ### Adicionado
 - Mês > Relatórios > Horas em sala: relatório de horas por curso e unidade curricular, só aulas em sala, em horas pagas
   (com a conversão de aula), de qualquer período. Imprime ou salva em PDF e baixa em Excel. As horas de turnos sem turma

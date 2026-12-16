@@ -102,3 +102,27 @@ test('turma: salvar com troca de nome nos turnos chama renameNote e confirma a c
   await again.saveClass({ original: 'T1 nova', name: 'T1 outra', course: 'C', unit: 'U', code: '', renameRecords: false });
   assert.equal(renames.length, 1, 'sem a troca, os turnos não são tocados');
 });
+
+test('turma: falha na troca dos turnos, "Tentar de novo" termina a troca', async () => {
+  const { store, tabs } = setup();
+  tabs.classes = [['T1', 'C', 'U', '']];
+  const renames = [];
+  const sheets = {
+    updateConfig: async (id, key, t) => { tabs[key] = t(tabs[key]); },
+    renameNote: async (id, from, to) => {
+      renames.push([from, to]);
+      if (renames.length === 1) throw new Error('503');
+      return 2;
+    },
+  };
+  const settings = (await import('../src/settingsctl.js')).createSettings({
+    auth: { ensureFresh: async () => {}, signIn: async () => {} }, sheets, store, sheetId: () => 'x', records: { load: async () => {} },
+  });
+  await settings.saveClass({ original: 'T1', name: 'T1 nova', course: 'C', unit: 'U', code: '', renameRecords: true });
+  assert.ok(store.get().failure);
+  await settings.retry();
+  assert.equal(store.get().failure, null);
+  assert.deepEqual(tabs.classes, [['T1 nova', 'C', 'U', '']]);
+  assert.equal(renames.length, 2);
+  assert.match(store.get().message, /nome trocado em 2 turnos/);
+});

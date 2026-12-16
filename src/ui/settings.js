@@ -319,7 +319,7 @@ function paramsTab(ctx) {
   const rows = ctx.records.state.params;
   return [
     ...feedback(ctx),
-    el('p', { class: 'soft' }, 'Ao salvar, o valor novo passa a valer a partir da data escolhida; os meses anteriores continuam com o valor da época.'),
+    el('p', { class: 'soft' }, 'Ao salvar, o valor novo passa a valer a partir da data escolhida; os dias anteriores continuam com o valor da época.'),
     shiftTimesCard(ctx),
     ...PARAM_FIELDS.map((fieldDef) => paramCard(ctx, fieldDef, rows, today)),
   ];

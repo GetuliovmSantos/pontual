@@ -1,5 +1,5 @@
 // Mês > Consulta: horas e valor aproximado entre duas datas quaisquer. Só lê o que já foi carregado.
-import { addDays, monthDays, paramsAt, rangeTotals, shiftCompetence, weekOf, withPaidMinutes } from '../calc.js';
+import { addDays, monthDays, rangeTotals, shiftCompetence, weekOf, withPaidMinutes } from '../calc.js';
 import { MAX_DAYS } from '../period.js';
 import { formatDate, isValidDate } from '../validate.js';
 import { el } from './dom.js';
@@ -67,7 +67,7 @@ function results(ctx, dayRow, from, to) {
   if (totals.shifts === 0) return [el('p', { class: 'soft' }, `Nenhum turno de ${formatDate(from)} a ${formatDate(to)}.`)];
 
   const hasMoney = totals.bruto > 0;
-  const hasVale = !report.filter && paramsAt(state.params, to).valeMinimoMinutos > 0;
+  const hasVale = !report.filter && totals.hasVale;
   const line = `${plural(totals.shifts, 'turno', 'turnos')} em ${plural(totals.workedDays, 'dia', 'dias')}`
     + (hasVale ? ` · ${plural(totals.valeDays, 'dia com vale', 'dias com vale')}` : '');
 
@@ -89,7 +89,7 @@ function results(ctx, dayRow, from, to) {
         ? el('p', { class: 'hint' }, `+ ${formatHours(totals.planejamentoMinutes)} de planejamento${hasMoney ? ' (entra no valor)' : ''}`)
         : null,
       hasMoney ? el('p', { class: 'hint' }, 'Valores aproximados, antes de INSS e IR. Confira no seu holerite.') : null,
-      hasMoney && totals.missingRate ? el('p', { class: 'hint' }, 'Há mês sem valor da hora: o valor não conta as horas dele.') : null),
+      hasMoney && totals.missingRate ? el('p', { class: 'hint' }, `Há turnos sem valor da hora em ${totals.missingMonths.map((m) => `${monthName(m, 'long')} de ${m.slice(0, 4)}`).join(', ')}: o valor não conta essas horas.`) : null),
     report.groups.length > 1
       ? el('div', { class: 'card' },
         el('h3', {}, 'Por turma ou atividade'),

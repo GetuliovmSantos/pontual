@@ -88,7 +88,9 @@ export function planPeriod({ form, overrides = {}, records, activities, batchId 
 
   const years = new Set(eachDay(form.from, form.to).map((d) => Number(d.slice(0, 4))));
   const holidays = new Map([...years].flatMap((year) => [...nationalHolidays(year)]));
-  const label = String(form.label ?? '').trim();
+  // Só aula em sala tem turma; o resto leva a referência do período.
+  const isClass = activities.find((a) => a.name === form.activity)?.type === 'Sala';
+  const label = isClass ? String(form.label ?? '').trim() : '';
   const note = label || `Período ${formatDate(form.from)} a ${formatDate(form.to)}`;
   const current = [...records];
   const created = [];

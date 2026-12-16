@@ -26,7 +26,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Ajustes mantém o que foi digitado depois de um erro; Excel e telas com textos longos.
 
 ### Alterado
-- Vários dias: sugere as turmas cadastradas, e "Períodos lançados" mostra os horários e a turma de cada um.
+- Aula em sala: a turma é escolhida numa lista, com o botão "Cadastrar turma"; atividade extra não pede turma nem local.
+- Abrir ou recarregar o app começa sempre no Mês.
+- Vários dias: "Períodos lançados" mostra os horários e a turma de cada um.
 - Desativar uma atividade pede confirmação.
 - Aviso antes de fechar, recarregar ou sair com um turno digitado e não salvo.
 

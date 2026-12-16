@@ -243,18 +243,6 @@ test('editar o nome da turma de um turno pergunta se troca nos outros com o nome
   assert.equal(store.get().renameAsk, null);
 });
 
-test('"Trocar nos outros turnos" também leva o nome novo ao cadastro da turma', async () => {
-  const { records, store, sheets } = setup();
-  const tabs = { classes: [['T1', 'C', 'U', '']] };
-  sheets.renameNote = async () => 1;
-  sheets.updateConfig = async (id, key, transform) => { tabs[key] = transform(tabs[key]); };
-  await records.open('x');
-  await records.load();
-  store.set({ classes: [{ name: 'T1', course: 'C', unit: 'U', code: '' }], renameAsk: { from: 'T1', to: 'T1-A', count: 1 } });
-  await records.renameNotes();
-  assert.deepEqual(tabs.classes, [['T1-A', 'C', 'U', '']]);
-});
-
 test('turma em Hoje: salva o turno e cadastra; se o cadastro falhar, repete só o cadastro', async () => {
   const { records, store, saved, sheets, fill } = setup();
   let rows = [];
@@ -269,7 +257,8 @@ test('turma em Hoje: salva o turno e cadastra; se o cadastro falhar, repete só 
   await records.open('x');
   fill();
   records.change('note', 'T9');
-  assert.equal(records.needsClass(), true);
+  assert.equal(records.isClass(), true);
+  records.change('adding', { previous: '' });
   records.change('course', 'Curso');
   records.change('unit', 'UC');
   await records.save();
@@ -289,9 +278,8 @@ test('turma em Hoje: bloco pela metade pergunta antes e salva o turno sem cadast
   sheets.updateConfig = async () => { throw new Error('não devia gravar'); };
   await records.open('x');
   fill();
-  records.change('note', 'T'.repeat(81));
-  assert.equal(records.needsClass(), false, 'nome que o cadastro não aceita não é oferecido');
   records.change('note', 'T9');
+  records.change('adding', { previous: '' });
   records.change('course', 'Curso');
   await records.save();
   assert.equal(saved.length, 0);
@@ -537,4 +525,58 @@ test('exclusão com resposta perdida: tentar de novo ainda oferece Desfazer', as
   await records.remove(id);
   await records.retry();
   assert.equal(store.get().undo?.id, id);
+});
+
+const withExtra = () => {
+  const kit = setup();
+  const load = kit.sheets.load;
+  kit.classes = [{ name: 'T1', course: 'C', unit: 'U', code: '' }, { name: 'T2', course: 'C', unit: 'U', code: '' }];
+  kit.sheets.load = async (...args) => {
+    const data = await load(...args);
+    return { ...data, classes: kit.classes, activities: [...data.activities, { name: 'Reunião', type: 'Extra', active: true }] };
+  };
+  return kit;
+};
+
+test('atividade extra não leva turma; a que o turno extra já tinha é mantida na edição', async () => {
+  const { records, saved, fill } = withExtra();
+  await records.open('x');
+  fill();
+  records.change('note', 'T1');
+  records.change('activity', 'Reunião');
+  assert.equal(records.isClass(), false);
+  await records.save();
+  assert.equal(saved[0].note, '');
+  saved[0].note = 'sala dos professores';
+  await records.load();
+  records.edit(saved[0].id);
+  records.change('end', '18:00');
+  await records.save();
+  assert.equal(saved[0].note, 'sala dos professores');
+});
+
+test('escolher outra turma cadastrada muda só o turno: não pergunta para trocar nos outros', async () => {
+  const { records, store, saved, fill } = withExtra();
+  await records.open('x');
+  saved.push(...['a', 'b'].map((id, i) => ({ id, date: `2026-10-0${i + 1}`, shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 430, end: 750, note: 'T1', updatedAt: '' })));
+  await records.load();
+  records.edit('a');
+  records.change('note', 'T2');
+  await records.save();
+  assert.equal(saved.find((r) => r.id === 'a').note, 'T2');
+  assert.equal(store.get().renameAsk, null);
+});
+
+test('cadastrar turma sem o nome pergunta antes e salva sem turma', async () => {
+  const { records, saved, sheets, fill } = withExtra();
+  sheets.updateConfig = async () => { throw new Error('não devia gravar'); };
+  await records.open('x');
+  fill();
+  records.change('adding', { previous: '' });
+  records.change('course', 'Curso');
+  await records.save();
+  assert.equal(saved.length, 0);
+  assert.match(records.confirmFor().items.join(' '), /turma não será cadastrada/);
+  await records.save();
+  assert.equal(saved[0].note, '');
 });

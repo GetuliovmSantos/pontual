@@ -99,6 +99,8 @@ input[type="checkbox"], input[type="radio"] { width: 1.5rem; min-height: 1.5rem;
 fieldset { border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 1rem; margin: 0 0 1rem; background: var(--surface); }
 legend { padding: 0 0.5rem; font-weight: 600; }
 
+/* Sem isto, um display do autor mostraria o que está marcado como hidden. */
+[hidden] { display: none !important; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: var(--gap); }
 .field > label { font-weight: 600; }
 .check { display: flex; align-items: center; gap: 0.5rem; margin-bottom: var(--gap); }

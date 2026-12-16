@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRecords, recentNotes } from '../src/records.js';
+import { createRecords } from '../src/records.js';
 import { createStore } from '../src/state.js';
 
 function setup(records = []) {
@@ -56,15 +56,3 @@ test('virada do dia: sem planilha aberta não faz nada', async () => {
   assert.equal(controller.refreshDay(), null);
 });
 
-test('sugestões de turma: recentes primeiro, sem repetir e sem a referência de período', () => {
-  const record = (date, note, start = 480) => ({ date, start, note });
-  assert.deepEqual(recentNotes([
-    record('2026-10-01', 'Turma A'),
-    record('2026-10-03', ' turma b '),
-    record('2026-10-02', 'Turma B'),
-    record('2026-10-05', 'Período 01/10 a 05/10'),
-    record('2026-10-04', ''),
-    record('2026-10-01', 'Sala 3', 780),
-  ]), ['turma b', 'Sala 3', 'Turma A']);
-  assert.equal(recentNotes([record('2026-10-01', 'A'), record('2026-10-02', 'B')], 1).length, 1);
-});

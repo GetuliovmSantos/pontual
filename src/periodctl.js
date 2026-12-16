@@ -16,12 +16,21 @@ const signature = (plan) => plan.records.map((r) => `${r.id}/${r.date}/${r.shift
 const copyForm = (form) => ({ ...form, weekdays: [...form.weekdays].sort(), slots: form.slots.map((slot) => ({ ...slot })) });
 
 // onLaunched: chamado depois de lançar o período, para a tela limpar o formulário.
-export function createPeriods({ auth, sheets, store, data, reload, sheetId, newId, onLaunched = () => {} }) {
+export function createPeriods({ auth, sheets, store, data, reload, sheetId, newId, onLaunched = () => {}, addClass = async () => true }) {
   const isBusy = () => store.get().status === 'working';
   const freshBatchId = () => newId().replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase();
 
   function plan(form, overrides, batchId, source = data()) {
     return planPeriod({ form, overrides, records: source.records, activities: source.activities, batchId });
+  }
+
+  // Turma nova pedida no formulário (só em aula em sala, e se ainda não estiver no cadastro).
+  function newClass(form) {
+    const { activities, classes = [] } = data();
+    if (!form.adding || activities.find((a) => a.name === form.activity)?.type !== 'Sala') return null;
+    const [name, course, unit, code] = [form.label, form.course, form.unit, form.code].map((value) => String(value ?? '').trim());
+    if (name && classes.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) return null;
+    return { name, course, unit, code };
   }
 
   // Fora da conta não há planilha, e ler o id lança.
@@ -61,6 +70,10 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
       const batchId = freshBatchId();
       const copy = copyForm(form);
       const result = plan(copy, {}, batchId);
+      const cls = newClass(copy);
+      if (cls && !(cls.name && cls.course && cls.unit)) {
+        result.errors.push('Para cadastrar a turma, preencha o nome, o curso e a unidade curricular, ou toque em "Não cadastrar".');
+      }
       if (result.errors.length > 0) {
         store.set({ preview: null, errors: result.errors, message: '', failure: null });
         return;
@@ -117,7 +130,11 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
         alive();
         // Conta o que a prévia mostrou, mesmo se uma repetição pulou turnos que já estavam gravados.
         const count = current.records.length;
-        store.set({ preview: null, message: `${count} ${count === 1 ? 'turno lançado' : 'turnos lançados'}.${stale(shown)}` });
+        const cls = newClass(preview.form);
+        const registered = cls ? await addClass(cls) : false;
+        alive();
+        const about = !cls ? '' : registered ? ` Turma "${cls.name}" cadastrada.` : ` A turma "${cls.name}" não foi cadastrada: veja a aba Um dia.`;
+        store.set({ preview: null, message: `${count} ${count === 1 ? 'turno lançado' : 'turnos lançados'}.${about}${stale(shown)}` });
         onLaunched();
       });
     },

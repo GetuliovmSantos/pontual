@@ -2,6 +2,7 @@
 import { SHEET_NAMES } from './config.js';
 import { PRESETS } from './presets.js';
 import { SHEETS } from './schema.js';
+import { SHIFTS } from './validate.js';
 
 const API = 'https://sheets.googleapis.com/v4/spreadsheets';
 const RECORDS = `'${SHEET_NAMES.records}'`;
@@ -45,16 +46,19 @@ export const recordToRow = (r) => [
 const plain = (value) => String(value ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const TYPES = { sala: 'Sala', extra: 'Extra' };
 const normalizeType = (value) => TYPES[plain(value)] ?? String(value ?? '');
+const SHIFT_NAMES = Object.fromEntries(SHIFTS.map((shift) => [plain(shift), shift]));
 const PARAM_KEYS = Object.fromEntries(Object.keys(PRESETS.generic.params).map((key) => [plain(key), key]));
 
 // Devolve null para linha que o app não consegue interpretar (editada à mão, por exemplo).
 export function rowToRecord([id, date, shift, activity, type, start, end, note, updatedAt]) {
   const isTime = (v) => typeof v === 'number' && v >= 0 && v < 1;
-  if (!id || typeof date !== 'number' || !isTime(start) || !isTime(end)) return null;
+  // Datas de 2000 a 2099: fora disso é número digitado por engano (14 viraria 1900; 1e9 nem é data).
+  const isDate = typeof date === 'number' && date >= 36526 && date < 73051;
+  if (!id || !isDate || !isTime(start) || !isTime(end) || Math.round(end * 1440) <= Math.round(start * 1440)) return null;
   return {
     id: String(id),
     date: serialToDate(date),
-    shift: String(shift ?? ''),
+    shift: SHIFT_NAMES[plain(shift)] ?? String(shift ?? ''),
     activity: String(activity ?? ''),
     type: normalizeType(type),
     start: Math.round(start * 1440),

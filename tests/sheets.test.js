@@ -174,3 +174,12 @@ test('linha ilegível de Parâmetros ou Conversão é ignorada com aviso; vazia 
     'Conversão de aula, linha 6: minutos reais não é número',
   ]);
 });
+
+test('turno digitado à mão é normalizado; saída antes da entrada e data fora de 2000-2099 são ilegíveis', async () => {
+  const row = (patch) => recordToRow(record).map((cell, i) => patch[i] ?? cell);
+  assert.equal(rowToRecord(row({ 2: 'noite' })).shift, 'Noite');
+  assert.equal(rowToRecord(row({ 2: 'manha ' })).shift, 'Manhã');
+  const data = await loadWith({ records: [row({ 5: 0.5, 6: 1 / 3 }), row({ 1: 14 }), row({ 1: 1e9 }), row({ 1: 73051 }), row({})] });
+  assert.deepEqual(data.problems, [2, 3, 4, 5]);
+  assert.equal(data.records.length, 1);
+});

@@ -278,9 +278,14 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return perform('saving', { name: 'save' }, gate, async () => {
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
         const data = await sheets.load(spreadsheetId);
-        const stored = data.records.find((r) => r.id === input.id);
+        let stored = data.records.find((r) => r.id === input.id);
         // Já está gravado assim (a resposta se perdeu): é a mesma gravação, sem gravar de novo.
         const same = Boolean(stored) && sameContent(stored, input);
+        // Turno novo com o ID de um já gravado e outro conteúdo: é outro turno e não pode escrever por cima.
+        if (isNew && stored && !same) {
+          input.id = draft.id = newId();
+          stored = undefined;
+        }
         if (!isNew && stored && !same && versionOf(stored) !== opened) {
           store.set({ ...data, errors: ['Este turno foi alterado em outro aparelho. Toque em Cancelar para ver a versão atual.'], status: 'idle', confirm: null });
           return;

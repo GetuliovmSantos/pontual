@@ -370,3 +370,39 @@ test('Desfazer devolve a versão que estava na planilha; turno já excluído nã
   assert.equal(store.get().undo, null);
   assert.equal(store.get().message, 'Esse turno já tinha sido excluído.');
 });
+
+// A gravação chega à planilha, mas a resposta se perde.
+const loseNextSave = (sheets) => {
+  const save = sheets.save;
+  sheets.save = async (...args) => { await save(...args); sheets.save = save; throw new Error('503'); };
+};
+
+test('turno sem confirmação e depois outro turno no mesmo formulário: os dois ficam', async () => {
+  const { records, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  loseNextSave(sheets);
+  await records.save();
+  records.change('date', '2026-09-30');
+  await records.save();
+  assert.deepEqual(saved.map((r) => r.date), ['2026-10-01', '2026-09-30']);
+  assert.notEqual(saved[0].id, saved[1].id);
+});
+
+test('turno sem confirmação salvo de novo sem mudar nada: não grava outra vez nem pergunta', async () => {
+  const { records, store, saved, sheets, fill } = setup();
+  await records.open('x');
+  fill();
+  records.change('start', '07:00'); // Manhã marcada como Tarde: pede confirmação
+  records.pickShift('Tarde');
+  records.change('start', '07:00');
+  await records.save();
+  loseNextSave(sheets);
+  await records.save();
+  let writes = 0;
+  sheets.save = async () => { writes += 1; };
+  await records.retry();
+  assert.equal(writes, 0);
+  assert.equal(saved.length, 1);
+  assert.match(store.get().message, /Salvo/);
+});

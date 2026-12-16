@@ -220,3 +220,11 @@ test('imagem JPEG com nome .png: o tipo vem dos bytes', () => {
   assert.equal(image.type, 'jpeg');
   assert.deepEqual(imageSize(image), { width: 100, height: 40 });
 });
+
+test('Excel: a célula de texto quebra a linha, para curso e unidade não saírem cortados', () => {
+  const styles = text(unzip(classReportXlsx({
+    result: { rows: [], from: '2026-10-01', to: '2026-10-31', totalMinutes: 0 }, instructor: 'P', whole: true, monthName: 'Outubro de 2026',
+  })), 'xl/styles.xml');
+  const xfs = styles.split('<cellXfs')[1].match(/<xf [^>]*?(\/>|>.*?<\/xf>)/g);
+  assert.match(xfs[2], /wrapText="1"/);
+});

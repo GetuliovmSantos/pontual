@@ -276,10 +276,11 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (isBusy() || !renameAsk) return Promise.resolve();
       const gate = pendingGate ?? auth.ensureFresh();
       return perform('saving', { name: 'renameNotes' }, gate, async () => {
-        const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
+        // Cadastro primeiro: repetir não o altera de novo, e a contagem dos turnos sai certa.
         if (renamesClass(store.get().classes.map((c) => c.name), renameAsk)) {
           await sheets.updateConfig(spreadsheetId, 'classes', (rows) => renameClass(rows, renameAsk));
         }
+        const changed = await sheets.renameNote(spreadsheetId, renameAsk.from, renameAsk.to);
         const data = await sheets.load(spreadsheetId);
         store.set({ ...data, renameAsk: null, message: `Nome trocado em ${changed} turno${changed === 1 ? '' : 's'}.`, status: 'idle' });
       });

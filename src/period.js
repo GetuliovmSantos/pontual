@@ -143,13 +143,20 @@ export function periodBatches(records) {
   for (const record of records) {
     const match = /^per-([a-z0-9]+)-\d+$/.exec(record.id);
     if (!match) continue;
-    const batch = batches.get(match[1]) ?? { id: match[1], activity: record.activity, from: record.date, to: record.date, ids: [] };
+    const batch = batches.get(match[1])
+      ?? { id: match[1], activity: record.activity, note: record.note ?? '', from: record.date, to: record.date, ids: [], slots: new Map() };
+    batch.slots.set(`${record.start}-${record.end}`, record);
     batch.from = record.date < batch.from ? record.date : batch.from;
     batch.to = record.date > batch.to ? record.date : batch.to;
     batch.ids.push(record.id);
     batches.set(match[1], batch);
   }
-  return [...batches.values()].map((b) => ({ ...b, count: b.ids.length })).sort((a, b) => (a.from < b.from ? 1 : -1));
+  return [...batches.values()].map((b) => ({
+    ...b,
+    count: b.ids.length,
+    // Horários distintos do período, para reconhecer qual é antes de excluir.
+    slots: [...b.slots.values()].sort((x, y) => x.start - y.start).map((r) => `${formatTime(r.start)} a ${formatTime(r.end)}`),
+  })).sort((a, b) => (a.from < b.from ? 1 : -1));
 }
 
 export const describeSlot = (slot) => `${slot.shift} ${formatTime(parseTime(slot.start))} a ${formatTime(parseTime(slot.end))}`;

@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+- Vários dias: sugere as turmas cadastradas, e "Períodos lançados" mostra os horários e a turma de cada um.
+- Desativar uma atividade pede confirmação.
+- Aviso antes de fechar, recarregar ou sair com um turno digitado e não salvo.
+
 ### Adicionado
 - Hoje: numa aula em sala com turma ainda sem cadastro, dá para informar curso e unidade curricular ali mesmo.
 - Ajustes > Turmas lista as turmas já lançadas sem cadastro e pede confirmação antes de remover.

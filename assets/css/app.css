@@ -380,6 +380,25 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .sheet-table tr.warn th:first-child::after { content: " ⚠"; }
 .sheet-table tr.future { font-style: italic; }
 .sheet-table tfoot th, .sheet-table tfoot td { font-weight: 700; }
+/* Folha de frequência: as cores do modelo em papel, iguais no tema claro, no escuro e na impressão. */
+.sheet-freq { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.freq-head { display: block; color: #fff; }
+.freq-title { display: flex; align-items: center; gap: 1rem; padding: 0.5rem; background: #8ea9db; }
+.freq-title h3 { flex: 1; margin: 0; text-align: center; }
+.freq-title img { flex: none; background: #fff; padding: 0.25rem; }
+.freq-info { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem; background: #4472c4; }
+.freq-info > div { min-width: 0; }
+.freq-total { text-align: center; }
+.freq-total span { display: block; padding: 0.15rem 0.75rem; background: #00b0f0; font-weight: 700; }
+.freq-total strong { font-size: 1.5rem; }
+.sheet-freq .sheet-table { background: #fff; color: #000; }
+.sheet-freq .sheet-table th, .sheet-freq .sheet-table td { border-color: #7f7f7f; }
+.sheet-freq .sheet-table tbody th { font-weight: 400; }
+.sheet-freq .sheet-table thead th { background: #0070c0; color: #fff; }
+.sheet-freq .sheet-table tr.sunday th, .sheet-freq .sheet-table tr.sunday td { background: #ffc7ce; color: #9c0006; }
+.sheet-freq .sheet-table tr.sunday td.worked { background: #fff; color: #000; }
+.sheet-freq .sheet-table tbody tr td.ok { background: #c6efce; color: #006100; }
+.sheet-freq .sheet-table tbody tr td.sheet-actions { background: var(--surface); color: var(--text); }
 .sheet-actions { white-space: nowrap; }
 .sheet-actions button { min-height: 2rem; padding: 0.15rem 0.6rem; }
 .sheet-edit td { padding: 0.75rem; }
@@ -413,6 +432,9 @@ legend { padding: 0 0.5rem; font-weight: 600; }
   .sheet-head { flex-wrap: nowrap; margin-bottom: 3mm; }
   .sheet-head > div { min-width: 0; }
   .sheet-head img { flex: none; }
+  .freq-title { padding: 1.5mm; }
+  .freq-title img { max-height: 13mm; }
+  .freq-info { flex-wrap: nowrap; padding: 1.5mm 2mm; }
   .sheet-head h3 { font-size: 13pt; }
   .sheet-head p { font-size: 10pt; line-height: 1.35; }
   .sheet tr { break-inside: avoid; }

@@ -56,7 +56,7 @@ test('com três turnos, os dois primeiros viram um período e há aviso', () => 
   const d = day(sheet(records, { report: { modo: 'orientado' } }), '2026-11-10');
   assert.deepEqual(hhmm(d.slots), [[480, 960], [1080, 1320]]);
   assert.equal(d.minutes, 720);
-  assert.equal(d.extraMinutes, 180); // 11 h reais, e não as 12 h pagas
+  assert.equal(d.extraMinutes, 240); // 12 h na folha
   assert.match(d.warnings[0], /mais de dois turnos/);
 });
 
@@ -227,11 +227,11 @@ test('período atravessa o ano', () => {
   assert.equal(result.days.filter((d) => d.shifts > 0).length, 1);
 });
 
-test('como fui orientado: a hora extra segue o horário real, não as horas pagas', () => {
+test('como fui orientado: a hora extra segue o horário da folha, como no modelo em papel', () => {
   const records = [shift('2026-11-04', 'Manhã', 'Sala', '07:10', '12:30'), shift('2026-11-04', 'Noite', 'Sala', '18:30', '21:50')];
   const result = sheet(records, { report: { modo: 'orientado' } });
   assert.equal(day(result, '2026-11-04').minutes, 600);
-  assert.deepEqual([day(result, '2026-11-04').extraMinutes, result.extraMinutes], [0, 0]);
+  assert.deepEqual([day(result, '2026-11-04').extraMinutes, result.extraMinutes], [120, 120]);
 });
 
 test('como fui orientado: o período sugerido não começa antes do fim do anterior', () => {

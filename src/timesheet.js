@@ -14,7 +14,7 @@ export const MODE_HELP = Object.freeze({
     + 'Para mudar um horário, edite o turno em Hoje.',
   orientado: 'A folha calcula as horas pela entrada e pela saída. Como a hora-aula pode ser paga com duração diferente do relógio '
     + '(07:10 a 12:30 são 5 h 20 min, pagas como 6 h), cada turno aparece com a duração das horas pagas, e não com o horário real. '
-    + 'A hora extra segue o horário real. Use esta forma quando a sua gestão pediu assim.',
+    + 'Use esta forma quando a sua gestão pediu assim.',
 });
 
 const number = (value, fallback) => {
@@ -85,6 +85,12 @@ const valid = (slot) => slot.start !== null && slot.end !== null && slot.end > s
 const sum = (slots) => slots.filter(valid).reduce((total, slot) => total + slot.end - slot.start, 0);
 const pad = (n) => String(n).padStart(2, '0');
 
+const WEEKDAYS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+// O dia como no modelo de folha: "terça-feira, dezembro 01, 2026".
+export const longDay = ({ date, weekday }) => `${WEEKDAYS[weekday]}, ${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(8)}, ${date.slice(0, 4)}`;
+
 export const hoursDecimal = (minutes) => (minutes / 60).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // "rows": linhas da aba Folha ([chave, entrada 1, saída 1, entrada 2, saída 2]), usadas só em "Como fui orientado".
@@ -147,8 +153,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
     if (shifts.length > 0 && slots.every(valid) && minutes !== Math.round(expected)) {
       warnings.push(`a folha soma ${hoursDecimal(minutes)} h e ${config.modo === 'orientado' ? 'as horas pagas são' : 'os turnos somam'} ${hoursDecimal(expected)} h`);
     }
-    // Hora extra pelo horário real, também em "orientado": a folha é assinada, e a hora-aula paga não cria tempo trabalhado.
-    const extraMinutes = worked >= config.extraAPartirDe * 60 ? worked - config.jornada * 60 : 0;
+    const extraMinutes = minutes >= config.extraAPartirDe * 60 ? minutes - config.jornada * 60 : 0;
 
     return {
       date, weekday: new Date(`${date}T00:00:00Z`).getUTCDay(), shifts: shifts.length, key, source, slots,
@@ -170,7 +175,7 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
 }
 
 // A regra da hora extra, para a pessoa ler na tela.
-export const extraRuleText = (config) => `Hora extra: nos dias com ${String(config.extraAPartirDe).replace('.', ',')} h ou mais trabalhadas (horário real), `
+export const extraRuleText = (config) => `Hora extra: nos dias com ${String(config.extraAPartirDe).replace('.', ',')} h ou mais na folha, `
   + `conta o que passa de ${String(config.jornada).replace('.', ',')} h.`;
 
 // Entradas digitadas ({ start1, end1, start2, end2 }) -> { slots } ou { error }.

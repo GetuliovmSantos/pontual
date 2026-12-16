@@ -110,7 +110,7 @@ test('folha: um dia por linha, horários como fração do dia, fórmulas e totai
   const xml = sheetOf(unzip(timesheetXlsx({ result: result(), monthName: 'Novembro de 2026' })));
   assert.equal((xml.match(/<row r="/g) ?? []).length, 3 + 30 + 1 + 1, 'cabeçalho, 30 dias, total e assinaturas');
   // 03/11 é terça-feira e fica na linha 6 (a linha 4 é 01/11).
-  assert.match(xml, /<c r="A6" s="2" t="inlineStr"><is><t xml:space="preserve">terça-feira, 03\/11\/2026<\/t>/);
+  assert.match(xml, /<c r="A6" s="2" t="inlineStr"><is><t xml:space="preserve">terça-feira, novembro 03, 2026<\/t>/);
   assert.match(xml, new RegExp(`<c r="B6" s="3"><v>${480 / 1440}</v>`));
   assert.match(xml, new RegExp(`<c r="E6" s="3"><v>${1080 / 1440}</v>`));
   assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\)\*24,2\)<\/f><v>9<\/v>/);
@@ -118,13 +118,14 @@ test('folha: um dia por linha, horários como fração do dia, fórmulas e totai
   assert.match(xml, /<f>IF\(F6&gt;=9,F6-8,0\)<\/f><v>1<\/v>/);
   assert.match(xml, /<c r="F34" s="13"><f>SUM\(F4:F33\)<\/f><v>12<\/v>/);
   assert.match(xml, /<c r="G34" s="13"><f>SUM\(G4:G33\)<\/f><v>1<\/v>/);
-  assert.match(xml, /<c r="G2" s="10"><f>SUM\(F4:F33\)<\/f><v>12<\/v>/);
+  assert.match(xml, /<c r="G2" s="16"><f>SUM\(F4:F33\)<\/f><v>12<\/v>/);
 });
 
-test('folha: fim de semana em cinza e regras de hora extra do cabeçalho', () => {
+test('folha: domingo em vermelho, jornada em verde e regras de hora extra do cabeçalho', () => {
   const xml = sheetOf(unzip(timesheetXlsx({ result: result({ jornadaHoras: '7', extraAPartirDeHoras: '8' }), monthName: 'Novembro de 2026' })));
-  assert.match(xml, /<c r="A10" s="5" t="inlineStr"><is><t xml:space="preserve">sábado, 07\/11\/2026/);
-  assert.match(xml, /<c r="B10" s="6"><v>/);
+  assert.match(xml, /<c r="A4" s="18" t="inlineStr"><is><t xml:space="preserve">domingo, novembro 01, 2026/);
+  assert.match(xml, /<c r="A10" s="2" t="inlineStr"><is><t xml:space="preserve">sábado, novembro 07, 2026/);
+  assert.match(xml, /<c r="F6" s="22">/);
   assert.match(xml, /<f>IF\(F6&gt;=8,F6-7,0\)<\/f><v>2<\/v>/);
 });
 
@@ -199,15 +200,6 @@ test('Excel do relatório de sala: título, instrutor, período, linhas e total 
   assert.match(xml, /SUM\(C5:C5\)/);
   const whole = sheetOf(unzip(classReportXlsx({ result, instructor: 'P', whole: true, monthName: 'Outubro de 2026' })));
   assert.match(whole, /RELATÓRIO DE HORAS MENSAL/);
-});
-
-test('folha orientada: a hora extra vai como número, do horário real, sem fórmula sobre as horas pagas', () => {
-  const long = [...records.slice(0, 2), { id: 'n', date: '2026-11-04', shift: 'Manhã', activity: 'Aula', type: 'Sala', start: 430, end: 750, note: '' }];
-  const data = buildTimesheet({ records: long, params: [], conversion: [[SINCE, 320, 360]], month: '2026-11', report: { modo: 'orientado' } });
-  const xml = sheetOf(unzip(timesheetXlsx({ result: data, monthName: 'Novembro de 2026' })));
-  assert.ok(!xml.includes('<f>IF('));
-  assert.match(xml, /<c r="G6" s="4"><v>1<\/v><\/c>/);
-  assert.match(xml, /<c r="G7" s="4"><v>0<\/v><\/c>/);
 });
 
 test('XML: U+FFFE e U+FFFF saem, e o texto da célula respeita o limite do Excel', () => {

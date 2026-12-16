@@ -8,8 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Mudanças de regra (mutirão de testes)
-- Folha "Como fui orientado": a hora extra conta pelo horário real trabalhado, e não pelo horário que aparece na folha.
-  Os períodos sugeridos não se sobrepõem, e o ajuste de um dia deixa de valer quando os turnos dele mudam.
+- Folha "Como fui orientado": os períodos sugeridos não se sobrepõem, e o ajuste de um dia deixa de valer quando os turnos dele mudam.
 - Um período sugerido em "Como fui orientado" nunca passa de 23:59.
 - Reparar planilha usa o modelo de docente só se a própria planilha mostrar isso.
 - Um turno alterado ou excluído em outro aparelho não é mais sobrescrito: o app avisa. IDs repetidos ou um título de
@@ -26,6 +25,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Ajustes mantém o que foi digitado depois de um erro; Excel e telas com textos longos.
 
 ### Alterado
+- Folha de frequência no desenho do modelo em papel: cores, "Horas no Mês" no topo, data por extenso e zeros visíveis.
 - Aula em sala: a turma é escolhida numa lista, com o botão "Cadastrar turma"; atividade extra não pede turma nem local.
 - Abrir ou recarregar o app começa sempre no Mês.
 - Vários dias: "Períodos lançados" mostra os horários e a turma de cada um.

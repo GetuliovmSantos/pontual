@@ -28,6 +28,11 @@ h1 { font-size: 1.5rem; margin: 0 0 1rem; color: var(--primary); }
 h2, .section-title { font-size: 1.2rem; margin: 1.5rem 0 0.5rem; }
 a { color: var(--primary); }
 .soft { color: var(--text-soft); }
+/* Texto livre (turma, atividade, observação): uma palavra sem espaço quebra em vez de rolar a tela de lado. */
+.record, .card p, td, th, li, dt { overflow-wrap: anywhere; }
+/* Na folha há números, horários e títulos curtos, que não podem partir ao meio; só curso e unidade são texto livre. */
+.sheet-table th, .sheet-table td { overflow-wrap: normal; }
+.class-report .sheet-table td:not(.num) { overflow-wrap: anywhere; }
 
 footer {
   max-width: 40rem;

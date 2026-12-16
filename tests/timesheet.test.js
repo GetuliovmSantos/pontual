@@ -256,3 +256,16 @@ test('hora-aula noturna sem arredondar: o período sugerido fica em minutos inte
   assert.deepEqual(hhmm(d.slots), [[1110, 1377]]);
   assert.deepEqual(d.warnings, []);
 });
+
+test('período sugerido nunca passa de 23:59 e a diferença é avisada', () => {
+  const base = { activity: 'Aula', type: 'Sala', note: '', updatedAt: '', date: '2026-12-14' };
+  const records = [
+    { ...base, id: 'a', shift: 'Manhã', start: 510, end: 830 },
+    { ...base, id: 'b', shift: 'Tarde', start: 830, end: 1115 },
+    { ...base, id: 'c', shift: 'Noite', start: 1115, end: 1355 },
+  ];
+  const sheet = buildTimesheet({ records, params: [], conversion: [], month: '2026-12', report: { modo: 'orientado' }, rows: [] });
+  const day = sheet.days.find((d) => d.date === '2026-12-14');
+  assert.ok(day.slots.every((slot) => slot.end <= 1439));
+  assert.ok(sheet.warnings.some((w) => w.date === '2026-12-14'));
+});

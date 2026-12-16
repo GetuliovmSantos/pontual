@@ -75,7 +75,8 @@ function suggestSlots(shifts, mode) {
   let previousEnd = 0;
   return groups.map((group) => {
     const start = Math.max(group[0].start, previousEnd);
-    previousEnd = Math.round(start + group.reduce((total, shift) => total + shift.paid, 0));
+    // Nunca passa de 23:59: a folha mostra menos horas, e o aviso de soma diz a diferença.
+    previousEnd = Math.min(1439, Math.round(start + group.reduce((total, shift) => total + shift.paid, 0)));
     return { start, end: previousEnd };
   });
 }

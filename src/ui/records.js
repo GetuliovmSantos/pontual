@@ -98,7 +98,10 @@ function form(state, controller) {
           ? button('Cancelar edição', () => controller.cancel(), { id: 'f-second' })
           : button('Repetir último turno', () => controller.repeatLast(), {
             id: 'f-second', disabled: noLast, 'aria-describedby': noLast ? 'f-second-why' : null,
-          })),
+          }),
+        !state.editingId && !controller.isToday()
+          ? button('Voltar para hoje', () => { requestFocus('day-title'); controller.goToday(); }, { id: 'f-today', disabled: state.status !== 'idle' })
+          : null),
       !state.editingId && noLast ? el('p', { class: 'hint', id: 'f-second-why' }, '"Repetir último turno" funciona depois do primeiro lançamento.') : null));
 }
 

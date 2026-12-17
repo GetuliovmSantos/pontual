@@ -93,6 +93,24 @@ test('confirmChecks: data longe, turno que não combina com o horário, turno ou
   assert.match(confirmChecks({ ...base, start: '13:00', end: '19:30' }, other, '2026-10-01')[0], /dia passa a ter 12 h/);
 });
 
+test('confirmChecks: intervalo de até 15 min entre turnos do mesmo dia pede conferência', async () => {
+  const { confirmChecks } = await import('../src/validate.js');
+  const base = { id: 'n', date: '2026-10-02', shift: 'Tarde', start: '13:00', end: '17:00' };
+  const manha = (end) => [{ id: 'o', date: '2026-10-02', start: 480, end }];
+  assert.match(confirmChecks(base, manha(12 * 60 + 50), '2026-10-01')[0], /Só 10 min de intervalo.*08:00 a 12:50/);
+  assert.match(confirmChecks(base, manha(13 * 60), '2026-10-01')[0], /emenda no de 08:00 a 13:00, sem intervalo/);
+  assert.equal(confirmChecks(base, manha(12 * 60), '2026-10-01').length, 0); // 60 min: almoço normal
+  assert.equal(confirmChecks(base, manha(12 * 60 + 45), '2026-10-01').length, 1); // 15 min ainda avisa
+  assert.equal(confirmChecks(base, manha(12 * 60 + 44), '2026-10-01').length, 0); // 16 min: não
+  assert.equal(confirmChecks(base, manha(12 * 60 + 30), '2026-10-01').length, 0); // 30 min: jantar normal
+  // turno depois deste, no mesmo dia
+  assert.match(confirmChecks({ ...base, start: '08:00', end: '12:00', shift: 'Manhã' }, [{ id: 'o', date: '2026-10-02', start: 12 * 60 + 10, end: 17 * 60 }], '2026-10-01')[0], /10 min/);
+  // outro dia, o próprio turno em edição e sobreposição (que é erro, não aviso) não entram
+  assert.equal(confirmChecks(base, [{ id: 'o', date: '2026-10-03', start: 480, end: 13 * 60 }], '2026-10-01').length, 0);
+  assert.equal(confirmChecks(base, [{ id: 'n', date: '2026-10-02', start: 480, end: 13 * 60 }], '2026-10-01').length, 0);
+  assert.equal(confirmChecks(base, [{ id: 'o', date: '2026-10-02', start: 480, end: 14 * 60 }], '2026-10-01').length, 0);
+});
+
 test('sobreposição diz até onde dá para ir', () => {
   assert.match(check({ date: '2026-10-01', shift: 'Noite', start: '16:59', end: '21:00' }).errors[0], /Comece às 17:00 ou depois, ou termine até 15:00/);
 });

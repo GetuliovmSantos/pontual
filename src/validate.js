@@ -48,6 +48,9 @@ export function parseShiftTimes(input) {
 }
 // A partir disto (um turno ou o dia todo) o app pede confirmação antes de salvar: provável erro de digitação.
 export const LONG_SHIFT_MINUTES = 12 * 60;
+// Intervalo de até 15 min entre dois turnos do mesmo dia: pode ser engano, então o app só pergunta.
+// (30 min já é um jantar comum entre tarde e noite, e perguntaria toda vez.)
+export const SHORT_GAP_MINUTES = 15;
 // Data a mais que isto de hoje (ou em outro ano) também pede confirmação.
 export const FAR_DATE_DAYS = 45;
 
@@ -111,6 +114,13 @@ export function confirmChecks(input, records, today) {
     const others = records.filter((r) => r.date === input.date && r.id !== input.id).reduce((sum, r) => sum + (r.end - r.start), 0);
     if (others + end - start >= LONG_SHIFT_MINUTES) items.push(`Com este turno, o dia passa a ter ${formatDuration(others + end - start)}.`);
   }
+  // Sobreposição é erro em validateRecord; aqui só entram os turnos que não se cruzam.
+  records.filter((r) => r.date === input.date && r.id !== input.id).forEach((r) => {
+    const gap = r.end <= start ? start - r.end : r.start >= end ? r.start - end : null;
+    if (gap === null || gap > SHORT_GAP_MINUTES) return;
+    const other = `${formatTime(r.start)} a ${formatTime(r.end)}`;
+    items.push(gap === 0 ? `Este turno emenda no de ${other}, sem intervalo.` : `Só ${gap} min de intervalo entre este turno e o de ${other}.`);
+  });
   return items;
 }
 

@@ -99,6 +99,29 @@ test('repetir último turno copia horários, turno e atividade', async () => {
   assert.notEqual(draft.id, saved[0].id);
 });
 
+test('repetir diz o que copiou e o aviso some ao digitar', async () => {
+  const { records, store, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.repeatLast();
+  assert.equal(store.get().message, 'Copiado de 01/10/2026: Tarde, 13:10 a 18:30 · Turma A. Confira e salve.');
+  assert.equal(records.dismissMessage(), true);
+  assert.equal(store.get().message, '');
+});
+
+test('voltar para hoje: só faz sentido em outro dia e leva a data de volta', async () => {
+  const { records, store } = setup();
+  await records.open('x');
+  assert.equal(records.isToday(), true);
+  records.setDate('2026-09-20');
+  assert.equal(records.isToday(), false);
+  records.goToday();
+  assert.equal(store.get().date, '2026-10-01');
+  assert.equal(records.getDraft().date, '2026-10-01');
+  assert.equal(records.isToday(), true);
+});
+
 test('sem lançamentos, repetir não faz nada', async () => {
   const { records } = setup();
   await records.open('x');

@@ -252,7 +252,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) store.set({ month });
     },
 
-    // Copia turno, atividade e horários do último lançamento para o formulário.
+    // Copia turno, atividade e horários do último lançamento para o formulário e diz o que copiou.
     repeatLast() {
       const last = lastRecord(store.get().records, store.get().date);
       if (isBusy() || !last) return;
@@ -263,7 +263,14 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         note: /^Período \d/.test(last.note) ? draft.note : last.note,
       };
       shiftChosen = true;
-      store.set({ errors: [], warnings: [], message: '' });
+      const what = [`${last.shift}, ${formatTime(last.start)} a ${formatTime(last.end)}`, draft.activity, draft.note].filter(Boolean).join(' · ');
+      store.set({ errors: [], warnings: [], message: `Copiado de ${formatDate(last.date)}: ${what}. Confira e salve.` });
+    },
+
+    // "Voltar para hoje": o dia mostrado deixa de ser outro dia.
+    isToday: () => store.get().date === today(),
+    goToday() {
+      controller.setDate(today());
     },
 
     edit(recordId) {

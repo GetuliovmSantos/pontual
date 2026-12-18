@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- "Repetir último turno" agora diz o que copiou (dia, turno, horário, atividade e turma).
+- Em Hoje, "Voltar para hoje" leva o formulário de volta ao dia de hoje quando outro dia está aberto.
+- Aviso antes de salvar quando o intervalo entre dois turnos do mesmo dia é de 15 min ou menos. Só pergunta: o segundo
+  toque em Salvar grava.
+
 ## [0.3.1] - 2026-12-16
 
 Turmas e relatório de horas em sala, folha no desenho do modelo em papel e correções de um mutirão de testes. Inclui o

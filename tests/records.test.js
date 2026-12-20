@@ -105,7 +105,9 @@ test('repetir diz o que copiou e o aviso some ao digitar', async () => {
   fill();
   await records.save();
   records.repeatLast();
-  assert.equal(store.get().message, 'Copiado de 01/10/2026: Tarde, 13:10 a 18:30 · Turma A. Confira e salve.');
+  assert.equal(store.get().message, 'De 01/10/2026: Tarde, 13:10 a 18:30 · Turma A. Ainda não salvou: confira e salve.');
+  // É só informação (não "Pronto"): a tela compara a mensagem com infoMessage.
+  assert.equal(store.get().infoMessage, store.get().message);
   assert.equal(records.dismissMessage(), true);
   assert.equal(store.get().message, '');
 });

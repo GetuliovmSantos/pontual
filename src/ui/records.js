@@ -51,7 +51,7 @@ function form(state, controller) {
   const invalid = invalidFields(state, draft);
   const noLast = state.records.length === 0;
   // O aviso de "salvo" some quando a pessoa começa outro lançamento.
-  const dismiss = () => { if (controller.dismissMessage()) document.querySelectorAll('.page .notice-success').forEach((node) => node.remove()); };
+  const dismiss = () => { if (controller.dismissMessage()) document.querySelectorAll('.page .notice-success, .page .notice-info').forEach((node) => node.remove()); };
   const text = (id, label, type, name, props = {}) => field(id, label, el('input', {
     id, type, value: draft[name], onInput: (e) => { dismiss(); controller.change(name, e.target.value); }, ...invalid[id], ...props,
   }));
@@ -163,7 +163,7 @@ export function todayView(ctx) {
       && notice('error', state.failure.text, el('div', { class: 'row' },
         button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'rec-retry' }))),
     ...state.warnings.map((text) => notice('warning', text)),
-    state.message && notice('success', state.message, state.undo
+    state.message && notice(state.message === state.infoMessage ? 'info' : 'success', state.message, state.undo
       ? el('div', { class: 'row' }, button('Desfazer', () => { requestFocus('day-title'); controller.undoRemove(); }, { id: 'rec-undo', disabled: state.status !== 'idle' }))
       : null),
     state.classPending && notice('warning', `A turma "${state.classPending.name}" não foi cadastrada (o turno está salvo). ${state.classPending.error}`,

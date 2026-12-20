@@ -23,7 +23,7 @@ const ratio = (a, b) => {
 const pairs = [
   ['text', 'bg', 4.5], ['text', 'surface', 4.5], ['text-soft', 'bg', 4.5], ['text-soft', 'surface', 4.5],
   ['on-primary', 'primary', 4.5], ['primary', 'bg', 4.5], ['primary', 'surface', 4.5],
-  ['success-fg', 'success-bg', 4.5], ['danger-fg', 'danger-bg', 4.5], ['warning-fg', 'warning-bg', 4.5],
+  ['success-fg', 'success-bg', 4.5], ['info-fg', 'info-bg', 4.5], ['danger-fg', 'danger-bg', 4.5], ['warning-fg', 'warning-bg', 4.5],
   ['success-fg', 'surface', 4.5], ['danger-fg', 'surface', 4.5], ['warning-fg', 'surface', 4.5],
   ['success-fg', 'weekend-bg', 4.5], ['success-fg', 'bg', 4.5], ['on-primary', 'primary', 4.5], ['text-soft', 'today-bg', 4.5],
   ['primary', 'weekend-bg', 3], ['primary', 'bg', 3],

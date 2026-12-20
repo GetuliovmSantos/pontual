@@ -157,6 +157,8 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   checkDay();
   updates.check();
+  // Com um campo em foco (formulário de Ajustes, por exemplo) não redesenha a tela por baixo da pessoa.
+  if (!document.activeElement?.matches('input, textarea, select')) records.controller?.refreshData();
 });
 setInterval(checkDay, 60 * 1000);
 setInterval(() => updates.check(), 30 * 60 * 1000);

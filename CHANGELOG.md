@@ -7,6 +7,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+- Mês > Meses: uma linha por mês com as horas (e uma barra para comparar) e o valor bruto aproximado. Tocar no mês abre o calendário dele.
+
+### Alterado
+- Ao voltar para o app (por exemplo, do celular para o computador), ele relê a planilha sozinho e mostra o que foi lançado no outro aparelho. Não relê se houver algo digitado, uma edição em curso ou o login vencido, e no máximo uma vez por minuto.
+
 ## [0.3.3] - 2026-12-20
 
 Ajuste pequeno em Hoje. A planilha não muda (continua no formato 3).

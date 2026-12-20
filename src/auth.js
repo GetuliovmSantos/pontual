@@ -123,6 +123,8 @@ export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(
     // Chame no início de um clique (ex.: "Salvar") para renovar antes de expirar.
     ensureFresh: () => (isFresh() ? Promise.resolve() : requestToken({ prompt: '' })),
     hasToken: () => token !== null,
+    // Sem abrir popup: o token ainda vale? (Quem relê sozinho, sem clique, só age se valer.)
+    isFresh,
     fetch: authorizedFetch,
   };
 }

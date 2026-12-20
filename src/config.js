@@ -4,9 +4,9 @@ export const APP_ID = 'pontual';
 // Marca das planilhas que o usuário tirou de uso: o app não as procura mais.
 export const ARCHIVED_APP_ID = 'pontual-arquivada';
 // Toda mudança no app sobe a versão (o CI confere). Entre releases usamos X.Y.Z-beta.N; na release, sai o sufixo.
-export const APP_VERSION = '0.3.2';
+export const APP_VERSION = '0.3.3-beta.1';
 // Data da última mudança, mostrada no rodapé junto com a versão (aaaa-mm-dd).
-export const APP_UPDATED = '2026-12-18';
+export const APP_UPDATED = '2026-12-20';
 export const SCHEMA_VERSION = 3;
 
 export const CLIENT_ID = '854316851759-7psh252kgamp9k4rjfun18bt7pg3d9vc.apps.googleusercontent.com';

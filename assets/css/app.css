@@ -155,6 +155,7 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .notice-error { color: var(--danger-fg); background: var(--danger-bg); }
 .notice-warning { color: var(--warning-fg); background: var(--warning-bg); }
 .notice-success { color: var(--success-fg); background: var(--success-bg); }
+.notice-info { color: var(--info-fg); background: var(--info-bg); }
 .notice ul { margin: 0; padding-left: 1.25rem; }
 .notice .row { margin-top: 0.5rem; }
 

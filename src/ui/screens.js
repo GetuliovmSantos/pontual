@@ -112,7 +112,7 @@ export function render(root, ctx) {
   root.replaceChildren(el('h1', {}, 'Pontual'), ...screens[ctx.state.screen](ctx).filter(Boolean));
   document.title = ctx.state.screen === 'ready' ? `${TABS[ctx.route.tab].label} · Pontual` : 'Pontual';
   revealActiveTab(root);
-  announcer.update([...root.querySelectorAll('.notice-success, .notice-warning, [data-announce]')].map((node) => node.textContent));
+  announcer.update([...root.querySelectorAll('.notice-success, .notice-info, .notice-warning, [data-announce]')].map((node) => node.textContent));
   const target = focused ? document.getElementById(focused) : null;
   const wait = target ? target.matches(':disabled') : ctx.state.screen === 'busy';
   held = focused && wait ? focused : null;

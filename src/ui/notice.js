@@ -6,6 +6,8 @@ const KINDS = {
   // Sem role: quem anuncia é a região fixa (announce.js), uma vez só.
   warning: { symbol: '⚠', label: 'Atenção' },
   success: { symbol: '✓', label: 'Pronto' },
+  // Informa sem dizer que algo foi salvo (ex.: turno copiado, ainda por conferir).
+  info: { symbol: 'ℹ', label: 'Copiado' },
 };
 
 export function notice(kind, ...children) {

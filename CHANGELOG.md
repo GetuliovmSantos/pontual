@@ -7,6 +7,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.3.3] - 2026-12-20
+
+Ajuste pequeno em Hoje. A planilha não muda (continua no formato 3).
+
 ### Alterado
 - O aviso de "Repetir último turno" deixou de parecer "Pronto": agora é um aviso azul de informação ("ℹ Copiado"), que diz de que dia veio o turno e que ainda não foi salvo.
 

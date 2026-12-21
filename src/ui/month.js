@@ -203,7 +203,6 @@ export function monthView(ctx) {
       stats: monthStats(days),
       open: ctx.ui.state.summaryOpen === true,
       onToggle: (open) => ctx.ui.quiet({ summaryOpen: open }),
-      checks: items.length,
     }) : []),
     ...subTabs({
       id: 'mes',

@@ -157,9 +157,6 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .today-line { margin: 0 0 var(--gap); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .row #f-save { flex: 2 1 10rem; }
 .link-btn { min-height: 2.75rem; padding: 0.25rem 0; border: 0; background: none; color: var(--primary); text-decoration: underline; text-align: left; }
-.badge { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.25rem 0.75rem; border: 1px solid currentcolor; border-radius: 999px; text-decoration: none; font-size: 0.875rem; }
-.badge-ok { color: var(--success-fg); background: var(--success-bg); }
-.badge-warn { color: var(--warning-fg); background: var(--warning-bg); }
 
 /* Parâmetros: uma linha cada, que abre ao tocar. */
 .param { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 0.5rem; }

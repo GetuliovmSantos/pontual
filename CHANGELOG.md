@@ -8,6 +8,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ## [Não lançado]
 
 ### Alterado
+- Novo logo: um "P" com um ponto verde (o ponto batido), no lugar do relógio genérico. Escolhido por um júri de propostas; legível em 16 px e nos temas claro e escuro.
 - O projeto agora mora na organização `Pontual-app` do GitHub (`Pontual-app/pontual`). O site passou para <https://pontual-app.github.io/pontual/>; o endereço antigo deixou de abrir. Seus dados não mudam: a planilha continua no seu Drive.
 
 ## [0.4.1] - 2026-12-21

@@ -7,6 +7,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.4.1] - 2026-12-21
+
+Layout do dia a dia: abas do Mês mais enxutas, Hoje mais rápido e calendário mais legível. A planilha não muda (continua no formato 3).
+
 ### Alterado
 - Abas do Mês mais enxutas: Dias (com Calendário, Lista e Grade), Meses e Relatórios; Conferências e Consulta ficam no menu "Mais" (que mostra quantas conferências há).
 - Hoje abre no primeiro turno livre do dia, já com o horário padrão dele (o de Ajustes). O total de hoje e da semana fica acima do formulário, Salvar ganha destaque e "Cadastrar turma" fica discreto.

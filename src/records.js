@@ -20,8 +20,13 @@ const sameContent = (record, input) => record.date === input.date && record.shif
 
 const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const isPeriodRef = (note) => /^Período \d/.test(note);
-export function createRecords({ auth, sheets, store, newId, today, now = () => new Date().toISOString() }) {
+// Releitura ao voltar para o app: no máximo uma por minuto.
+const REFRESH_EVERY_MS = 60 * 1000;
+export function createRecords({ auth, sheets, store, newId, today, now = () => new Date().toISOString(), clock = Date.now }) {
   let spreadsheetId = null;
+  // Quantas ações (carregar, salvar...) já começaram, e quando foi a última leitura: a releitura silenciosa confere os dois.
+  let actions = 0;
+  let lastRead = 0;
   // Trocada ao entrar e ao sair: o que ficou pendente de outra sessão não grava nem mostra mais nada.
   // "running" conta as operações em andamento (um recarregamento no meio não libera o botão Salvar).
   let session = { running: 0 };
@@ -94,6 +99,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return result;
     };
     mine.running += 1;
+    actions += 1;
     store.set({ status, failure: null, errors: [], warnings: [], message: '' });
     try {
       await live(gate);
@@ -188,6 +194,26 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return true;
     },
 
+    // Ao voltar para o app: relê a planilha em silêncio, para o que foi lançado em outro aparelho aparecer. Nunca
+    // abre popup, nunca mostra falha e nunca atropela o que a pessoa está fazendo.
+    async refreshData() {
+      const state = store.get();
+      if (!spreadsheetId || !state.loaded || isBusy() || controller.hasUnsaved() || state.editingId || state.confirmingId) return false;
+      if (!auth.isFresh?.() || clock() - lastRead < REFRESH_EVERY_MS) return false;
+      const mine = session;
+      const startedAt = actions;
+      lastRead = clock();
+      try {
+        const data = await sheets.load(spreadsheetId);
+        // Se algo começou no meio (salvar, excluir...), esta leitura já pode estar velha.
+        if (mine !== session || actions !== startedAt || isBusy()) return false;
+        store.set(data);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     // Resolve com true se carregou; false se falhou (a falha fica no estado).
     load(gate = auth.ensureFresh()) {
       return perform('loading', { name: 'load' }, gate, async (id, live) => {
@@ -196,6 +222,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         draft ??= blankDraft(store.get().date, data.activities, data.records);
         // O catálogo pode ter ganhado atividades desde que o formulário foi aberto.
         draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
+        lastRead = clock();
         store.set({ ...data, loaded: true, status: 'idle' });
       }).then(() => !store.get().failure);
     },

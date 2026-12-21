@@ -279,6 +279,15 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .grid .slot .time { display: block; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .grid .slot .what { display: block; font-size: 0.8rem; color: var(--text-soft); overflow-wrap: anywhere; }
 .grid td.none { color: var(--text-soft); }
+
+/* Mês > Meses: tabela estreita, cabe em 360 px; a barra é um <meter>. */
+.months { width: 100%; border-collapse: collapse; }
+.months th, .months td { padding: 0.5rem 0.25rem; border-bottom: 1px solid var(--border-soft); text-align: left; vertical-align: top; }
+.months thead th { font-size: 0.875rem; color: var(--text-soft); }
+.months tbody th { font-weight: 600; }
+.months .day-link { border: 0; background: transparent; font-weight: 600; color: var(--primary); padding: 0.25rem 0; text-align: left; }
+.months td:last-child { text-align: right; }
+.months meter { display: block; width: 100%; min-width: 5rem; max-width: 12rem; height: 0.75rem; }
 .grid tbody tr.grid-day { cursor: pointer; }
 .grid tbody tr.grid-day:hover { outline: 2px solid var(--primary); outline-offset: -2px; }
 .grid .grid-detail > td { padding: 0.75rem 1rem 0; background: var(--surface); }

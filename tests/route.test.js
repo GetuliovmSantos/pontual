@@ -15,6 +15,7 @@ test('abas e sub-abas válidas são respeitadas', () => {
   assert.deepEqual(parseRoute('#/mes/conferencias'), { tab: 'mes', sub: 'conferencias' });
   assert.deepEqual(parseRoute('#/mes/consulta'), { tab: 'mes', sub: 'consulta' });
   assert.deepEqual(parseRoute('#/mes/relatorios'), { tab: 'mes', sub: 'relatorios' });
+  assert.deepEqual(parseRoute('#/mes/meses'), { tab: 'mes', sub: 'meses' });
   assert.deepEqual(parseRoute('#/ajustes/aparencia'), { tab: 'ajustes', sub: 'aparencia' });
   assert.deepEqual(parseRoute('#/ajustes/conta'), { tab: 'ajustes', sub: 'conta' });
 });

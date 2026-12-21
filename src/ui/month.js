@@ -5,6 +5,7 @@ import { calendarView, dayPanel, defaultDay, scrollToDayPanel } from './calendar
 import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
 import { dayLabels, formatHours, formatHoursShort, monthLabel, paidText, shiftLabel } from './format.js';
+import { monthsView } from './months.js';
 import { rangeView } from './range.js';
 import { reportsView } from './reports.js';
 import { summaryStrip } from './summary.js';
@@ -132,10 +133,11 @@ export function monthView(ctx) {
     grade: () => gridView(days, ctx),
     conferencias: () => checksView(items),
     consulta: () => rangeView(ctx, dayRow),
+    meses: () => monthsView(ctx),
     relatorios: () => reportsView(ctx),
   }[ctx.route.sub]();
   // A consulta tem as próprias datas: o navegador de mês e o resumo do mês não se aplicam a ela.
-  const byMonth = ctx.route.sub !== 'consulta';
+  const byMonth = !['consulta', 'meses'].includes(ctx.route.sub);
   // A folha é de um mês, mas o resumo do mês não ajuda ali.
   const withStrip = byMonth && ctx.route.sub !== 'relatorios';
 
@@ -146,6 +148,7 @@ export function monthView(ctx) {
     ...(ctx.wide() || ctx.route.sub === 'grade' ? [{ id: 'grade', label: 'Grade' }] : []),
     { id: 'conferencias', label: items.length ? `Conferências (${items.length})` : 'Conferências' },
     { id: 'consulta', label: 'Consulta' },
+    { id: 'meses', label: 'Meses' },
     { id: 'relatorios', label: 'Relatórios' },
   ];
 

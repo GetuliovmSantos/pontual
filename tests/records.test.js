@@ -605,3 +605,86 @@ test('cadastrar turma sem o nome pergunta antes e salva sem turma', async () => 
   await records.save();
   assert.equal(saved[0].note, '');
 });
+
+// ---- Releitura ao voltar para o app (celular e computador) ----
+function setupRefresh() {
+  const base = setup();
+  let time = 1_000_000;
+  const remote = []; // o que "outro aparelho" gravou
+  let reads = 0;
+  const gate = { fresh: true, hold: null };
+  const sheets = {
+    ...base.sheets,
+    load: async () => {
+      reads += 1;
+      if (gate.hold) await gate.hold;
+      return { records: [...base.saved, ...remote], activities: [{ name: 'Turma A', type: 'Sala', active: true }], problems: [] };
+    },
+  };
+  const store = createStore({});
+  const auth = { ensureFresh: async () => {}, signIn: async () => {}, isFresh: () => gate.fresh };
+  let n = 0;
+  const records = createRecords({ auth, sheets, store, newId: () => `r${n += 1}`, today: () => '2026-10-01', clock: () => time });
+  const elsewhere = { id: 'outro', date: '2026-09-30', shift: 'Tarde', activity: 'Turma A', type: 'Sala', start: 780, end: 1020, note: '' };
+  return { records, store, remote, gate, elsewhere, reads: () => reads, wait: (ms) => { time += ms; } };
+}
+
+test('releitura: traz o que outro aparelho lançou, sem mostrar "carregando"', async () => {
+  const { records, store, remote, elsewhere, wait } = setupRefresh();
+  await records.open('x');
+  wait(61_000);
+  remote.push(elsewhere);
+  assert.equal(await records.refreshData(), true);
+  assert.equal(store.get().records.length, 1);
+  assert.equal(store.get().status, 'idle');
+});
+
+test('releitura: no máximo uma por minuto, e não com token vencido', async () => {
+  const { records, gate, reads, wait } = setupRefresh();
+  await records.open('x');
+  assert.equal(await records.refreshData(), false); // acabou de carregar
+  wait(61_000);
+  gate.fresh = false;
+  assert.equal(await records.refreshData(), false); // sem popup sem clique
+  assert.equal(reads(), 1);
+  gate.fresh = true;
+  assert.equal(await records.refreshData(), true);
+  assert.equal(await records.refreshData(), false);
+});
+
+test('releitura: não mexe quando há algo digitado, edição ou exclusão pedindo confirmação', async () => {
+  const { records, reads, wait } = setupRefresh();
+  await records.open('x');
+  wait(61_000);
+  records.change('start', '13:10');
+  assert.equal(await records.refreshData(), false);
+  assert.equal(reads(), 1);
+});
+
+test('releitura: se um salvamento começa durante a leitura, a leitura velha é descartada', async () => {
+  const { records, store, gate, wait } = setupRefresh();
+  await records.open('x');
+  wait(61_000);
+  let release;
+  gate.hold = new Promise((resolve) => { release = resolve; });
+  const reading = records.refreshData();
+  records.change('start', '13:10');
+  records.change('end', '18:30');
+  const saving = records.save();
+  release();
+  assert.equal(await reading, false);
+  gate.hold = null;
+  await saving;
+  assert.equal(store.get().records.length, 1); // o turno salvo continua na tela
+});
+
+test('releitura: falha do Google não aparece na tela', async () => {
+  const { records, store, wait } = setupRefresh();
+  await records.open('x');
+  wait(61_000);
+  const failing = createRecords({
+    auth: { ensureFresh: async () => {}, isFresh: () => true }, store: createStore({}), newId: () => 'z', today: () => '2026-10-01', clock: () => 0,
+    sheets: { load: async () => { throw new Error('rede'); } },
+  });
+  assert.equal(await failing.refreshData(), false);
+});

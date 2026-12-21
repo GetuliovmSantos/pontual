@@ -7,6 +7,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.4.0] - 2026-12-21
+
+Comparar meses e conferir o que foi lançado em outro aparelho. A planilha não muda (continua no formato 3).
+
 ### Adicionado
 - Mês > Meses: uma linha por mês com as horas (e uma barra para comparar) e o valor bruto aproximado. Tocar no mês abre o calendário dele.
 

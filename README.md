@@ -3,8 +3,8 @@
 Controle de horas na web, feito para usar no celular. Os registros ficam numa planilha Google na sua própria conta. O
 Pontual não tem servidor nem banco de dados, e quem desenvolve o app não tem acesso aos seus dados.
 
-Site: <https://getuliovmsantos.github.io/pontual/>
-Privacidade: <https://getuliovmsantos.github.io/pontual/privacy.html>
+Site: <https://pontual-app.github.io/pontual/>
+Privacidade: <https://pontual-app.github.io/pontual/privacy.html>
 
 ## O que ele faz
 
@@ -90,7 +90,7 @@ foi escolhida.
    adicione o seu e-mail em **Usuários de teste**.
 4. Em **Acesso a dados**, adicione apenas o escopo `.../auth/drive.file`.
 5. Em **Clientes**, crie um cliente do tipo **Aplicativo da Web** com as **origens JavaScript autorizadas**
-   `http://localhost:5500` e `https://<seu-usuario>.github.io`. Não há URI de redirecionamento, e o client secret não é
+   `http://localhost:5500` e `https://<usuario-ou-organizacao>.github.io`. Não há URI de redirecionamento, e o client secret não é
    usado.
 6. Copie o ID do cliente para `CLIENT_ID` em `src/config.js`. Esse ID é público.
 
@@ -103,8 +103,8 @@ foi escolhida.
 
 Em `privacy.html` e neste README, troque os links para o seu endereço.
 
-Páginas de um mesmo usuário em `github.io` dividem a mesma origem, e com ela o armazenamento do navegador e a origem
-autorizada no Google. Publique na mesma conta apenas páginas em que você confia.
+Páginas de um mesmo usuário ou organização em `github.io` dividem a mesma origem, e com ela o armazenamento do navegador e a origem
+autorizada no Google. Publique na mesma conta ou organização apenas páginas em que você confia.
 
 ## Rodar no computador
 

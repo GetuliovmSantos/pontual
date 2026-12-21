@@ -5,6 +5,7 @@ import { calendarView, dayPanel, defaultDay, scrollToDayPanel } from './calendar
 import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
 import { dayLabels, formatHours, formatHoursShort, monthLabel, paidText, shiftLabel } from './format.js';
+import { moreMenu } from './moremenu.js';
 import { monthsView } from './months.js';
 import { rangeView } from './range.js';
 import { reportsView } from './reports.js';
@@ -117,6 +118,30 @@ function calendarTab(days, state, ctx) {
     dayPanel({ day, ctx }))];
 }
 
+// As visões do mês: "Dias" (calendário, lista ou grade), "Meses", "Relatórios" e, no menu "Mais", Conferências e Consulta.
+const DAY_VIEWS = ['calendario', 'lista', 'grade'];
+const MORE_VIEWS = ['conferencias', 'consulta'];
+const groupOf = (sub) => (DAY_VIEWS.includes(sub) ? 'dias' : MORE_VIEWS.includes(sub) ? 'mais' : sub);
+
+// Escolhe como ver os dias; a grade só é oferecida em tela larga (a rota dela sempre vale).
+function dayViewSwitch(ctx) {
+  const options = [
+    { id: 'calendario', label: 'Calendário' }, { id: 'lista', label: 'Lista' },
+    ...(ctx.wide() || ctx.route.sub === 'grade' ? [{ id: 'grade', label: 'Grade' }] : []),
+  ];
+  return el('fieldset', { class: `seg views${options.length === 2 ? ' two' : ''}` }, el('legend', { class: 'sr-only' }, 'Ver os dias como'),
+    ...options.map((option) => el('label', {},
+      el('input', {
+        type: 'radio', name: 'dayview', id: `dayview-${option.id}`, value: option.id, checked: ctx.route.sub === option.id,
+        onClick: () => {
+          ctx.ui.quiet({ dayView: option.id });
+          requestFocus(`dayview-${option.id}`);
+          ctx.navigate('mes', option.id);
+        },
+      }),
+      el('span', {}, option.label))));
+}
+
 export function monthView(ctx) {
   const state = ctx.records.state;
   const controller = ctx.records.controller;
@@ -128,9 +153,9 @@ export function monthView(ctx) {
   const busy = state.status !== 'idle';
 
   const content = {
-    calendario: () => calendarTab(days, state, ctx),
-    lista: () => listView(days, ctx),
-    grade: () => gridView(days, ctx),
+    calendario: () => [dayViewSwitch(ctx), ...calendarTab(days, state, ctx)],
+    lista: () => [dayViewSwitch(ctx), ...listView(days, ctx)],
+    grade: () => [dayViewSwitch(ctx), ...gridView(days, ctx)],
     conferencias: () => checksView(items),
     consulta: () => rangeView(ctx, dayRow),
     meses: () => monthsView(ctx),
@@ -141,16 +166,28 @@ export function monthView(ctx) {
   // A folha é de um mês, mas o resumo do mês não ajuda ali.
   const withStrip = byMonth && ctx.route.sub !== 'relatorios';
 
-  // A grade é uma tabela larga: só aparece como opção em tela larga (a rota continua válida).
   const tabs = [
-    { id: 'calendario', label: 'Calendário' },
-    { id: 'lista', label: 'Lista' },
-    ...(ctx.wide() || ctx.route.sub === 'grade' ? [{ id: 'grade', label: 'Grade' }] : []),
-    { id: 'conferencias', label: items.length ? `Conferências (${items.length})` : 'Conferências' },
-    { id: 'consulta', label: 'Consulta' },
+    { id: 'dias', label: 'Dias' },
     { id: 'meses', label: 'Meses' },
     { id: 'relatorios', label: 'Relatórios' },
   ];
+  const more = MORE_VIEWS.includes(ctx.route.sub) ? ctx.route.sub : null;
+  // Pendência não pode ficar escondida atrás do "Mais": o número aparece no botão.
+  const menu = moreMenu({
+    id: 'mes-more',
+    label: items.length ? `Mais (${items.length})` : 'Mais',
+    items: [
+      { id: 'conferencias', label: items.length ? `Conferências (${items.length})` : 'Conferências' },
+      { id: 'consulta', label: 'Consulta' },
+    ],
+    activeId: more,
+    onSelect: (sub) => ctx.navigate('mes', sub),
+  });
+  // "Dias" volta para a última forma de ver os dias que a pessoa usou.
+  const lastDayView = () => {
+    const saved = ctx.ui.state.dayView;
+    return saved === 'lista' || (saved === 'grade' && ctx.wide()) ? saved : 'calendario';
+  };
 
   return [
     byMonth && el('div', { class: 'month-nav' },
@@ -171,8 +208,10 @@ export function monthView(ctx) {
       id: 'mes',
       label: 'Visões do mês',
       tabs,
-      active: ctx.route.sub,
-      onSelect: (sub, options) => ctx.navigate('mes', sub, options),
+      active: groupOf(ctx.route.sub),
+      onSelect: (tab, options) => ctx.navigate('mes', tab === 'dias' ? lastDayView() : tab, options),
+      extra: menu,
+      labelledBy: more ? 'mes-more' : null,
       content,
     }),
     busy ? el('p', { 'data-announce': true, class: 'soft' }, 'Atualizando…') : null,

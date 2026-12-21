@@ -7,6 +7,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+- O projeto agora mora na organização `Pontual-app` do GitHub (`Pontual-app/pontual`). O site passou para <https://pontual-app.github.io/pontual/>; o endereço antigo deixou de abrir. Seus dados não mudam: a planilha continua no seu Drive.
+
 ## [0.4.1] - 2026-12-21
 
 Layout do dia a dia: abas do Mês mais enxutas, Hoje mais rápido e calendário mais legível. A planilha não muda (continua no formato 3).

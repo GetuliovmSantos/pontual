@@ -6,7 +6,7 @@ Mesmo assim, se você achar uma falha, queremos saber antes de ela ser divulgada
 ## Como relatar
 
 Use o relato **privado** do GitHub: aba **Security** do repositório > **Report a vulnerability**
-(<https://github.com/GetuliovmSantos/pontual/security/advisories/new>). Não abra uma issue pública com os detalhes.
+(<https://github.com/Pontual-app/pontual/security/advisories/new>). Não abra uma issue pública com os detalhes.
 
 Conte o que você viu, como reproduzir e o que isso permitiria fazer. Não inclua dados pessoais de verdade.
 

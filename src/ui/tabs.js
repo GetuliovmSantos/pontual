@@ -25,7 +25,8 @@ export function revealActiveTab(root) {
   else if (inner.left < outer.left) list.scrollLeft -= outer.left - inner.left;
 }
 
-export function subTabs({ id, label, tabs, active, onSelect, content }) {
+// extra: nó ao lado das abas (o menu "Mais"). labelledBy: quem rotula o painel quando a vista ativa não é uma das abas.
+export function subTabs({ id, label, tabs, active, onSelect, content, extra = null, labelledBy = null }) {
   const tabId = (tab) => `${id}-tab-${tab}`;
   const panelId = `${id}-panel`;
 
@@ -48,11 +49,12 @@ export function subTabs({ id, label, tabs, active, onSelect, content }) {
       id: tabId(tab.id),
       'aria-selected': String(tab.id === active),
       'aria-controls': panelId,
-      tabindex: tab.id === active ? '0' : '-1',
+      // Sem aba ativa (a vista é do menu "Mais"), a primeira continua alcançável pelo teclado.
+      tabindex: tab.id === active || (index === 0 && !tabs.some((other) => other.id === active)) ? '0' : '-1',
       onClick: () => onSelect(tab.id),
       onKeyDown: (event) => onKeyDown(event, index),
     }, tab.label)));
 
-  const panel = el('div', { role: 'tabpanel', id: panelId, 'aria-labelledby': tabId(active), tabindex: '0' }, ...content);
-  return [list, panel];
+  const panel = el('div', { role: 'tabpanel', id: panelId, 'aria-labelledby': labelledBy ?? tabId(active), tabindex: '0' }, ...content);
+  return [extra ? el('div', { class: 'tabs-row' }, list, extra) : list, panel];
 }

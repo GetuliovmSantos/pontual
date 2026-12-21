@@ -57,7 +57,8 @@ export function summaryView(state, { prompt = true } = {}) {
 
 // Faixa compacta do topo do mês: o essencial em poucos números e o resto em "Ver detalhes".
 // stats: resultado de monthStats; open e onToggle guardam se os detalhes estão abertos.
-export function summaryStrip(state, { stats, open = false, onToggle = () => {} }) {
+// checks: quantas conferências há (0 = sem pendências; null = não mostrar o selo).
+export function summaryStrip(state, { stats, open = false, onToggle = () => {}, checks = null }) {
   const totals = monthTotals(state.records, state.params, state.conversion, state.month);
   if (totals.shifts === 0) return [el('div', { class: 'card' }, el('p', {}, 'Nenhum turno neste mês.'))];
 
@@ -75,6 +76,8 @@ export function summaryStrip(state, { stats, open = false, onToggle = () => {} }
         ? el('div', {}, el('strong', { class: 'big' }, `≈ ${formatMoney(totals.bruto)}`), el('span', { class: 'soft' }, 'bruto aproximado'))
         : null),
     el('p', { class: 'strip-line' }, line),
+    checks === null ? null : el('p', { class: 'strip-line' }, el('a', { href: hrefFor('mes', 'conferencias'), class: `badge ${checks ? 'badge-warn' : 'badge-ok'}` },
+      checks ? `⚠ ${plural(checks, 'conferência', 'conferências')} para ver` : '✓ Conferências: sem pendências')),
     totals.planejamentoMinutes > 0
       ? el('p', { class: 'hint' }, `+ ${formatHours(totals.planejamentoMinutes)} de planejamento${hasMoney ? ' (entra no valor)' : ''}`)
       : null,

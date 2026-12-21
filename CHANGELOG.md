@@ -11,6 +11,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Mês > Meses: uma linha por mês com as horas (e uma barra para comparar) e o valor bruto aproximado. Tocar no mês abre o calendário dele.
 
 ### Alterado
+- Abas do Mês mais enxutas: Dias (com Calendário, Lista e Grade), Meses e Relatórios; Conferências e Consulta ficam no menu "Mais" (que mostra quantas conferências há). Conferências também aparece como selo no resumo do mês.
+- Hoje abre no primeiro turno livre do dia, já com o horário padrão dele (o de Ajustes). O total de hoje e da semana fica acima do formulário, Salvar ganha destaque e "Cadastrar turma" fica discreto.
+- Calendário: horas e somas da semana em letra maior, e todos os dias com borda, para não depender só do tom do fundo.
 - Ao voltar para o app (por exemplo, do celular para o computador), ele relê a planilha sozinho e mostra o que foi lançado no outro aparelho. Não relê se houver algo digitado, uma edição em curso ou o login vencido, e no máximo uma vez por minuto.
 
 ## [0.3.3] - 2026-12-20

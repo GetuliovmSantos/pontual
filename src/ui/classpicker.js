@@ -31,7 +31,7 @@ export function classPicker({ prefix, target, nameKey, classes, hidden, set }) {
     el('label', { for: `${prefix}-turma` }, 'Turma'),
     select,
     el('button', {
-      type: 'button', id: `${prefix}-class-open`,
+      type: 'button', id: `${prefix}-class-open`, class: 'link-btn',
       onClick: () => {
         set('adding', { previous: target[nameKey] ?? '' });
         show(true);

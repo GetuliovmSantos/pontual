@@ -155,6 +155,10 @@ export function todayView(ctx) {
       && notice('warning', `Há linhas na aba Lançamentos que o app não consegue ler (linhas ${state.problems.join(', ')}). Veja as Conferências.`),
     !state.activities.some((a) => a.active)
       && notice('warning', 'Nenhuma atividade ativa. Cadastre uma em Ajustes > Atividades e volte aqui.'),
+    // O total de hoje e da semana ficam acima do formulário: de relance, sem rolar.
+    el('p', { class: 'today-line' },
+      el('strong', {}, state.date === ctx.today() ? 'Hoje' : formatDate(state.date).slice(0, 5)), `: ${formatHours(total.paidMinutes)} · `,
+      el('strong', {}, 'Semana'), `: ${formatHours(week.paidMinutes)}`),
     form(state, controller),
     controller.confirmFor() && notice('warning', 'Confira antes de salvar:', el('ul', {}, ...controller.confirmFor().items.map((text) => el('li', {}, text))),
       el('p', { class: 'hint' }, 'Se estiver certo, toque em "Confirmar e salvar". Para corrigir, mude o campo.')),

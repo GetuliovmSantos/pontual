@@ -142,6 +142,25 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .page-mes .tabs { gap: 0; flex-wrap: wrap; }
 .page-mes .tabs button { flex: 1 0 auto; padding-left: 0.35rem; padding-right: 0.35rem; font-size: 0.875rem; }
 
+/* Abas do Mês + menu "Mais" na mesma linha. */
+.tabs-row { display: flex; align-items: flex-end; border-bottom: 1px solid var(--border); margin-bottom: var(--gap); }
+.tabs-row .tabs { flex: 1; border-bottom: 0; margin-bottom: 0; }
+.more { position: relative; }
+.more-btn { border: 0; border-bottom: 3px solid transparent; border-radius: var(--radius) var(--radius) 0 0; background: none; padding: 0.5rem 0.75rem; font-size: 0.875rem; white-space: nowrap; }
+.more.is-active .more-btn { border-bottom-color: var(--accent, var(--primary)); font-weight: 600; }
+.more-list { position: absolute; right: 0; top: 100%; z-index: 5; min-width: 12rem; list-style: none; margin: 0; padding: 0.25rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.more-list[hidden] { display: none; }
+.more-list button { width: 100%; min-height: 2.75rem; text-align: left; border: 0; background: none; }
+.more-list button[aria-current="true"] { font-weight: 600; text-decoration: underline; }
+.seg.views.two { grid-template-columns: repeat(2, 1fr); }
+/* Hoje: o total de hoje e da semana fica de relance; Salvar pesa mais que o resto; o raro tem cara de link. */
+.today-line { margin: 0 0 var(--gap); font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.row #f-save { flex: 2 1 10rem; }
+.link-btn { min-height: 2.75rem; padding: 0.25rem 0; border: 0; background: none; color: var(--primary); text-decoration: underline; text-align: left; }
+.badge { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0.25rem 0.75rem; border: 1px solid currentcolor; border-radius: 999px; text-decoration: none; font-size: 0.875rem; }
+.badge-ok { color: var(--success-fg); background: var(--success-bg); }
+.badge-warn { color: var(--warning-fg); background: var(--warning-bg); }
+
 /* Parâmetros: uma linha cada, que abre ao tocar. */
 .param { background: var(--surface); border: 1px solid var(--border-soft); border-radius: var(--radius); margin-bottom: 0.5rem; }
 .param > summary { min-height: 2.75rem; padding: 0.75rem 1rem; cursor: pointer; font-weight: 600; }
@@ -241,23 +260,23 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .cal-wrap { margin: 0 -0.5rem var(--gap); }
 .cal { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.cal th { padding: 0.25rem 0; font-size: 0.75rem; font-weight: 600; color: var(--text-soft); text-align: center; }
+.cal th { padding: 0.25rem 0; font-size: 0.85rem; font-weight: 600; color: var(--text-soft); text-align: center; }
 .cal .week-col, .cal .week-sum { width: 3.25rem; }
 .cal td { padding: 2px; }
 .cal-day {
   width: 100%; min-height: 3.25rem; padding: 0.25rem 0; gap: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-  line-height: 1.2; background: transparent; border: 2px solid transparent; border-radius: var(--radius);
+  line-height: 1.2; background: var(--surface); border: 2px solid var(--border-soft); border-radius: var(--radius);
 }
 .cal-day .num { font-weight: 600; }
-.cal-day .hrs, .cal-day .vale-mark { font-size: 0.7rem; }
-.cal-day .hrs { color: var(--text-soft); }
+.cal-day .hrs, .cal-day .vale-mark { font-size: 0.8rem; }
+.cal-day .hrs { color: var(--text); }
 .cal-day .vale-mark { color: var(--success-fg); font-weight: 700; }
 .cal-day.weekend { background: var(--weekend-bg); }
 .cal-day.today { border-color: var(--primary); }
 .cal-day[aria-pressed="true"] { color: var(--on-primary); background: var(--primary); border-color: var(--primary); }
 .cal-day[aria-pressed="true"] .hrs, .cal-day[aria-pressed="true"] .vale-mark { color: inherit; }
-.cal .week-sum { text-align: center; font-size: 0.75rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.cal .week-sum { text-align: center; font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 .day-panel { margin-bottom: var(--gap); }
 @media (min-width: 900px) {
   .cal-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 1fr); gap: 1.5rem; align-items: start; }

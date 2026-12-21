@@ -54,13 +54,22 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   const lastRecord = (records, date) => records.filter((r) => r.date <= date)
     .sort((a, b) => (a.date === b.date ? b.start - a.start : a.date < b.date ? 1 : -1))[0];
 
-  function blankDraft(date, activities = store.get().activities, records = store.get().records) {
+  // Os horários que o turno tem por padrão (os de Ajustes, ou os do app).
+  const defaultsFor = (shift, report = store.get().report) => {
+    const [start, end] = shiftTimes(report)[shift] ?? ['', ''];
+    return { start, end };
+  };
+
+  // Abre já no primeiro turno livre do dia (Manhã, senão Tarde, senão Noite), com o horário padrão dele: só conferir e salvar.
+  function blankDraft(date, activities = store.get().activities, records = store.get().records, report = store.get().report) {
     const active = activities.filter((a) => a.active);
     // Começa pela atividade usada por último, se ainda estiver ativa.
     const last = lastRecord(records, date);
     const chosen = active.find((a) => a.name === last?.activity) ?? active[0];
+    const taken = new Set(records.filter((r) => r.date === date).map((r) => r.shift));
+    const shift = SHIFTS.find((name) => !taken.has(name)) ?? SHIFTS[0];
     shiftChosen = false;
-    return { id: newId(), date, shift: SHIFTS[0], activity: chosen?.name ?? '', start: '', end: '', note: '', ...NO_CLASS };
+    return { id: newId(), date, shift, activity: chosen?.name ?? '', ...defaultsFor(shift, report), note: '', ...NO_CLASS };
   }
 
   // Ao desistir de uma ação, o "Tentar de novo" dela sai junto (senão o botão fica sem efeito).
@@ -158,7 +167,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       const patch = {};
       if (state.month === previous.slice(0, 7)) patch.month = current.slice(0, 7);
       if (state.date === previous && !state.editingId) {
-        if (draft && (draft.start || draft.end || draft.note)) {
+        if (draft && controller.hasUnsaved()) {
           patch.warnings = [`O dia mudou. O formulário continua em ${formatDate(previous)}: confira a data antes de salvar.`];
         } else {
           if (draft) draft.date = current;
@@ -174,7 +183,12 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       if (!draft) return false;
       if (draft.course || draft.unit || draft.code) return true;
       const saved = store.get().records.find((record) => record.id === draft.id);
-      if (!saved) return Boolean(draft.start || draft.end || draft.note);
+      // Os horários que vieram do padrão do turno não contam como "algo digitado".
+      if (!saved) {
+        const { start, end } = defaultsFor(draft.shift);
+        const untouched = (!draft.start && !draft.end) || (draft.start === start && draft.end === end);
+        return Boolean(draft.note || !untouched);
+      }
       return draft.date !== saved.date || draft.shift !== saved.shift || draft.activity !== saved.activity
         || draft.start !== formatTime(saved.start) || draft.end !== formatTime(saved.end) || draft.note !== saved.note;
     },
@@ -219,7 +233,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       return perform('loading', { name: 'load' }, gate, async (id, live) => {
         const data = await live(sheets.load(id));
         // O rascunho precisa existir antes de a tela ser avisada de que há dados.
-        draft ??= blankDraft(store.get().date, data.activities, data.records);
+        draft ??= blankDraft(store.get().date, data.activities, data.records, data.report);
         // O catálogo pode ter ganhado atividades desde que o formulário foi aberto.
         draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
         lastRead = clock();

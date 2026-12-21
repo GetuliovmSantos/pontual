@@ -42,7 +42,9 @@ test('salva o registro, sugere o turno e limpa o formulário', async () => {
   await records.save();
   assert.equal(saved[0].shift, 'Tarde');
   assert.equal(store.get().message, 'Salvo na planilha: 01/10/2026, 13:10 a 18:30.');
-  assert.equal(records.getDraft().start, '');
+  // O formulário seguinte já vem no primeiro turno livre do dia (a tarde foi salva), com o horário padrão dele.
+  assert.equal(records.getDraft().shift, 'Manhã');
+  assert.equal(records.getDraft().start, '08:00');
 });
 
 test('falha ao salvar não diz que salvou, mantém o digitado e permite reconectar', async () => {
@@ -61,9 +63,24 @@ test('falha ao salvar não diz que salvou, mantém o digitado e permite reconect
   assert.equal(store.get().failure, null);
 });
 
+test('abrir o formulário já traz o turno livre com horário; salvar sem mexer grava esse turno', async () => {
+  const { records, saved } = setup();
+  await records.open('x');
+  assert.deepEqual([records.getDraft().shift, records.getDraft().start], ['Manhã', '08:00']);
+  assert.equal(records.hasUnsaved(), false); // o padrão não conta como digitado
+  records.pickShift('Tarde');
+  assert.equal(records.hasUnsaved(), false, 'trocar de turno só traz o horário padrão do outro');
+  records.change('end', '16:30');
+  assert.equal(records.hasUnsaved(), true);
+  await records.save();
+  assert.equal(saved.length, 1);
+});
+
 test('erro de validação não grava', async () => {
   const { records, store, saved } = setup();
   await records.open('x');
+  records.change('start', '');
+  records.change('end', '');
   await records.save();
   assert.equal(saved.length, 0);
   assert.ok(store.get().errors.length > 0);
@@ -127,8 +144,9 @@ test('voltar para hoje: só faz sentido em outro dia e leva a data de volta', as
 test('sem lançamentos, repetir não faz nada', async () => {
   const { records } = setup();
   await records.open('x');
+  const before = { ...records.getDraft() };
   records.repeatLast();
-  assert.equal(records.getDraft().start, '');
+  assert.deepEqual(records.getDraft(), before);
 });
 
 test('mês exibido: começa no mês de hoje e só aceita aaaa-mm válido', async () => {
@@ -146,8 +164,9 @@ test('repetir usa o último turno até o dia exibido, não de dias futuros', asy
   await records.open('x');
   saved.push({ id: 'f', date: '2026-10-09', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 400, end: 500, note: '' });
   await records.load();
+  const before = { ...records.getDraft() };
   records.repeatLast();
-  assert.equal(records.getDraft().start, '');
+  assert.deepEqual(records.getDraft(), before);
 });
 
 test('depois de salvar, o dia continua o mesmo: vários turnos no mesmo dia são comuns', async () => {

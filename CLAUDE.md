@@ -39,6 +39,7 @@ Avise o dono, em uma linha, quando for bom momento de limpar o contexto. Quem ro
   grande terminou e vem a próxima do mesmo assunto.
 - **`/clear`** (zerar): o próximo pedido é outro assunto, ou a entrega foi fechada (merge ou release).
 - Antes de recomendar, anote em `_local/claude.md` o estado e as pendências, e diga o que se perde.
+- Ao recomendar o `/clear`, entregue junto um prompt pronto para colar na conversa nova e continuar de onde parou.
 
 Antes de qualquer tarefa, leia `_local/jason.md` e `_local/claude.md`.
 Ao terminar uma tarefa, atualize `_local/claude.md`. O `_local/jason.md` é do dono: ler, nunca editar.

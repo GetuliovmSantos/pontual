@@ -6,7 +6,7 @@ import { SHIFTS, formatDate, formatTime, shiftTimes } from '../validate.js';
 import { advanceOnComplete } from './autoadvance.js';
 import { typeLabel } from './format.js';
 import { el } from './dom.js';
-import { notice, validationNotice } from './notice.js';
+import { loadingOrFailure, notice, validationNotice } from './notice.js';
 import { requestFocus, subTabs } from './tabs.js';
 import { THEMES } from './theme.js';
 
@@ -51,7 +51,7 @@ function feedback(ctx) {
 }
 
 const loaded = (ctx) => ctx.records.state.loaded;
-const waiting = () => [el('p', { 'data-announce': true }, 'Carregando seus dados…')];
+const waiting = (ctx) => [loadingOrFailure(ctx, 'Carregando seus dados…')];
 
 // ---------- Planilha ----------
 
@@ -61,7 +61,7 @@ function restartPanel(ctx, turnCount) {
   return el('div', { class: 'card' },
     el('h3', {}, 'Começar de novo'),
     notice('warning',
-      `A planilha atual será arquivada: ela continua no seu Google Drive, mas o Pontual deixa de usá-la. Hoje ela tem ${turnCount} turnos.`),
+      `A planilha atual será arquivada: ela continua no seu Google Drive, mas o Pontual deixa de usá-la.${turnCount === null ? '' : ` Hoje ela tem ${turnCount} turnos.`}`),
     el('fieldset', {}, el('legend', {}, 'Modelo da nova planilha'),
       ...Object.entries(PRESETS).map(([id, preset]) => el('div', { class: 'check' },
         el('input', {
@@ -125,7 +125,8 @@ function othersPanel(ctx) {
 function sheetTab(ctx) {
   const { state, ui } = ctx;
   const records = ctx.records.state;
-  const turnCount = records.loaded ? records.records.length : 0;
+  // Sem a planilha lida não há contagem: dizer "0 turnos" seria falso.
+  const turnCount = records.loaded ? records.records.length : null;
   return [
     el('div', { class: 'card' },
       el('h3', {}, 'Sua planilha'),
@@ -156,7 +157,7 @@ function sheetTab(ctx) {
 // ---------- Atividades ----------
 
 function activitiesTab(ctx) {
-  if (!loaded(ctx)) return waiting();
+  if (!loaded(ctx)) return waiting(ctx);
   const { controller, state: settings } = ctx.settings;
   const busy = settings.status === 'saving';
   const activities = ctx.records.state.activities;
@@ -204,7 +205,7 @@ function activitiesTab(ctx) {
 const blankClass = () => ({ original: null, name: '', course: '', unit: '', code: '' });
 
 function classesTab(ctx) {
-  if (!loaded(ctx)) return waiting();
+  if (!loaded(ctx)) return waiting(ctx);
   const { controller, state: settings } = ctx.settings;
   const { ui } = ctx;
   const busy = settings.status === 'saving';
@@ -373,7 +374,7 @@ function shiftTimesCard(ctx) {
 }
 
 function paramsTab(ctx) {
-  if (!loaded(ctx)) return waiting();
+  if (!loaded(ctx)) return waiting(ctx);
   const today = ctx.today();
   const rows = ctx.records.state.params;
   return [
@@ -387,7 +388,7 @@ function paramsTab(ctx) {
 // ---------- Conversão de aula ----------
 
 function conversionTab(ctx) {
-  if (!loaded(ctx)) return waiting();
+  if (!loaded(ctx)) return waiting(ctx);
   const { ui } = ctx;
   const { controller, state: settings } = ctx.settings;
   const today = ctx.today();

@@ -8,7 +8,7 @@ import { el } from './dom.js';
 import { formatHours, typeLabel } from './format.js';
 import { shiftBody, shiftHeading } from './shiftinfo.js';
 import { hrefFor } from './route.js';
-import { notice, validationNotice } from './notice.js';
+import { loadingOrFailure, notice, validationNotice } from './notice.js';
 import { requestFocus } from './tabs.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
@@ -138,12 +138,7 @@ export function todayView(ctx) {
   const state = ctx.records.state;
   const controller = ctx.records.controller;
 
-  if (!state.loaded) {
-    return [state.failure
-      ? notice('error', state.failure.text, el('div', { class: 'row' },
-        button(state.failure.reauth ? 'Reconectar e tentar de novo' : 'Tentar de novo', () => controller.retry(), { id: 'rec-retry' })))
-      : el('p', { 'data-announce': true }, 'Carregando seus registros…')];
-  }
+  if (!state.loaded) return [loadingOrFailure(ctx)];
 
   const day = withPaidMinutes(state.records.filter((r) => r.date === state.date), state.params, state.conversion)
     .sort((a, b) => a.start - b.start);

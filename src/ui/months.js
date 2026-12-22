@@ -2,6 +2,7 @@
 import { competenceOf, monthTotals, shiftCompetence } from '../calc.js';
 import { el } from './dom.js';
 import { formatHours, formatMoney, monthLabel } from './format.js';
+import { loadingOrFailure } from './notice.js';
 
 // Uma linha por mês, do primeiro mês com turno até o mês de hoje (ou o último turno, se for depois). O mais novo primeiro.
 export function monthRows({ records, params, conversion }, current) {
@@ -24,7 +25,7 @@ export function monthRows({ records, params, conversion }, current) {
 
 export function monthsView(ctx) {
   const state = ctx.records.state;
-  if (!state.loaded) return [el('p', { 'data-announce': true }, 'Carregando seus registros…')];
+  if (!state.loaded) return [loadingOrFailure(ctx)];
   const rows = monthRows(state, ctx.today().slice(0, 7));
   if (rows.length === 0) return [el('div', { class: 'card' }, el('p', {}, 'Nenhum turno ainda.'))];
 

@@ -10,6 +10,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 ### Corrigido
 - Se a planilha não carregar ao abrir, Mês, Período e Ajustes mostram o erro e o botão "Tentar de novo", em vez de ficar em "Carregando…" para sempre.
 - Aba apagada ou renomeada na planilha: o app diz o que aconteceu e como resolver, no lugar de "erro 400".
+- Pedido ao Google sem resposta: depois de 30 segundos o app avisa e deixa tentar de novo, em vez de ficar em "Carregando…" ou "Salvando…" por minutos.
 
 ## [0.4.3] - 2026-12-21
 

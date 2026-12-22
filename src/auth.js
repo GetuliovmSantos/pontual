@@ -1,8 +1,10 @@
 // Google Identity Services (token client): login, token somente em memória, renovação e saída.
-import { NetworkError } from './http.js';
+import { asNetworkError } from './http.js';
 
 const GIS_SRC = 'https://accounts.google.com/gsi/client';
 const EXPIRY_MARGIN_MS = 5 * 60 * 1000;
+// Sem limite, um pedido pendurado deixa o app em "Salvando…" até o navegador desistir, o que leva minutos.
+const REQUEST_TIMEOUT_MS = 30 * 1000;
 // A função de revogar do Google Identity Services responde "sucesso" até sem rede; por isso o pedido é feito aqui.
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 
@@ -34,7 +36,11 @@ export function loadGis(doc = document) {
   });
 }
 
-export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(...a), now = Date.now }) {
+export function createAuth({
+  oauth2, clientId, scope, fetchFn = (...a) => fetch(...a), now = Date.now,
+  // Um sinal novo por envio: o tempo da pessoa na janela do Google, entre um envio e outro, não conta.
+  timeout = () => AbortSignal.timeout?.(REQUEST_TIMEOUT_MS),
+}) {
   let token = null;
   let expiresAt = 0;
   let pending = null;
@@ -80,7 +86,7 @@ export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(
     let used = null;
     const send = () => {
       used = token;
-      return fetchFn(url, { ...options, headers: { ...options.headers, Authorization: `Bearer ${used}` } });
+      return fetchFn(url, { ...options, signal: timeout(), headers: { ...options.headers, Authorization: `Bearer ${used}` } });
     };
     let response = await send();
     if (response.status !== 401) return response;
@@ -105,9 +111,9 @@ export function createAuth({ oauth2, clientId, scope, fetchFn = (...a) => fetch(
     if (token === null) throw new ReauthRequiredError('no_token');
     let response;
     try {
-      response = await fetchFn(REVOKE_URL, { method: 'POST', body: new URLSearchParams({ token }) });
+      response = await fetchFn(REVOKE_URL, { method: 'POST', body: new URLSearchParams({ token }), signal: timeout() });
     } catch (error) {
-      throw error instanceof TypeError ? new NetworkError() : error;
+      throw asNetworkError(error);
     }
     // Token recusado: descarta, para a próxima tentativa pedir um novo.
     signOut();

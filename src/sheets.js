@@ -1,5 +1,6 @@
 // Leitura e gravação de registros na planilha.
 import { SHEET_NAMES } from './config.js';
+import { ApiError } from './http.js';
 import { PRESETS } from './presets.js';
 import { SHEETS } from './schema.js';
 import { SHIFTS } from './validate.js';
@@ -17,6 +18,15 @@ const column = (n) => String.fromCharCode(64 + n);
 // Dia zero das datas em número de série da planilha.
 const EPOCH = Date.UTC(1899, 11, 30);
 const DAY_MS = 86400000;
+
+// Uma aba apagada ou renomeada derruba a leitura inteira com um 400 que não diz o que fazer.
+export class MissingSheetError extends Error {
+  constructor() {
+    super('Falta uma aba na planilha, ou ela foi renomeada. Se você renomeou, volte o nome original. '
+      + 'Se apagou, use Ajustes › Planilha › Avançado › Reparar planilha.');
+    this.name = 'MissingSheetError';
+  }
+}
 
 export class RecordNotFoundError extends Error {
   constructor() {
@@ -112,7 +122,10 @@ export function createSheets({ request }) {
         ['valueRenderOption', 'UNFORMATTED_VALUE'],
         ['dateTimeRenderOption', 'SERIAL_NUMBER'],
       ]);
-      const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`);
+      const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`).catch((error) => {
+        if (error instanceof ApiError && error.status === 400 && error.detail.includes('Unable to parse range')) throw new MissingSheetError();
+        throw error;
+      });
       const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = [], headerRows] = valueRanges
         .map((range) => range.values ?? []);
       // Cabeçalho todo apagado não é coluna movida: abre, e o Reparar regrava.

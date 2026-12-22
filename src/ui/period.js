@@ -6,7 +6,7 @@ import { WEEKDAY_LABELS, describeSlot, periodBatches, periodTotals } from '../pe
 import { el } from './dom.js';
 import { classLabels } from './format.js';
 import { formatHours } from './format.js';
-import { notice, validationNotice } from './notice.js';
+import { loadingOrFailure, notice, validationNotice } from './notice.js';
 import { requestFocus } from './tabs.js';
 
 const button = (label, onClick, props = {}) => el('button', { type: 'button', onClick, ...props }, label);
@@ -182,7 +182,7 @@ function batchesPanel(ctx) {
 }
 
 export function periodView(ctx) {
-  if (!ctx.records.state.loaded) return [el('p', { 'data-announce': true }, 'Carregando seus registros…')];
+  if (!ctx.records.state.loaded) return [loadingOrFailure(ctx)];
   if (!ctx.ui.state.periodDraft) ctx.ui.quiet({ periodDraft: newDraft(ctx) });
   const draft = ctx.ui.state.periodDraft;
   const hasActivity = ctx.records.state.activities.some((a) => a.active);

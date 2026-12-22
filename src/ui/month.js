@@ -6,6 +6,7 @@ import { checkItems, checksView } from './checks.js';
 import { el } from './dom.js';
 import { dayLabels, formatHours, formatHoursShort, monthLabel, paidText, shiftLabel } from './format.js';
 import { moreMenu } from './moremenu.js';
+import { loadingOrFailure } from './notice.js';
 import { monthsView } from './months.js';
 import { rangeView } from './range.js';
 import { reportsView } from './reports.js';
@@ -145,7 +146,7 @@ function dayViewSwitch(ctx) {
 export function monthView(ctx) {
   const state = ctx.records.state;
   const controller = ctx.records.controller;
-  if (!state.loaded) return [el('p', { 'data-announce': true }, 'Carregando seus registros…')];
+  if (!state.loaded) return [loadingOrFailure(ctx)];
 
   const current = ctx.today().slice(0, 7);
   const days = monthDays(state.records, state.params, state.conversion, state.month);

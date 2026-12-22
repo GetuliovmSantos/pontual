@@ -44,10 +44,12 @@ export function nationalHolidays(year) {
   const fixed = [
     ['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'],
     ['09-07', 'Independência'], ['10-12', 'Nossa Senhora Aparecida'], ['11-02', 'Finados'],
-    ['11-15', 'Proclamação da República'], ['11-20', 'Consciência Negra'], ['12-25', 'Natal'],
+    ['11-15', 'Proclamação da República'], ['12-25', 'Natal'],
   ];
   const holidays = new Map(fixed.map(([monthDay, name]) => [`${year}-${monthDay}`, name]));
   holidays.set(addDays(easter(year), -2), 'Sexta-feira Santa');
+  // Nacional só a partir de 2024 (Lei 14.759/2023).
+  if (year >= 2024) holidays.set(`${year}-11-20`, 'Consciência Negra');
   return holidays;
 }
 

@@ -147,13 +147,12 @@ export function buildTimesheet({ records, params, conversion, month, from, to, r
     const minutes = sum(slots);
     if (slots.some((slot) => !valid(slot))) warnings.push('há um horário ilegível ou com a saída antes da entrada');
     if (slots.some((slot, i) => i > 0 && valid(slot) && valid(slots[i - 1]) && slot.start < slots[i - 1].end)) warnings.push('os períodos se sobrepõem');
-    if (slots.some((slot) => slot.end > 1440)) warnings.push('passa da meia-noite');
     if (adjustable && shifts.length > 2 && !row) warnings.push('mais de dois turnos: a folha tem só duas entradas e saídas, e os primeiros foram juntados');
     const expected = config.modo === 'orientado' ? paidTotal : worked;
     if (shifts.length > 0 && slots.every(valid) && minutes !== Math.round(expected)) {
       warnings.push(`a folha soma ${hoursDecimal(minutes)} h e ${config.modo === 'orientado' ? 'as horas pagas são' : 'os turnos somam'} ${hoursDecimal(expected)} h`);
     }
-    const extraMinutes = minutes >= config.extraAPartirDe * 60 ? minutes - config.jornada * 60 : 0;
+    const extraMinutes = minutes >= config.extraAPartirDe * 60 ? Math.max(0, minutes - config.jornada * 60) : 0;
 
     return {
       date, weekday: new Date(`${date}T00:00:00Z`).getUTCDay(), shifts: shifts.length, key, source, slots,

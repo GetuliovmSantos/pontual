@@ -38,6 +38,7 @@ function parseNumber(text) {
   if (comma >= 0 && (raw.lastIndexOf(',') !== comma || raw.lastIndexOf('.') > comma)) return null;
   let normalized;
   if (raw.includes(',')) normalized = raw.replace(/\./g, '').replace(',', '.');
+  else if (/^0\.\d{3,}$/.test(raw)) return null; // "0.125" viraria 125
   else normalized = /^\d+\.\d{1,2}$/.test(raw) ? raw : raw.replace(/\./g, '');
   const number = Number(normalized);
   return Number.isFinite(number) ? number : null;

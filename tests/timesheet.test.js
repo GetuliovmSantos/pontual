@@ -269,3 +269,8 @@ test('período sugerido nunca passa de 23:59 e a diferença é avisada', () => {
   assert.ok(day.slots.every((slot) => slot.end <= 1439));
   assert.ok(sheet.warnings.some((w) => w.date === '2026-12-14'));
 });
+
+test('hora extra nunca fica negativa, mesmo com o limite abaixo da jornada', () => {
+  const result = sheet([shift('2026-11-03', 'Manhã', 'Extra', '08:00', '15:00')], { report: { jornadaHoras: '8', extraAPartirDeHoras: '6' } });
+  assert.equal(day(result, '2026-11-03').extraMinutes, 0);
+});

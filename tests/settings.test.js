@@ -217,3 +217,11 @@ test('reparar não escolhe o modelo pela tela: quem decide lê a planilha', () =
   assert.deepEqual(ui.repaired, [undefined]);
   ui.restore();
 });
+
+test('ponto depois de zero não é separador de milhar', () => {
+  assert.ok(error('money', '0.125'));
+  assert.ok(error('fraction', '0.1667'));
+  assert.equal(value('money', '0.5'), 0.5);
+  assert.equal(value('fraction', '0,125'), 0.125);
+  assert.equal(value('money', '1.234'), 1234);
+});

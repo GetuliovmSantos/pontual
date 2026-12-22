@@ -120,3 +120,8 @@ test('turma ou local informado vira a observação de cada turno; sem ele, vale 
   const without = plan({ from: '2027-01-04', to: '2027-01-05' });
   assert.ok(without.records.every((r) => r.note === 'Período 04/01/2027 a 05/01/2027'));
 });
+
+test('Consciência Negra só é feriado nacional a partir de 2024', () => {
+  assert.equal(nationalHolidays(2023).has('2023-11-20'), false);
+  assert.equal(nationalHolidays(2024).get('2024-11-20'), 'Consciência Negra');
+});

@@ -25,7 +25,7 @@ export function paramsAt(paramRows, date) {
   const latest = {};
   for (const [since, key, value] of paramRows) {
     const from = serialToDate(since);
-    if (from <= date && key in result && (!(key in latest) || from >= latest[key])) {
+    if (from <= date && Object.hasOwn(result, key) && (!(key in latest) || from >= latest[key])) {
       latest[key] = from;
       result[key] = Number(value);
     }

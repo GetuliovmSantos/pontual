@@ -113,9 +113,9 @@ test('folha: um dia por linha, horários como fração do dia, fórmulas e totai
   assert.match(xml, /<c r="A6" s="2" t="inlineStr"><is><t xml:space="preserve">terça-feira, novembro 03, 2026<\/t>/);
   assert.match(xml, new RegExp(`<c r="B6" s="3"><v>${480 / 1440}</v>`));
   assert.match(xml, new RegExp(`<c r="E6" s="3"><v>${1080 / 1440}</v>`));
-  assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\)\*24,2\)<\/f><v>9<\/v>/);
+  assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\)\*1440,0\)\/60<\/f><v>9<\/v>/);
   // 9 h no dia: 1 h extra, com a regra escrita na fórmula (não depende de recalcular em outro lugar).
-  assert.match(xml, /<f>IF\(F6&gt;=9,F6-8,0\)<\/f><v>1<\/v>/);
+  assert.match(xml, /<f>IF\(F6&gt;=9,MAX\(0,F6-8\),0\)<\/f><v>1<\/v>/);
   assert.match(xml, /<c r="G2" s="16"><f>SUM\(F4:F33\)<\/f><v>12<\/v>/);
 });
 
@@ -124,7 +124,7 @@ test('folha: domingo em vermelho, jornada em verde e regras de hora extra do cab
   assert.match(xml, /<c r="A4" s="18" t="inlineStr"><is><t xml:space="preserve">domingo, novembro 01, 2026/);
   assert.match(xml, /<c r="A10" s="2" t="inlineStr"><is><t xml:space="preserve">sábado, novembro 07, 2026/);
   assert.match(xml, /<c r="F6" s="22">/);
-  assert.match(xml, /<f>IF\(F6&gt;=8,F6-7,0\)<\/f><v>2<\/v>/);
+  assert.match(xml, /<f>IF\(F6&gt;=8,MAX\(0,F6-7\),0\)<\/f><v>2<\/v>/);
 });
 
 test('folha: cabeçalho com só o que foi preenchido, escapado, e células mescladas', () => {
@@ -166,8 +166,8 @@ test('folha com três pares: colunas, fórmulas, mesclagens e assinaturas se aju
   const data = buildTimesheet({ records: three, params: [], conversion: [], month: '2026-11', report: {}, rows: [] });
   const xml = sheetOf(unzip(timesheetXlsx({ result: data, monthName: 'Novembro de 2026' })));
   assert.match(xml, /Entrada 03/);
-  assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\+\(G6-F6\)\)\*24,2\)<\/f><v>12<\/v>/);
-  assert.match(xml, /<f>IF\(H6&gt;=9,H6-8,0\)<\/f><v>4<\/v>/);
+  assert.match(xml, /<f>ROUND\(\(\(C6-B6\)\+\(E6-D6\)\+\(G6-F6\)\)\*1440,0\)\/60<\/f><v>12<\/v>/);
+  assert.match(xml, /<f>IF\(H6&gt;=9,MAX\(0,H6-8\),0\)<\/f><v>4<\/v>/);
   assert.match(xml, /<mergeCell ref="B1:I1"\/>.*<mergeCell ref="A2:H2"\/>/s);
   assert.match(xml, /<mergeCell ref="H36:I36"\/>/);
 });
@@ -218,4 +218,30 @@ test('Excel: a célula de texto quebra a linha, para curso e unidade não saíre
   })), 'xl/styles.xml');
   const xfs = styles.split('<cellXfs')[1].match(/<xf [^>]*?(\/>|>.*?<\/xf>)/g);
   assert.match(xfs[2], /wrapText="1"/);
+});
+
+// Valores gravados nas células de uma coluna, da linha "first" à "last".
+const columnValues = (xml, column, first, last) => [...xml.matchAll(new RegExp(`<c r="${column}(\\d+)"[^>]*>(?:<f>[^<]*</f>)?<v>([^<]+)</v>`, 'g'))]
+  .filter(([, row]) => Number(row) >= first && Number(row) <= last).map(([, , value]) => Number(value));
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+test('Excel de sala: as linhas guardam o tempo exato, e a soma delas é o total da tela', () => {
+  const rows = ['A', 'B', 'C'].map((course) => ({ course, unit: 'U', minutes: 80 }));
+  const files = unzip(classReportXlsx({
+    result: { rows, from: '2026-10-01', to: '2026-10-31', totalMinutes: 240 }, instructor: 'P', whole: true, monthName: 'Outubro de 2026',
+  }));
+  const values = columnValues(sheetOf(files), 'C', 5, 16);
+  assert.equal(values.length, 3);
+  assert.equal(sum(values), 4);
+  assert.match(sheetOf(files), /<f>SUM\(C5:C7\)<\/f><v>4<\/v>/);
+  const xfs = text(files, 'xl/styles.xml').split('<cellXfs')[1].match(/<xf [^>]*?(\/>|>.*?<\/xf>)/g);
+  for (const style of [29, 31]) assert.match(xfs[style], /numFmtId="2"/, 'duas casas: 0.00');
+});
+
+test('folha: dias de 5 h 20 somam o total exato, sem arredondar cada linha', () => {
+  const shifts = ['03', '04', '05'].map((d) => ({ id: d, date: `2026-11-${d}`, shift: 'Manhã', activity: 'Aula', type: 'Extra', start: 430, end: 750, note: '' }));
+  const data = buildTimesheet({ records: shifts, params: [], conversion: [], month: '2026-11', report: {}, rows: [] });
+  const xml = sheetOf(unzip(timesheetXlsx({ result: data, monthName: 'Novembro de 2026' })));
+  assert.equal(sum(columnValues(xml, 'F', 4, 33)), 16);
+  assert.match(xml, /<c r="G2" s="16"><f>SUM\(F4:F33\)<\/f><v>16<\/v>/);
 });

@@ -82,13 +82,14 @@ export const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
 <xf numFmtId="0" fontId="1" fillId="8" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
 <xf numFmtId="0" fontId="0" fillId="9" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
-<xf numFmtId="0" fontId="0" fillId="9" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf>
+<xf numFmtId="2" fontId="0" fillId="9" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf>
 <xf numFmtId="0" fontId="8" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
-<xf numFmtId="0" fontId="8" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
+<xf numFmtId="2" fontId="8" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right"/></xf>
 </cellXfs>
 </styleSheet>`;
 
-const round2 = (minutes) => Math.round((minutes / 60) * 100) / 100;
+// As células guardam o tempo exato e o formato mostra duas casas: arredondar dia a dia faria a soma divergir da tela.
+const decimal = (minutes) => minutes / 60;
 
 // O logo cabe na célula do topo: cabe em 220 x 70 pixels, sem ampliar.
 function fitLogo(dataUrl) {
@@ -116,7 +117,7 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   const titles = ['Dia', ...pairs.flatMap((unused, i) => [`Entrada 0${i + 1}`, `Saída 0${i + 1}`]), 'Horas trabalhadas', 'Hora extra'];
   const range = (from, to) => Array.from({ length: to - from + 1 }, (unused, i) => columnName(from + i));
   const extraRule = (row) => ({
-    formula: `IF(${hours}${row}>=${config.extraAPartirDe},${hours}${row}-${config.jornada},0)`,
+    formula: `IF(${hours}${row}>=${config.extraAPartirDe},MAX(0,${hours}${row}-${config.jornada}),0)`,
   });
 
   const header = [
@@ -135,7 +136,7 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
   row(2, [
     cell('A2', S.freqInfo, header.join('\n')),
     ...range(1, hoursIndex).map((c) => cell(`${c}2`, S.freqInfo, '')),
-    cell(`${extra}2`, whole ? S.freqTotal : S.periodTotal, { formula: `SUM(${hours}${first}:${hours}${last})`, value: round2(result.totalMinutes) }),
+    cell(`${extra}2`, whole ? S.freqTotal : S.periodTotal, { formula: `SUM(${hours}${first}:${hours}${last})`, value: decimal(result.totalMinutes) }),
   ], 15 * header.length + 6);
   row(3, titles.map((name, i) => cell(`${columnName(i)}3`, S.freqHead, name)), 32);
 
@@ -150,11 +151,11 @@ export function timesheetXlsx({ result, monthName, logoDataUrl = null, now = new
         cell(`${pair.start}${r}`, timeStyle, time(day.slots[i], 'start')),
         cell(`${pair.end}${r}`, timeStyle, time(day.slots[i], 'end')),
       ]),
-      // ROUND: a soma das frações de dia pode dar 8,9999999 e a hora extra deixaria de contar.
+      // ROUND ao minuto: a soma das frações de dia pode dar 8,9999999 e a hora extra deixaria de contar.
       cell(`${hours}${r}`, day.minutes >= config.jornada * 60 ? S.ok : S.hours0, {
-        formula: `ROUND((${pairs.map((pair) => `(${pair.end}${r}-${pair.start}${r})`).join('+')})*24,2)`, value: round2(day.minutes),
+        formula: `ROUND((${pairs.map((pair) => `(${pair.end}${r}-${pair.start}${r})`).join('+')})*1440,0)/60`, value: decimal(day.minutes),
       }),
-      cell(`${extra}${r}`, day.extraMinutes > 0 ? S.ok : sunday ? S.sunHours : S.hours0, { ...extraRule(r), value: round2(day.extraMinutes) }),
+      cell(`${extra}${r}`, day.extraMinutes > 0 ? S.ok : sunday ? S.sunHours : S.hours0, { ...extraRule(r), value: decimal(day.extraMinutes) }),
     ]);
   });
 

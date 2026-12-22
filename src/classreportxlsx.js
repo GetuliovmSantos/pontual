@@ -3,7 +3,8 @@ import { formatDate } from './validate.js';
 import { STYLES, S } from './timesheetxlsx.js';
 import { cell, workbook } from './xlsx.js';
 
-const round2 = (minutes) => Math.round((minutes / 60) * 100) / 100;
+// A célula guarda o tempo exato e o formato mostra duas casas: arredondar linha a linha faria a soma divergir da tela.
+const hours = (minutes) => minutes / 60;
 
 // result: saída de buildClassReport; instructor: nome do instrutor; whole: o período é um mês inteiro.
 export function classReportXlsx({ result, instructor, whole, monthName, now = new Date() }) {
@@ -23,11 +24,11 @@ export function classReportXlsx({ result, instructor, whole, monthName, now = ne
   for (let index = 0; index < filled; index += 1) {
     const r = first + index;
     const item = result.rows[index];
-    row(r, [cell(`A${r}`, S.classText, item?.course ?? ''), cell(`B${r}`, S.classText, item?.unit ?? ''), cell(`C${r}`, S.classHours, item ? round2(item.minutes) : '')]);
+    row(r, [cell(`A${r}`, S.classText, item?.course ?? ''), cell(`B${r}`, S.classText, item?.unit ?? ''), cell(`C${r}`, S.classHours, item ? hours(item.minutes) : '')]);
   }
   row(totalRow, [
     cell(`A${totalRow}`, 0, ''), cell(`B${totalRow}`, S.classTotalLabel, 'TOTAL DE HORAS:'),
-    cell(`C${totalRow}`, S.classTotal, result.rows.length > 0 ? { formula: `SUM(C${first}:C${last})`, value: round2(result.totalMinutes) } : 0),
+    cell(`C${totalRow}`, S.classTotal, result.rows.length > 0 ? { formula: `SUM(C${first}:C${last})`, value: hours(result.totalMinutes) } : 0),
   ]);
 
   const merges = ['A1:C1', 'B2:C2', 'B3:C3'];

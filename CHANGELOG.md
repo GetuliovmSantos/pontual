@@ -11,6 +11,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Se a planilha não carregar ao abrir, Mês, Período e Ajustes mostram o erro e o botão "Tentar de novo", em vez de ficar em "Carregando…" para sempre.
 - Aba apagada ou renomeada na planilha: o app diz o que aconteceu e como resolver, no lugar de "erro 400".
 - Pedido ao Google sem resposta: depois de 30 segundos o app avisa e deixa tentar de novo, em vez de ficar em "Carregando…" ou "Salvando…" por minutos.
+- Excel da folha e do relatório de sala: o total recalculado agora é o mesmo da tela e do PDF (três aulas de 1 h 20 min davam 3,99 em vez de 4,00). No relatório de sala, as horas aparecem com duas casas (72,00).
+- O dia 20/11 só vem como feriado nacional a partir de 2024.
+- Parâmetros: "0.125" é recusado, em vez de ser lido como 125.
+- Folha: a hora extra não fica negativa se o limite dela for posto abaixo da jornada direto na planilha.
 
 ## [0.4.3] - 2026-12-21
 

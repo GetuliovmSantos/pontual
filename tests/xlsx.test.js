@@ -245,3 +245,8 @@ test('folha: dias de 5 h 20 somam o total exato, sem arredondar cada linha', () 
   assert.equal(sum(columnValues(xml, 'F', 4, 33)), 16);
   assert.match(xml, /<c r="G2" s="16"><f>SUM\(F4:F33\)<\/f><v>16<\/v>/);
 });
+
+test('Excel da folha: título preto sobre o azul-claro, como na tela', () => {
+  const styles = text(unzip(timesheetXlsx({ result: result(), monthName: 'Novembro de 2026' })), 'xl/styles.xml');
+  assert.match(styles, /<sz val="18"\/><color rgb="FF000000"\/>/);
+});

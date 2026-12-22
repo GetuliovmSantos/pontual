@@ -7,7 +7,7 @@ const KINDS = {
   warning: { symbol: '⚠', label: 'Atenção' },
   success: { symbol: '✓', label: 'Pronto' },
   // Informa sem dizer que algo foi salvo (ex.: turno copiado, ainda por conferir).
-  info: { symbol: 'ℹ', label: 'Copiado' },
+  info: { symbol: 'ℹ', label: 'Aviso' },
 };
 
 export function notice(kind, ...children) {

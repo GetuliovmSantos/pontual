@@ -185,7 +185,7 @@ function screen(sub, { records = {}, sheetId = 'a' } = {}) {
     type(key, text, date);
     formOf(key).on.submit({ preventDefault() {}, target: { elements: { value: { value: text }, date: { value: date } } } });
   };
-  return { byId, type, submit, written, repaired, fail, store, restore: dom.restore };
+  return { byId, find, type, submit, written, repaired, fail, store, restore: dom.restore };
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
@@ -224,4 +224,30 @@ test('ponto depois de zero não é separador de milhar', () => {
   assert.equal(value('money', '0.5'), 0.5);
   assert.equal(value('fraction', '0,125'), 0.125);
   assert.equal(value('money', '1.234'), 1234);
+});
+
+test('todo link que abre outra aba avisa isso', () => {
+  const sheet = { id: 'b', url: 'link' };
+  for (const [sub, extra] of [['planilha', { others: { active: [sheet], archived: [sheet] } }], ['conta', {}]]) {
+    const dom = fakeDom();
+    const ctx = {
+      state: { sheet: { id: 'a', url: 'link' }, ...extra }, route: { sub },
+      records: { state: { loaded: true, records: [] }, controller: { hasUnsaved: () => false } },
+      ui: { state: {}, set() {}, quiet() {} }, app: {}, navigate() {},
+    };
+    const links = dom.all(settingsView(ctx)).filter((node) => node.attrs.target === '_blank');
+    dom.restore();
+    assert.ok(links.length > 0, sub);
+    for (const link of links) assert.match(link.children.join(''), /\(abre em nova aba\)$/);
+  }
+});
+
+test('nome de atividade recusado: o campo aponta para a lista de erros', async () => {
+  const ui = screen('atividades');
+  assert.equal(ui.byId('a-name').attrs['aria-describedby'], undefined);
+  ui.store.set({ errors: ['Informe o nome da atividade.'] });
+  assert.equal(ui.byId('a-name').attrs['aria-describedby'], 'f-errors');
+  // validationNotice põe o id pela propriedade, que o DOM falso guarda no próprio nó.
+  assert.ok(ui.find((node) => node.id === 'f-errors'));
+  ui.restore();
 });

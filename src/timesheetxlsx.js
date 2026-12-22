@@ -27,7 +27,7 @@ export const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <font><sz val="11"/><name val="Calibri"/></font>
 <font><b/><sz val="11"/><name val="Calibri"/></font>
 <font><b/><sz val="14"/><name val="Calibri"/></font>
-<font><b/><sz val="18"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
+<font><b/><sz val="18"/><color rgb="FF000000"/><name val="Calibri"/></font>
 <font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>
 <font><sz val="11"/><color rgb="FF006100"/><name val="Calibri"/></font>
 <font><sz val="11"/><color rgb="FF9C0006"/><name val="Calibri"/></font>

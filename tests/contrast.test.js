@@ -33,6 +33,37 @@ const pairs = [
   ['border', 'surface', 3], ['border', 'bg', 3],
 ];
 
+// Folha de frequência e relatório de sala têm cores fixas, do modelo em papel: lidas do próprio app.css.
+const app = readFileSync(new URL('../assets/css/app.css', import.meta.url), 'utf8');
+function declared(selector, property) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const [, body] of app.matchAll(new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`, 'g'))) {
+    const found = new RegExp(`(?:^|[ ;])${property}: (#[0-9a-f]{3,6})`, 'i').exec(body)?.[1];
+    if (found) return found.length === 4 ? `#${[...found.slice(1)].map((c) => c + c).join('')}` : found;
+  }
+  return null;
+}
+// [nome, regra da letra, regra do fundo]
+const printed = [
+  ['título da folha', '.freq-title', '.freq-title'],
+  ['rótulo das horas', '.freq-total span', '.freq-total span'],
+  ['dados do cabeçalho', '.freq-head', '.freq-info'],
+  ['cabeçalho da tabela', '.sheet-freq .sheet-table thead th', '.sheet-freq .sheet-table thead th'],
+  ['domingo', '.sheet-freq .sheet-table tr.sunday th, .sheet-freq .sheet-table tr.sunday td', '.sheet-freq .sheet-table tr.sunday th, .sheet-freq .sheet-table tr.sunday td'],
+  ['célula verde', '.sheet-freq .sheet-table tbody tr td.ok', '.sheet-freq .sheet-table tbody tr td.ok'],
+  ['relatório de sala: tabela', '.class-report .sheet-table', '.class-report .sheet-table'],
+  ['relatório de sala: cabeçalho', '.class-report .sheet-table thead th, .class-report .sheet-table thead td', '.class-report .sheet-table thead th, .class-report .sheet-table thead td'],
+  ['relatório de sala: total', '.class-report .sheet-table tfoot th, .class-report .sheet-table tfoot td', '.class-report .sheet-table tfoot th, .class-report .sheet-table tfoot td'],
+];
+for (const [name, fgRule, bgRule] of printed) {
+  test(`contraste da folha: ${name} (mínimo 4,5:1)`, () => {
+    const [fg, bg] = [declared(fgRule, 'color'), declared(bgRule, 'background')];
+    assert.ok(fg && bg, `cor não achada: ${fg} sobre ${bg}`);
+    const value = ratio(fg, bg);
+    assert.ok(value >= 4.5, `${value.toFixed(2)}:1`);
+  });
+}
+
 for (const mode of ['light', 'dark']) {
   for (const [fg, bg, minimum] of pairs) {
     test(`contraste ${mode}: ${fg} sobre ${bg} (mínimo ${minimum}:1)`, () => {

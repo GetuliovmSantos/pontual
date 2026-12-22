@@ -15,6 +15,14 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - O dia 20/11 só vem como feriado nacional a partir de 2024.
 - Parâmetros: "0.125" é recusado, em vez de ser lido como 125.
 - Folha: a hora extra não fica negativa se o limite dela for posto abaixo da jornada direto na planilha.
+- Folha de frequência: o título e o rótulo "Horas no Mês" passam a ser pretos, na tela, no PDF e no Excel. Em branco, mal dava para ler.
+- Botões "Editar" da folha, caixas e opções com área de toque de pelo menos 44 px.
+- Leitor de tela: os links que abrem outra aba avisam isso, e o erro do nome da atividade fica ligado ao campo.
+- Lista e Grade de um mês sem turnos não repetem a frase "Nenhum turno neste mês".
+- Privacidade: a página passa a listar tudo o que a planilha guarda hoje.
+
+### Alterado
+- O aviso de "Repetir último turno" agora começa com "Aviso: Copiado de dd/mm/aaaa".
 
 ## [0.4.3] - 2026-12-21
 

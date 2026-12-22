@@ -110,7 +110,7 @@ function othersPanel(ctx) {
           : el('div', { class: 'actions' },
             button('Usar esta', () => app.useSheet(sheet.id), { id: `use-${sheet.id}`, disabled: busy }),
             button('Arquivar', () => app.archiveSheet(sheet.id), { id: `arch-${sheet.id}`, disabled: busy }),
-            el('a', { href: sheet.url, target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir no Google'))))),
+            el('a', { href: sheet.url, target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir no Google (abre em nova aba)'))))),
       el('h4', {}, 'Arquivadas'),
       others.archived.length === 0
         ? el('p', { class: 'soft' }, 'Nenhuma planilha arquivada.')
@@ -118,7 +118,7 @@ function othersPanel(ctx) {
           el('strong', {}, sheetLabel(sheet)),
           el('div', { class: 'actions' },
             button('Restaurar e usar', () => ctx.app.restoreSheet(sheet.id), { id: `restore-${sheet.id}`, disabled: busy }),
-            el('a', { href: sheet.url, target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir no Google')))))) : null);
+            el('a', { href: sheet.url, target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir no Google (abre em nova aba)')))))) : null);
 }
 
 // Reparar, trocar e recomeçar ficam recolhidos: usa-se pouco e assusta quem só quer abrir a planilha.
@@ -131,7 +131,7 @@ function sheetTab(ctx) {
     el('div', { class: 'card' },
       el('h3', {}, 'Sua planilha'),
       el('p', {}, 'Seus registros ficam na planilha "Pontual — Registro de Horas", guardada no seu Google Drive.'),
-      el('a', { href: state.sheet.url, id: 'sheet-open', target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir minha planilha no Google')),
+      el('a', { href: state.sheet.url, id: 'sheet-open', target: '_blank', rel: 'noopener', class: 'btn' }, 'Abrir minha planilha no Google (abre em nova aba)')),
     el('details', {
       class: 'advanced', open: ui.state.advancedOpen === true,
       onToggle: (event) => ui.quiet({ advancedOpen: event.target.open }),
@@ -193,7 +193,7 @@ function activitiesTab(ctx) {
       },
     }, el('fieldset', { disabled: busy },
       el('legend', {}, 'Nova atividade'),
-      field('a-name', 'Nome', el('input', { id: 'a-name', name: 'name', type: 'text', maxlength: 60, ...(settings.errors?.length ? { 'aria-invalid': 'true' } : {}) })),
+      field('a-name', 'Nome', el('input', { id: 'a-name', name: 'name', type: 'text', maxlength: 60, ...(settings.errors?.length ? { 'aria-invalid': 'true', 'aria-describedby': 'f-errors' } : {}) })),
       field('a-type', 'Tipo', el('select', { id: 'a-type', name: 'type' }, ...ACTIVITY_TYPES.map((type) => el('option', { value: type }, typeLabel(type))))),
       el('button', { type: 'submit', id: 'a-add' }, 'Adicionar'))),
     el('p', { class: 'hint' }, 'O nome não pode ser trocado depois, porque os turnos já lançados usam o nome. Para "trocar", desative a atividade e crie outra.'),

@@ -44,7 +44,9 @@ footer {
 
 :focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 
-/* Botões e campos: alvo de toque de pelo menos 44 px. */
+/* Botões e campos: alvo de toque de pelo menos 44 px.
+   Exceção: os dias do calendário e os sete dias da semana têm 44 px de altura, mas cerca de 30 px de largura numa tela
+   de 320 px (sete colunas não cabem de outro jeito). Passa no WCAG 2.2 AA, que pede 24 px. */
 .btn, button, input, select {
   font: inherit;
   min-height: 2.75rem;
@@ -103,7 +105,8 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 [hidden] { display: none !important; }
 .field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: var(--gap); }
 .field > label { font-weight: 600; }
-.check { display: flex; align-items: center; gap: 0.5rem; margin-bottom: var(--gap); }
+.check { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem; }
+.check label { display: flex; align-items: center; min-height: 2.75rem; }
 .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 
 /* Turno em três botões grandes. */
@@ -364,10 +367,10 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .doc-highlights li { margin: 0; border-top: 4px solid var(--primary); }
 .doc-highlights strong { display: block; margin-bottom: 0.25rem; }
 .doc-list { list-style: none; margin: 0; padding: 0; }
-.doc-list li { position: relative; padding-left: 1.5rem; margin-bottom: 0.25rem; }
-.doc-list li::before { position: absolute; left: 0; font-weight: 700; }
-.doc-list.can li::before { content: "✓"; color: var(--success-fg); }
-.doc-list.cannot li::before { content: "✕"; color: var(--danger-fg); }
+.doc-list > li { position: relative; padding-left: 1.5rem; margin-bottom: 0.25rem; }
+.doc-list > li::before { position: absolute; left: 0; font-weight: 700; }
+.doc-list.can > li::before { content: "✓"; color: var(--success-fg); }
+.doc-list.cannot > li::before { content: "✕"; color: var(--danger-fg); }
 .doc-terms { margin: 0; }
 .doc-terms dt { font-weight: 600; }
 .doc-terms dd { margin: 0 0 var(--gap); }
@@ -409,13 +412,13 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 /* Folha de frequência: as cores do modelo em papel, iguais no tema claro, no escuro e na impressão. */
 .sheet-freq { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .freq-head { display: block; color: #fff; }
-.freq-title { display: flex; align-items: center; gap: 1rem; padding: 0.5rem; background: #8ea9db; }
+.freq-title { display: flex; align-items: center; gap: 1rem; padding: 0.5rem; background: #8ea9db; color: #000; }
 .freq-title h3 { flex: 1; margin: 0; text-align: center; }
 .freq-title img { flex: none; }
 .freq-info { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; padding: 0.5rem; background: #4472c4; }
 .freq-info > div { min-width: 0; }
 .freq-total { text-align: center; }
-.freq-total span { display: block; padding: 0.15rem 0.75rem; background: #00b0f0; font-weight: 700; }
+.freq-total span { display: block; padding: 0.15rem 0.75rem; background: #00b0f0; color: #000; font-weight: 700; }
 .freq-total strong { font-size: 1.5rem; }
 .sheet-freq .sheet-table { background: #fff; color: #000; }
 .sheet-freq .sheet-table th, .sheet-freq .sheet-table td { border-color: #7f7f7f; }
@@ -444,8 +447,7 @@ ul.records + *, form + details, button + details { margin-top: var(--gap); }
 .class-report .sheet-table tfoot th, .class-report .sheet-table tfoot td { background: #fff; color: #c00000; font-weight: 700; text-align: right; }
 .class-report .sheet-table tfoot td.blank { border-color: transparent; border-right-color: #000; }
 .sheet-actions { white-space: nowrap; }
-.sheet-actions button { min-height: 2rem; padding: 0.15rem 0.6rem; }
-.sheet-edit td { padding: 0.75rem; }
+.sheet-actions button { padding: 0.15rem 0.6rem; }
 .sheet-sign { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2rem; margin-top: 2.5rem; text-align: center; }
 .sign-line { display: block; border-top: 1px solid var(--text); margin-bottom: 0.25rem; }
 

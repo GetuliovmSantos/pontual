@@ -306,7 +306,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       shiftChosen = true;
       const what = [`${last.shift}, ${formatTime(last.start)} a ${formatTime(last.end)}`, draft.activity, draft.note].filter(Boolean).join(' · ');
       // infoMessage = o texto que é só informação; qualquer outra mensagem depois volta a ser "Pronto".
-      const message = `De ${formatDate(last.date)}: ${what}. Ainda não salvou: confira e salve.`;
+      const message = `Copiado de ${formatDate(last.date)}: ${what}. Ainda não salvou: confira e salve.`;
       store.set({ errors: [], warnings: [], infoMessage: message, message });
     },
 

@@ -165,7 +165,9 @@ export function monthView(ctx) {
   // A consulta tem as próprias datas: o navegador de mês e o resumo do mês não se aplicam a ela.
   const byMonth = !['consulta', 'meses'].includes(ctx.route.sub);
   // A folha é de um mês, mas o resumo do mês não ajuda ali.
-  const withStrip = byMonth && ctx.route.sub !== 'relatorios';
+  // Na Lista e na Grade, o mês vazio já diz "Nenhum turno neste mês": o resumo repetiria a frase.
+  const emptyDays = ['lista', 'grade'].includes(ctx.route.sub) && !days.some((day) => day.shifts.length);
+  const withStrip = byMonth && ctx.route.sub !== 'relatorios' && !emptyDays;
 
   const tabs = [
     { id: 'dias', label: 'Dias' },

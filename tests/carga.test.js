@@ -80,3 +80,18 @@ test('outro erro 400 e outros status continuam como estavam', async () => {
   await assert.rejects(failingLoad(400, 'Invalid value'), /erro 400/);
   await assert.rejects(failingLoad(500, 'Unable to parse range'), /erro 500/);
 });
+
+// Mês sem turnos: a frase aparece uma vez em cada forma de ver os dias.
+for (const sub of ['calendario', 'lista', 'grade']) {
+  test(`mês vazio em ${sub}: "Nenhum turno neste mês." uma vez só`, () => {
+    const dom = fakeDom();
+    const ctx = {
+      route: { sub }, today: () => '2026-12-21', wide: () => true,
+      records: { state: { loaded: true, records: [], params: [], conversion: [], classes: [], activities: [], month: '2026-12', status: 'idle' }, controller: {} },
+      ui: { state: {}, set() {}, quiet() {} }, navigate() {},
+    };
+    const said = dom.all(monthView(ctx)).filter((n) => n.tag === 'p' && textOf(n) === 'Nenhum turno neste mês.');
+    dom.restore();
+    assert.equal(said.length, 1);
+  });
+}

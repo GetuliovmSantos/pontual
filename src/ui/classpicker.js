@@ -20,7 +20,7 @@ export function classGroups(classes, records, today) {
   // A unidade vem primeiro: é o que distingue uma turma da outra quando o celular corta a linha.
   const entry = (cls) => {
     const { unit, course } = classLabels(cls, classes);
-    return { name: cls.name, label: `${unit} · ${course}` };
+    return { cls, name: cls.name, label: `${unit} · ${course}` };
   };
   return {
     recent: recent.map(entry),

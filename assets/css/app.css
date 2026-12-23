@@ -329,6 +329,9 @@ legend { padding: 0 0.5rem; font-weight: 600; }
 .records { list-style: none; padding: 0; margin: 0; }
 .record { border-bottom: 1px solid var(--border-soft); padding: 0.75rem 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+/* Turmas em Ajustes: texto à esquerda, Editar à direita. */
+.class-row { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.class-row > div { min-width: 0; }
 
 /* Prévia do período. */
 .preview-list { list-style: none; margin: 0 0 var(--gap); padding: 0; }

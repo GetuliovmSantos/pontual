@@ -23,6 +23,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Meses: o título "Bruto aprox." fica alinhado com os valores, e o nome do mês na mesma linha das horas.
 
 ### Alterado
+- Ajustes > Turmas: botão "Nova turma" no topo, lista compacta (recentes primeiro) e "Remover do cadastro" dentro de Editar.
 - Aula em sala precisa de turma para ser salva, em Um dia e em Vários dias. Um turno antigo sem turma pede uma ao ser editado.
 - Lista de turma: a unidade curricular vem primeiro, as recentes ficam no topo e as demais em "Outras turmas".
 - Ajustes > Turmas: antes de remover ou de trocar o nome só no cadastro, o app diz o efeito no relatório de sala.

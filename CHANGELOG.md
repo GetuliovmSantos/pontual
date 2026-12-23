@@ -20,6 +20,7 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Leitor de tela: os links que abrem outra aba avisam isso, e o erro do nome da atividade fica ligado ao campo.
 - Lista e Grade de um mês sem turnos não repetem a frase "Nenhum turno neste mês".
 - Privacidade: a página passa a listar tudo o que a planilha guarda hoje.
+- Meses: o título "Bruto aprox." fica alinhado com os valores, e o nome do mês na mesma linha das horas.
 
 ### Alterado
 - O aviso de "Repetir último turno" agora começa com "Aviso: Copiado de dd/mm/aaaa".

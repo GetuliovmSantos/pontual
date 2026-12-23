@@ -9,6 +9,7 @@ import { fakeDom } from './fake-dom.js';
 const activities = [{ name: 'Turma X', type: 'Sala', active: true }];
 const form = (over = {}) => ({
   activity: 'Turma X', from: '2027-01-04', to: '2027-01-08', weekdays: [1, 2, 3, 4, 5],
+  label: 'T1',
   slots: [{ shift: 'Manhã', start: '07:10', end: '12:30' }], ...over,
 });
 
@@ -265,4 +266,11 @@ test('turma no período: exige curso e UC para cadastrar, e cadastra depois de l
   assert.match(store.get().preview.plan.records[0].note, /^Período /);
   await periods.confirm();
   assert.equal(added.length, 1);
+});
+
+test('vários dias: aula em sala sem turma não gera prévia', () => {
+  const { periods, store } = setup();
+  periods.preview(form({ label: '' }));
+  assert.equal(store.get().preview, null);
+  assert.deepEqual(store.get().errors, ['Escolha a turma ou cadastre uma.']);
 });

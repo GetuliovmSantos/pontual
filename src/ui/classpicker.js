@@ -4,23 +4,51 @@ import { classLabels } from './format.js';
 
 const same = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 
-// target é o rascunho; nameKey é onde ele guarda a turma. set(chave, valor) grava nele sem redesenhar a tela.
-export function classPicker({ prefix, target, nameKey, classes, hidden, set }) {
+const RECENT_DAYS = 60;
+const RECENT_MAX = 5;
+
+// Recentes: aula nos últimos 60 dias ou futura (a mais nova primeiro) e as que ainda não têm turno. O resto, em ordem alfabética.
+export function classGroups(classes, records, today) {
+  const since = new Date(Date.parse(`${today}T00:00:00Z`) - RECENT_DAYS * 86400000).toISOString().slice(0, 10);
+  const items = classes.map((cls) => ({
+    cls,
+    last: records.filter((r) => r.type === 'Sala' && same(r.note, cls.name)).reduce((max, r) => (r.date > max ? r.date : max), ''),
+  }));
+  const recent = items.filter(({ last }) => !last || last >= since)
+    .sort((a, b) => b.last.localeCompare(a.last))
+    .slice(0, RECENT_MAX).map(({ cls }) => cls);
+  // A unidade vem primeiro: é o que distingue uma turma da outra quando o celular corta a linha.
+  const entry = (cls) => {
+    const { unit, course } = classLabels(cls, classes);
+    return { name: cls.name, label: `${unit} · ${course}` };
+  };
+  return {
+    recent: recent.map(entry),
+    others: classes.filter((cls) => !recent.includes(cls)).map(entry).sort((a, b) => a.label.localeCompare(b.label, 'pt-BR')),
+  };
+}
+
+export function classPicker({ prefix, target, nameKey, classes, records, today, hidden, invalid = {}, set }) {
   const current = String(target[nameKey] ?? '').trim();
   const known = classes.some((c) => same(c.name, current));
-  const label = (cls) => { const { unit, course } = classLabels(cls, classes); return `${course} · ${unit}`; };
-  const options = [['', 'Sem turma'], ...classes.map((c) => [same(c.name, current) ? current : c.name, label(c)])];
+  const { recent, others } = classGroups(classes, records, today);
+  const option = (value, text) => el('option', { value, selected: value === current }, text);
+  // O turno aberto pode ter o nome com outra caixa: o valor da opção é o dele.
+  const group = (title, entries) => (entries.length
+    ? el('optgroup', { label: title }, ...entries.map((e) => option(same(e.name, current) ? current : e.name, e.label)))
+    : null);
   // Turno antigo com nome fora do cadastro: continua na lista, para não se perder ao editar.
-  if (current && !known) options.push([current, /^Período \d/.test(current) ? current : `${current} (sem cadastro)`]);
+  const loose = current && !known ? option(current, /^Período \d/.test(current) ? current : `${current} (sem cadastro)`) : null;
 
   const input = (key, label, name) => el('div', { class: 'field' },
     el('label', { for: `${prefix}-${key}` }, label),
     el('input', {
       id: `${prefix}-${key}`, type: 'text', value: target[name] ?? '', maxlength: 80, autocomplete: 'off', onInput: (e) => set(name, e.target.value),
+      ...invalid[`${prefix}-${key}`],
     }));
 
-  const select = el('select', { id: `${prefix}-turma`, onChange: (e) => set(nameKey, e.target.value) },
-    ...options.map(([value, text]) => el('option', { value, selected: value === current }, text)));
+  const select = el('select', { id: `${prefix}-turma`, onChange: (e) => set(nameKey, e.target.value), ...invalid[`${prefix}-turma`] },
+    option('', 'Escolha a turma'), group('Recentes', recent), group('Outras turmas', others), loose);
   const show = (adding) => {
     list.hidden = adding;
     fields.hidden = !adding;

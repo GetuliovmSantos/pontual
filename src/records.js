@@ -20,6 +20,8 @@ const sameContent = (record, input) => record.date === input.date && record.shif
 
 const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const isPeriodRef = (note) => /^Período \d/.test(note);
+const NO_CLASS_CHOSEN = 'Escolha a turma ou cadastre uma.';
+const HALF_CLASS = 'Para cadastrar a turma, preencha o curso e a unidade curricular, ou toque em "Não cadastrar".';
 // Releitura ao voltar para o app: no máximo uma por minuto.
 const REFRESH_EVERY_MS = 60 * 1000;
 export function createRecords({ auth, sheets, store, newId, today, now = () => new Date().toISOString(), clock = Date.now }) {
@@ -362,6 +364,12 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
           return;
         }
         const { errors, record } = validateRecord(input, data);
+        // Aula em sala sempre tem turma: sem ela, as horas não entram em curso nenhum no relatório.
+        if (typeOf(stored, input.activity, data.activities) === 'Sala') {
+          const note = String(input.note ?? '').trim();
+          if (adding && !completeClass) errors.push(HALF_CLASS);
+          else if (!note || isPeriodRef(note)) errors.push(NO_CLASS_CHOSEN);
+        }
         if (errors.length) {
           store.set({ ...data, errors, status: 'idle', confirm: null });
           return;
@@ -369,7 +377,6 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // Parece erro? Pergunta uma vez; o segundo toque em Salvar, com o mesmo conteúdo, grava.
         const checks = confirmChecks(input, data.records, today());
         const isNewClass = completeClass && !already && !registered(data.classes ?? [], record.note);
-        if (adding && !completeClass) checks.push('Falta o curso ou a unidade curricular: o turno será salvo, mas a turma não será cadastrada.');
         const signature = signatureOf(input);
         if (checks.length > 0 && asked !== signature && !same) {
           asked = signature;

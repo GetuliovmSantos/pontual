@@ -47,7 +47,13 @@ function form(ctx, draft) {
 
   const isClass = () => ctx.records.state.activities.find((a) => a.name === draft.activity)?.type === 'Sala';
   const turma = classPicker({
-    prefix: 'pe', target: draft, nameKey: 'label', classes: ctx.records.state.classes, hidden: !isClass(),
+    prefix: 'pe', target: draft, nameKey: 'label', classes: ctx.records.state.classes, records: ctx.records.state.records, today: ctx.today(),
+    invalid: {
+      'pe-turma': mark(!draft.adding && !draft.label),
+      'pe-course': mark(Boolean(draft.adding) && !String(draft.course ?? '').trim()),
+      'pe-unit': mark(Boolean(draft.adding) && !String(draft.unit ?? '').trim()),
+    },
+    hidden: !isClass(),
     set: (key, value) => { draft[key] = value; },
   });
 

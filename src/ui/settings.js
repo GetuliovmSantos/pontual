@@ -4,7 +4,8 @@ import { PRESETS } from '../presets.js';
 import { ACTIVITY_TYPES, PARAM_FIELDS, classNameFor, countNote, findClass, formatParam, paramHistory, unregisteredNotes } from '../settings.js';
 import { SHIFTS, formatDate, formatTime, shiftTimes } from '../validate.js';
 import { advanceOnComplete } from './autoadvance.js';
-import { typeLabel } from './format.js';
+import { classGroups } from './classpicker.js';
+import { classLabels, typeLabel } from './format.js';
 import { el } from './dom.js';
 import { loadingOrFailure, notice, validationNotice } from './notice.js';
 import { requestFocus, subTabs } from './tabs.js';
@@ -31,6 +32,10 @@ function forgetTyped(ctx, draftKey) {
 function retry(ctx) {
   const { state, controller } = ctx.settings;
   const { action, arg } = state.failure;
+  if (action === 'saveClass' || action === 'removeClass') {
+    const failed = state.failure;
+    return controller.retry().then(() => closeAfterRetry(ctx, failed));
+  }
   if (action !== 'saveParam') return controller.retry();
   // Vale o que está no campo agora, e não o que foi enviado quando falhou.
   const draftKey = paramDraftKey(ctx, arg.key);
@@ -203,6 +208,20 @@ function activitiesTab(ctx) {
 // ---------- Turmas ----------
 
 const blankClass = () => ({ original: null, name: '', course: '', unit: '', code: '' });
+const sameClass = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
+const CLOSED = { classDraft: null, classAsk: null, classRemove: null };
+
+// A gravação repetida deu certo: fecha o formulário, a não ser que ele tenha mudado depois da falha.
+function closeAfterRetry(ctx, { action, arg }) {
+  const { failure, errors } = ctx.settings.state;
+  const draft = ctx.ui.state.classDraft;
+  if (failure || errors?.length || !draft) return;
+  const changed = action === 'saveClass' && ['course', 'unit', 'code'].some((key) => String(draft[key]).trim() !== String(arg[key] ?? '').trim());
+  // O que foi digitado depois fica na tela, agora como edição da turma que acabou de ser gravada.
+  if (changed) { ctx.ui.set({ classDraft: { ...draft, original: arg.name || classNameFor(arg), from: null } }); return; }
+  requestFocus('cls-new');
+  ctx.ui.set(CLOSED);
+}
 
 function classesTab(ctx) {
   if (!loaded(ctx)) return waiting(ctx);
@@ -211,84 +230,107 @@ function classesTab(ctx) {
   const busy = settings.status === 'saving';
   const classes = ctx.records.state.classes;
   const { records } = ctx.records.state;
-  const draft = ui.state.classDraft ?? ui.quiet({ classDraft: blankClass() }).classDraft;
+  // Sem rascunho o formulário fica fechado. Sem nenhuma turma, já abre em branco.
+  const draft = ui.state.classDraft ?? (classes.length === 0 ? ui.quiet({ classDraft: blankClass() }).classDraft : null);
   const ask = ui.state.classAsk;
   const removing = ui.state.classRemove;
   const missing = unregisteredNotes(records, classes);
+  const open = (next, opener) => {
+    requestFocus('t-course');
+    ui.set({ ...CLOSED, classDraft: { ...next, opener } });
+  };
   const finish = (promise) => promise.then(() => {
-    if (!ctx.settings.state.failure && !ctx.settings.state.errors?.length) ui.set({ classDraft: null, classAsk: null });
+    if (ctx.settings.state.failure || ctx.settings.state.errors?.length) return;
+    requestFocus('cls-new');
+    ui.set(CLOSED);
   });
-  const text = (id, key, label, help, extra = {}) => field(id, label, el('input', {
-    id, type: 'text', value: draft[key], maxlength: 80, autocomplete: 'off', onInput: (e) => { draft[key] = e.target.value; }, ...extra,
-  }), help);
+  const text = (id, key, label) => field(id, label, el('input', {
+    id, type: 'text', value: draft[key], maxlength: 80, autocomplete: 'off', onInput: (e) => { draft[key] = e.target.value; },
+  }));
+
+  const cancel = () => {
+    // O foco volta ao botão que abriu o formulário.
+    requestFocus(classes.length === 0 ? 't-course' : draft.opener ?? 'cls-new');
+    ui.set(CLOSED);
+  };
+  const removal = () => {
+    const name = draft.original;
+    const used = countNote(records, name);
+    return el('div', { class: 'actions' }, ...(removing === name
+      ? [
+        el('span', { id: 'cls-ask' }, `Remover "${name}" do cadastro? Os turnos continuam lançados${used
+          ? ', mas as horas deles, inclusive de meses passados, passam para "Sem curso cadastrado" no relatório de sala'
+          : ''}.`),
+        button('Sim, remover', () => { ui.quiet({ classRemove: null }); finish(controller.removeClass({ name })); },
+          { id: 'cls-yes', disabled: busy, class: 'btn-danger' }),
+        button('Não', () => { requestFocus('cls-del'); ui.set({ classRemove: null }); }, { id: 'cls-no', 'aria-describedby': 'cls-ask' }),
+      ]
+      : [button('Remover do cadastro', () => { requestFocus('cls-no'); ui.set({ classRemove: name }); },
+        { id: 'cls-del', disabled: busy })]));
+  };
+  const form = () => el('form', {
+    novalidate: true,
+    onSubmit: (event) => {
+      event.preventDefault();
+      // Salvar uma turma antiga, de nome digitado à mão, passa a usar o nome montado.
+      const linked = draft.from ? findClass(classes, draft) : null;
+      const input = { ...draft, name: linked?.name ?? classNameFor(draft) };
+      // Cadastrar um nome solto é para ligar os turnos dele à turma: não há o que perguntar.
+      if (input.from) { finish(controller.saveClass({ ...input, renameRecords: true })); return; }
+      const renamed = input.original !== null && input.original.trim() !== input.name;
+      const count = renamed ? countNote(records, input.original) : 0;
+      if (count > 0) { requestFocus('t-ask-yes'); ui.set({ classAsk: { input, count } }); return; }
+      finish(controller.saveClass(input));
+    },
+  }, el('fieldset', { disabled: busy },
+    el('legend', {}, draft.original !== null ? `Editando "${draft.original}"` : draft.from ? `Cadastrando "${draft.from}"` : 'Nova turma'),
+    draft.from ? el('p', { class: 'hint' }, 'Os turnos com esse nome passam a usar a turma.') : null,
+    text('t-course', 'course', 'Curso'),
+    text('t-unit', 'unit', 'Unidade curricular'),
+    text('t-code', 'code', 'ID da turma (opcional)'),
+    el('div', { class: 'row' },
+      el('button', { type: 'submit', id: 't-save' }, draft.original === null ? 'Adicionar' : 'Salvar turma'),
+      classes.length === 0 && !draft.from ? null : button('Cancelar', cancel, { id: 't-cancel' }))));
+
+  const row = ({ cls }) => {
+    const index = classes.indexOf(cls);
+    const used = countNote(records, cls.name);
+    const { unit, course } = classLabels(cls, classes);
+    return el('li', { class: 'record class-row' },
+      el('div', {},
+        el('strong', {}, unit),
+        el('div', { class: 'soft' }, `${course} · ${used} turno${used === 1 ? '' : 's'}`),
+        // Nome antigo, digitado à mão: é o que está nos turnos.
+        sameClass(cls.name, classNameFor(cls)) ? null : el('div', { class: 'soft' }, `Nos turnos: ${cls.name}`)),
+      button('Editar', () => open({ original: cls.name, name: cls.name, course: cls.course, unit: cls.unit, code: cls.code }, `cls-edit-${index}`),
+        { id: `cls-edit-${index}`, disabled: busy, 'aria-label': `Editar a turma ${cls.name}` }));
+  };
+  const group = (title, entries) => (entries.length
+    ? [el('h3', { class: 'section-title' }, title), el('ul', { class: 'records' }, ...entries.map(row))]
+    : []);
+  const { recent, others } = classGroups(classes, records, ctx.today());
+
   return [
     ...feedback(ctx),
     el('p', { class: 'soft' }, 'Cada aula em sala é ligada a uma turma. O relatório de horas em sala soma por curso e unidade curricular.'),
-    classes.length === 0 ? el('p', {}, 'Nenhuma turma cadastrada.') : el('ul', { class: 'records' },
-      ...classes.map((item, index) => {
-        const used = countNote(records, item.name);
-        return el('li', { class: 'record' },
-          el('strong', {}, item.name),
-          // O nome montado pelo app já diz o curso e a unidade.
-          item.name === classNameFor(item) ? null : el('div', {}, `${item.course} · ${item.unit}${item.code ? ` · ID ${item.code}` : ''}`),
-          el('div', { class: 'soft' }, `${used} turno${used === 1 ? '' : 's'} lançado${used === 1 ? '' : 's'}`),
-          el('div', { class: 'actions' }, ...(removing === item.name
-            ? [
-              el('span', { id: `cls-ask-${index}` }, `Remover "${item.name}" do cadastro? Os turnos continuam lançados${used
-                ? ', mas as horas deles, inclusive de meses passados, passam para "Sem curso cadastrado" no relatório de sala'
-                : ''}.`),
-              button('Sim, remover', () => { requestFocus('t-course'); ui.quiet({ classRemove: null }); finish(controller.removeClass({ name: item.name })); },
-                { id: `cls-yes-${index}`, disabled: busy, class: 'btn-danger' }),
-              button('Não', () => { requestFocus(`cls-del-${index}`); ui.set({ classRemove: null }); },
-                { id: `cls-no-${index}`, 'aria-describedby': `cls-ask-${index}` }),
-            ]
-            : [
-              button('Editar', () => {
-                requestFocus('t-course');
-                ui.set({ classDraft: { original: item.name, name: item.name, course: item.course, unit: item.unit, code: item.code }, classAsk: null });
-              }, { id: `cls-edit-${index}`, disabled: busy, 'aria-label': `Editar a turma ${item.name}` }),
-              button('Remover do cadastro', () => { requestFocus(`cls-no-${index}`); ui.set({ classRemove: item.name }); },
-                { id: `cls-del-${index}`, disabled: busy, 'aria-label': `Remover a turma ${item.name} do cadastro` }),
-            ])));
-      })),
-    missing.length === 0 ? null : el('div', { class: 'card' },
-      el('h3', {}, 'Lançadas sem cadastro'),
-      el('ul', { class: 'records' }, ...missing.map((item, index) => el('li', { class: 'record' },
-        el('strong', {}, item.name),
-        el('div', { class: 'soft' }, `${item.count} turno${item.count === 1 ? '' : 's'} de sala`),
-        el('div', { class: 'actions' }, button('Cadastrar', () => {
-          requestFocus('t-course');
-          ui.set({ classDraft: { ...blankClass(), from: item.name }, classAsk: null });
-        }, { id: `cls-add-${index}`, disabled: busy, 'aria-label': `Cadastrar a turma ${item.name}` })))))),
+    draft ? form() : button('Nova turma', () => open(blankClass(), 'cls-new'), { id: 'cls-new', disabled: busy, class: 'btn-primary' }),
     ask && notice('warning', `Trocar também o nome nos ${ask.count} turno${ask.count === 1 ? '' : 's'} que usam "${ask.input.original}"?`,
       el('p', { class: 'hint' }, 'Em "Só no cadastro", os turnos ficam com o nome antigo e saem da linha do curso no relatório de sala.'),
       el('div', { class: 'row' },
         button('Trocar nos turnos', () => finish(controller.saveClass({ ...ask.input, renameRecords: true })), { id: 't-ask-yes', disabled: busy }),
         button('Só no cadastro', () => finish(controller.saveClass({ ...ask.input, renameRecords: false })), { id: 't-ask-no', disabled: busy }),
         button('Cancelar', () => { requestFocus('t-course'); ui.set({ classAsk: null }); }, { id: 't-ask-cancel' }))),
-    el('form', {
-      novalidate: true,
-      onSubmit: (event) => {
-        event.preventDefault();
-        // Salvar uma turma antiga, de nome digitado à mão, passa a usar o nome montado.
-        const linked = draft.from ? findClass(classes, draft) : null;
-        const input = { ...draft, name: linked?.name ?? classNameFor(draft) };
-        // Cadastrar um nome solto é para ligar os turnos dele à turma: não há o que perguntar.
-        if (input.from) { finish(controller.saveClass({ ...input, renameRecords: true })); return; }
-        const renamed = input.original !== null && input.original.trim() !== input.name;
-        const count = renamed ? countNote(records, input.original) : 0;
-        if (count > 0) { requestFocus('t-ask-yes'); ui.set({ classAsk: { input, count } }); return; }
-        finish(controller.saveClass(input));
-      },
-    }, el('fieldset', { disabled: busy },
-      el('legend', {}, draft.original !== null ? `Editando "${draft.original}"` : draft.from ? `Cadastrando "${draft.from}"` : 'Nova turma'),
-      draft.from ? el('p', { class: 'hint' }, 'Os turnos com esse nome passam a usar a turma.') : null,
-      text('t-course', 'course', 'Curso'),
-      text('t-unit', 'unit', 'Unidade curricular'),
-      text('t-code', 'code', 'ID da turma (opcional)'),
-      el('div', { class: 'row' },
-        el('button', { type: 'submit', id: 't-save' }, draft.original === null ? 'Adicionar' : 'Salvar turma'),
-        draft.original === null && !draft.from ? null : button('Cancelar edição', () => { requestFocus('t-course'); ui.set({ classDraft: null, classAsk: null }); }, { id: 't-cancel' })))),
+    draft && draft.original !== null ? removal() : null,
+    classes.length === 0 ? el('p', {}, 'Nenhuma turma cadastrada.') : null,
+    ...group('Recentes', recent),
+    ...group('Outras turmas', others),
+    missing.length === 0 ? null : el('div', { class: 'card' },
+      el('h3', {}, 'Lançadas sem cadastro'),
+      el('ul', { class: 'records' }, ...missing.map((item, index) => el('li', { class: 'record' },
+        el('strong', {}, item.name),
+        el('div', { class: 'soft' }, `${item.count} turno${item.count === 1 ? '' : 's'} de sala`),
+        el('div', { class: 'actions' }, button('Cadastrar', () => open({ ...blankClass(), from: item.name }, `cls-add-${index}`),
+          { id: `cls-add-${index}`, disabled: busy, 'aria-label': `Cadastrar a turma ${item.name}` })))))),
   ];
 }
 

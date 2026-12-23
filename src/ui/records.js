@@ -41,12 +41,15 @@ function invalidFields(state, draft) {
     'f-start': start === null,
     'f-end': end === null || (start !== null && end <= start),
     'f-activity': !draft.activity,
+    'f-turma': !draft.adding && (!draft.note || /^Período \d/.test(draft.note)),
+    'f-course': Boolean(draft.adding) && !String(draft.course ?? '').trim(),
+    'f-unit': Boolean(draft.adding) && !String(draft.unit ?? '').trim(),
   };
   return Object.fromEntries(Object.entries(wrong).filter(([, bad]) => bad)
     .map(([id]) => [id, { 'aria-invalid': 'true', 'aria-describedby': 'f-errors' }]));
 }
 
-function form(state, controller) {
+function form(state, controller, today) {
   const draft = controller.getDraft();
   const invalid = invalidFields(state, draft);
   const noLast = state.records.length === 0;
@@ -74,7 +77,7 @@ function form(state, controller) {
 
   // Aparece e some ao trocar a atividade, sem redesenhar a tela.
   const turma = classPicker({
-    prefix: 'f', target: draft, nameKey: 'note', classes: state.classes, hidden: !controller.isClass(),
+    prefix: 'f', target: draft, nameKey: 'note', classes: state.classes, records: state.records, today, invalid, hidden: !controller.isClass(),
     set: (key, value) => { dismiss(); controller.change(key, value); },
   });
 
@@ -154,7 +157,7 @@ export function todayView(ctx) {
     el('p', { class: 'today-line' },
       el('strong', {}, state.date === ctx.today() ? 'Hoje' : formatDate(state.date).slice(0, 5)), `: ${formatHours(total.paidMinutes)} · `,
       el('strong', {}, 'Semana'), `: ${formatHours(week.paidMinutes)}`),
-    form(state, controller),
+    form(state, controller, ctx.today()),
     controller.confirmFor() && notice('warning', 'Confira antes de salvar:', el('ul', {}, ...controller.confirmFor().items.map((text) => el('li', {}, text))),
       el('p', { class: 'hint' }, 'Se estiver certo, toque em "Confirmar e salvar". Para corrigir, mude o campo.')),
     state.errors.length > 0 && validationNotice('Corrija antes de salvar:', state.errors),

@@ -31,6 +31,7 @@ function setup() {
   const fill = () => {
     records.change('start', '13:10');
     records.change('end', '18:30');
+    records.change('note', 'T1');
   };
   return { records, store, saved, fail, fill, sheets };
 }
@@ -72,6 +73,7 @@ test('abrir o formulário já traz o turno livre com horário; salvar sem mexer 
   assert.equal(records.hasUnsaved(), false, 'trocar de turno só traz o horário padrão do outro');
   records.change('end', '16:30');
   assert.equal(records.hasUnsaved(), true);
+  records.change('note', 'T1');
   await records.save();
   assert.equal(saved.length, 1);
 });
@@ -122,7 +124,7 @@ test('repetir diz o que copiou e o aviso some ao digitar', async () => {
   fill();
   await records.save();
   records.repeatLast();
-  assert.equal(store.get().message, 'Copiado de 01/10/2026: Tarde, 13:10 a 18:30 · Turma A. Ainda não salvou: confira e salve.');
+  assert.equal(store.get().message, 'Copiado de 01/10/2026: Tarde, 13:10 a 18:30 · Turma A · T1. Ainda não salvou: confira e salve.');
   // É só informação (não "Pronto"): a tela compara a mensagem com infoMessage.
   assert.equal(store.get().infoMessage, store.get().message);
   assert.equal(records.dismissMessage(), true);
@@ -179,6 +181,7 @@ test('depois de salvar, o dia continua o mesmo: vários turnos no mesmo dia são
   records.change('shift', 'Noite');
   records.change('start', '19:00');
   records.change('end', '21:00');
+  records.change('note', 'T1');
   await records.save();
   assert.deepEqual(saved.map((r) => [r.date, r.shift]), [['2026-10-01', 'Tarde'], ['2026-10-01', 'Noite']]);
 });
@@ -317,20 +320,42 @@ test('turma em Hoje: salva o turno e cadastra; se o cadastro falhar, repete só 
   assert.equal(store.get().classes[0].name, 'Curso · UC');
 });
 
-test('turma em Hoje: bloco pela metade pergunta antes e salva o turno sem cadastrar', async () => {
+test('turma em Hoje: cadastro pela metade é erro e nada é gravado', async () => {
   const { records, store, saved, sheets, fill } = setup();
   sheets.updateConfig = async () => { throw new Error('não devia gravar'); };
   await records.open('x');
   fill();
-  records.change('note', 'T9');
   records.change('adding', { previous: '' });
   records.change('course', 'Curso');
   await records.save();
   assert.equal(saved.length, 0);
-  assert.match(records.confirmFor().items.join(' '), /turma não será cadastrada/);
+  assert.match(store.get().errors.join(' '), /preencha o curso e a unidade curricular/);
+});
+
+test('aula em sala sem turma não grava; com turma grava', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  for (const note of ['', '  ', 'Período 01/10/2026 a 09/10/2026']) {
+    records.change('note', note);
+    await records.save();
+    assert.deepEqual(store.get().errors, ['Escolha a turma ou cadastre uma.']);
+  }
+  assert.equal(saved.length, 0);
+  records.change('note', 'T1');
   await records.save();
-  assert.equal(saved.length, 1);
-  assert.equal(store.get().classPending, null);
+  assert.equal(saved[0].note, 'T1');
+});
+
+test('turno antigo sem turma pede uma quando é editado', async () => {
+  const { records, store, saved } = setup();
+  saved.push({ id: 'a', date: '2026-10-01', shift: 'Manhã', activity: 'Turma A', type: 'Sala', start: 430, end: 750, note: '', updatedAt: '' });
+  await records.open('x');
+  records.edit('a');
+  records.change('end', '12:00');
+  await records.save();
+  assert.deepEqual(store.get().errors, ['Escolha a turma ou cadastre uma.']);
+  assert.equal(saved[0].end, 750);
 });
 
 test('turno digitado e não salvo é reconhecido; depois de salvar, não', async () => {
@@ -611,16 +636,11 @@ test('escolher outra turma cadastrada muda só o turno: não pergunta para troca
   assert.equal(store.get().renameAsk, null);
 });
 
-test('cadastrar turma sem o nome pergunta antes e salva sem turma', async () => {
-  const { records, saved, sheets, fill } = withExtra();
-  sheets.updateConfig = async () => { throw new Error('não devia gravar'); };
+test('atividade extra salva sem turma', async () => {
+  const { records, saved, fill } = withExtra();
   await records.open('x');
   fill();
-  records.change('adding', { previous: '' });
-  records.change('course', 'Curso');
-  await records.save();
-  assert.equal(saved.length, 0);
-  assert.match(records.confirmFor().items.join(' '), /turma não será cadastrada/);
+  records.change('activity', 'Reunião');
   await records.save();
   assert.equal(saved[0].note, '');
 });
@@ -689,6 +709,7 @@ test('releitura: se um salvamento começa durante a leitura, a leitura velha é 
   const reading = records.refreshData();
   records.change('start', '13:10');
   records.change('end', '18:30');
+  records.change('note', 'T1');
   const saving = records.save();
   release();
   assert.equal(await reading, false);

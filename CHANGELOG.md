@@ -23,6 +23,9 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 - Meses: o título "Bruto aprox." fica alinhado com os valores, e o nome do mês na mesma linha das horas.
 
 ### Alterado
+- Aula em sala precisa de turma para ser salva, em Um dia e em Vários dias. Um turno antigo sem turma pede uma ao ser editado.
+- Lista de turma: a unidade curricular vem primeiro, as recentes ficam no topo e as demais em "Outras turmas".
+- Ajustes > Turmas: antes de remover ou de trocar o nome só no cadastro, o app diz o efeito no relatório de sala.
 - O aviso de "Repetir último turno" agora começa com "Aviso: Copiado de dd/mm/aaaa".
 
 ## [0.4.3] - 2026-12-21

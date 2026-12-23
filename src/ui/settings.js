@@ -234,7 +234,9 @@ function classesTab(ctx) {
           el('div', { class: 'soft' }, `${used} turno${used === 1 ? '' : 's'} lançado${used === 1 ? '' : 's'}`),
           el('div', { class: 'actions' }, ...(removing === item.name
             ? [
-              el('span', { id: `cls-ask-${index}` }, `Remover "${item.name}" do cadastro? Os turnos continuam lançados.`),
+              el('span', { id: `cls-ask-${index}` }, `Remover "${item.name}" do cadastro? Os turnos continuam lançados${used
+                ? ', mas as horas deles, inclusive de meses passados, passam para "Sem curso cadastrado" no relatório de sala'
+                : ''}.`),
               button('Sim, remover', () => { requestFocus('t-course'); ui.quiet({ classRemove: null }); finish(controller.removeClass({ name: item.name })); },
                 { id: `cls-yes-${index}`, disabled: busy, class: 'btn-danger' }),
               button('Não', () => { requestFocus(`cls-del-${index}`); ui.set({ classRemove: null }); },
@@ -259,6 +261,7 @@ function classesTab(ctx) {
           ui.set({ classDraft: { ...blankClass(), from: item.name }, classAsk: null });
         }, { id: `cls-add-${index}`, disabled: busy, 'aria-label': `Cadastrar a turma ${item.name}` })))))),
     ask && notice('warning', `Trocar também o nome nos ${ask.count} turno${ask.count === 1 ? '' : 's'} que usam "${ask.input.original}"?`,
+      el('p', { class: 'hint' }, 'Em "Só no cadastro", os turnos ficam com o nome antigo e saem da linha do curso no relatório de sala.'),
       el('div', { class: 'row' },
         button('Trocar nos turnos', () => finish(controller.saveClass({ ...ask.input, renameRecords: true })), { id: 't-ask-yes', disabled: busy }),
         button('Só no cadastro', () => finish(controller.saveClass({ ...ask.input, renameRecords: false })), { id: 't-ask-no', disabled: busy }),

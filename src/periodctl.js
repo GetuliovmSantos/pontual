@@ -25,7 +25,8 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
     return planPeriod({ form, overrides, records: source.records, activities: source.activities, batchId });
   }
 
-  const asksClass = (form) => Boolean(form.adding) && data().activities.find((a) => a.name === form.activity)?.type === 'Sala';
+  const isClass = (form) => data().activities.find((a) => a.name === form.activity)?.type === 'Sala';
+  const asksClass = (form) => Boolean(form.adding) && isClass(form);
   const complete = (form) => String(form.course ?? '').trim() !== '' && String(form.unit ?? '').trim() !== '';
 
   // Com cadastro pedido, a turma dos turnos é a que sai do curso, da unidade e do ID.
@@ -81,6 +82,8 @@ export function createPeriods({ auth, sheets, store, data, reload, sheetId, newI
       const result = plan(copy, {}, batchId);
       if (asksClass(copy) && !complete(copy)) {
         result.errors.push('Para cadastrar a turma, preencha o curso e a unidade curricular, ou toque em "Não cadastrar".');
+      } else if (isClass(copy) && !String(copy.label ?? '').trim()) {
+        result.errors.push('Escolha a turma ou cadastre uma.');
       }
       if (result.errors.length > 0) {
         store.set({ preview: null, errors: result.errors, message: '', failure: null });

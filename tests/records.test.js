@@ -728,3 +728,35 @@ test('releitura: falha do Google não aparece na tela', async () => {
   });
   assert.equal(await failing.refreshData(), false);
 });
+
+test('turno excluído em outro aparelho durante a edição: sai da edição, mantém o digitado e salva como novo', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  const { id } = saved[0];
+  records.edit(id);
+  records.change('end', '18:00');
+  saved.length = 0;
+  await records.save();
+  assert.equal(saved.length, 0, 'o primeiro toque não recria o turno');
+  assert.deepEqual([store.get().editingId, store.get().failure, store.get().records.length], [null, null, 0]);
+  assert.match(store.get().errors[0], /não está mais na planilha/);
+  assert.equal(records.getDraft().end, '18:00');
+  await records.save();
+  assert.equal(saved.length, 1);
+  assert.notEqual(saved[0].id, id);
+});
+
+test('atualizar da planilha com o turno em edição já excluído: sai da edição', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  saved.length = 0;
+  await records.load();
+  assert.equal(store.get().editingId, null);
+  assert.match(store.get().errors[0], /não está mais na planilha/);
+  assert.equal(records.getDraft().start, '13:10');
+});

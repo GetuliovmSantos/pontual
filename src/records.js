@@ -23,6 +23,7 @@ const isPeriodRef = (note) => /^Período \d/.test(note);
 const NO_CLASS_CHOSEN = 'Escolha a turma ou cadastre uma.';
 const GONE = 'Este turno não está mais na planilha: foi excluído em outro aparelho ou a linha mudou. '
   + 'O que você digitou continua no formulário; toque em Salvar para lançar como turno novo.';
+const BROKEN = 'A linha deste turno foi alterada direto na planilha e o app não consegue lê-la.';
 const HALF_CLASS = 'Para cadastrar a turma, preencha o curso e a unidade curricular, ou toque em "Não cadastrar".';
 // Releitura ao voltar para o app: no máximo uma por minuto.
 const REFRESH_EVERY_MS = 60 * 1000;
@@ -39,6 +40,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   let shiftChosen = false;
   // Como estava o turno quando a edição foi aberta.
   let opened = new Set();
+  let original = null;
   // O "hoje" que a tela está usando, para perceber quando o dia vira com o app aberto.
   let seenDay = null;
   // Assinatura do que o app já perguntou antes de salvar: o segundo toque em Salvar, com o mesmo conteúdo, grava.
@@ -51,6 +53,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   const typeOf = (previous, activity, activities) => (previous && previous.activity === activity
     ? previous.type
     : activities.find((a) => a.name === activity)?.type);
+
+  // A linha existe, mas não dá para ler: é diferente de o turno ter sido excluído.
+  const unreadable = (data, id) => Boolean(id) && (data.unreadableIds ?? []).includes(id);
 
   const isBusy = () => session.running > 0 || ['loading', 'saving', 'removing'].includes(store.get().status);
 
@@ -150,7 +155,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       draft = null;
       seenDay = today();
       store.set({
-        status: 'loading', records: [], activities: [], problems: [], configProblems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
+        status: 'loading', records: [], activities: [], problems: [], unreadableIds: [], configProblems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], date: seenDay, month: seenDay.slice(0, 7), loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, confirm: null, undo: null, renameAsk: null, classPending: null,
       });
       return controller.load();
@@ -163,7 +168,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       draft = null;
       seenDay = null;
       store.set({
-        status: 'idle', records: [], activities: [], problems: [], configProblems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], loaded: false,
+        status: 'idle', records: [], activities: [], problems: [], unreadableIds: [], configProblems: [], params: [], conversion: [], report: {}, timesheet: [], classes: [], loaded: false,
         editingId: null, confirmingId: null, errors: [], warnings: [], message: '', failure: null, classPending: null,
       });
     },
@@ -194,6 +199,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     hasUnsaved() {
       if (!draft) return false;
       if (draft.course || draft.unit || draft.code) return true;
+      const { editingId } = store.get();
+      if (unreadable(store.get(), editingId)) return true;
       const saved = store.get().records.find((record) => record.id === draft.id);
       // Os horários que vieram do padrão do turno não contam como "algo digitado".
       if (!saved) {
@@ -250,7 +257,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
         lastRead = clock();
         const { editingId } = store.get();
-        if (editingId && !data.records.some((r) => r.id === editingId)) leaveRemoved({ ...data, loaded: true });
+        if (unreadable(data, editingId)) store.set({ ...data, loaded: true, status: 'idle', warnings: [`${BROKEN} O que está no formulário continua: toque em Salvar para conferir e gravar por cima.`] });
+        else if (editingId && !data.records.some((r) => r.id === editingId)) leaveRemoved({ ...data, loaded: true });
         else store.set({ ...data, loaded: true, status: 'idle' });
       }).then(() => !store.get().failure);
     },
@@ -259,7 +267,8 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
     isClass() {
       const state = store.get();
       if (!draft) return false;
-      return typeOf(state.records.find((record) => record.id === draft.id), draft.activity, state.activities) === 'Sala';
+      const stored = state.records.find((record) => record.id === draft.id) ?? (original?.id === draft.id ? original : undefined);
+      return typeOf(stored, draft.activity, state.activities) === 'Sala';
     },
 
     // Cadastro pedido no lançamento de vários dias, depois de os turnos já estarem gravados.
@@ -337,6 +346,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
       draft = { id, date, shift, activity, note, start: formatTime(start), end: formatTime(end), ...NO_CLASS };
       shiftChosen = true;
       opened = new Set([versionOf(record)]);
+      original = record;
       store.set({ editingId: id, confirmingId: null, errors: [], warnings: [], message: '', undo: null });
     },
 
@@ -357,11 +367,13 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
         const data = await live(sheets.load(id));
         let stored = data.records.find((r) => r.id === input.id);
+        const broken = !isNew && !stored && unreadable(data, input.id);
+        if (broken) stored = original;
         if (!isNew && !stored) return leaveRemoved(data);
         // Só aula em sala tem turma: em atividade extra fica o que o turno já tinha como extra.
         if (typeOf(stored, input.activity, data.activities) === 'Extra') input.note = !isNew && stored?.type === 'Extra' ? stored.note : '';
         // Já está gravado assim (a resposta se perdeu): é a mesma gravação, sem gravar de novo.
-        const same = Boolean(stored) && sameContent(stored, input);
+        const same = !broken && Boolean(stored) && sameContent(stored, input);
         // Cadastro pedido no formulário: o nome da turma sai do curso, da unidade e do ID.
         const adding = typeOf(stored, input.activity, data.activities) === 'Sala' && Boolean(input.adding);
         const completeClass = adding && String(input.course ?? '').trim() !== '' && String(input.unit ?? '').trim() !== '';
@@ -372,7 +384,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
           input.id = draft.id = newId();
           stored = undefined;
         }
-        if (!isNew && stored && !same && !opened.has(versionOf(stored))) {
+        if (!isNew && !broken && stored && !same && !opened.has(versionOf(stored))) {
           store.set({ ...data, errors: ['Este turno foi alterado em outro aparelho. Toque em Cancelar para ver a versão atual.'], status: 'idle', confirm: null });
           return;
         }
@@ -390,9 +402,12 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // Parece erro? Pergunta uma vez; o segundo toque em Salvar, com o mesmo conteúdo, grava.
         const checks = confirmChecks(input, data.records, today());
         const isNewClass = completeClass && !already && !registered(data.classes ?? [], record.note);
+        if (broken) checks.unshift(`${BROKEN} Salvar grava por cima dela.`);
         const signature = signatureOf(input);
-        if (checks.length > 0 && asked !== signature && !same) {
-          asked = signature;
+        // A confirmação vale para os avisos que a pessoa viu: um aviso novo pergunta de novo.
+        const answer = JSON.stringify([signature, checks]);
+        if (checks.length > 0 && asked !== answer && !same) {
+          asked = answer;
           store.set({ ...data, errors: [], warnings: [], message: '', status: 'idle', confirm: { signature, items: checks } });
           return;
         }
@@ -403,7 +418,10 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         if (!isNew) opened.add(versionOf(saved));
         if (!same) await live(sheets.save(id, saved, { isNew }));
         const records = [...data.records.filter((r) => r.id !== saved.id), saved];
-        store.set({ ...data, records });
+        // A linha consertada sai da lista das ilegíveis.
+        const fixed = broken ? data.unreadableIds.indexOf(saved.id) : -1;
+        const left = (list) => list.filter((item, index) => index !== fixed);
+        store.set({ ...data, records, ...(broken ? { problems: left(data.problems), unreadableIds: left(data.unreadableIds) } : {}) });
         // O dia só muda quando a pessoa muda: é comum lançar vários turnos no mesmo dia. O Mês passa a mostrar o mês do
         // turno salvo, para ele não "sumir" quando a data é de outro mês.
         const when = `${formatDate(saved.date)}, ${formatTime(saved.start)} a ${formatTime(saved.end)}`;

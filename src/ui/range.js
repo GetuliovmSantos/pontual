@@ -34,14 +34,21 @@ export function rangePresets(today, month) {
 // Tudo o que a tela mostra. filter: nome de turma ou atividade ('' = todas).
 export function rangeReport({ records, params, conversion }, from, to, filter = '') {
   const inRange = records.filter((r) => r.date >= from && r.date <= to);
-  const labels = [...new Set(inRange.map((r) => shiftLabel(r)))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  const chosen = labels.includes(filter) ? filter : '';
-  const shown = chosen ? inRange.filter((r) => shiftLabel(r) === chosen) : inRange;
+  // "Redes" e "redes" são a mesma coisa; vale o texto do primeiro turno do intervalo.
+  const keyOf = (text) => text.trim().toLowerCase();
+  const spelling = new Map();
+  for (const r of [...inRange].sort((a, b) => a.date.localeCompare(b.date) || a.start - b.start)) {
+    if (!spelling.has(keyOf(shiftLabel(r)))) spelling.set(keyOf(shiftLabel(r)), shiftLabel(r).trim());
+  }
+  const labelOf = (r) => spelling.get(keyOf(shiftLabel(r)));
+  const labels = [...spelling.values()].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const chosen = spelling.get(keyOf(filter)) ?? '';
+  const shown = chosen ? inRange.filter((r) => labelOf(r) === chosen) : inRange;
   const totals = rangeTotals(shown, params, conversion, from, to);
 
   const groups = new Map();
   for (const r of withPaidMinutes(shown, params, conversion)) {
-    const group = groups.get(shiftLabel(r)) ?? { label: shiftLabel(r), shifts: 0, minutes: 0 };
+    const group = groups.get(labelOf(r)) ?? { label: labelOf(r), shifts: 0, minutes: 0 };
     group.shifts += 1;
     group.minutes += r.paid;
     groups.set(group.label, group);

@@ -7,6 +7,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+- Turma com o mesmo curso, unidade curricular e ID de outra já cadastrada é recusada, mesmo que a outra tenha um nome antigo digitado à mão.
+- Relatório de horas em sala e Consulta: o mesmo nome escrito com maiúsculas diferentes vira uma linha só.
+- Linha do turno em edição estragada na planilha: o app pergunta e conserta a mesma linha, em vez de criar um turno novo e deixar a estragada lá.
+
 ## [0.4.5] - 2026-12-25
 
 ### Corrigido

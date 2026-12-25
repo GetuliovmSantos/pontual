@@ -169,11 +169,16 @@ export function createSheets({ request }) {
       if ((headerRows?.[0] ?? []).some((cell) => String(cell ?? '').trim() !== '')) checkHeader(headerRows[0]);
       const records = [];
       const problems = [];
+      // O ID de cada linha de "problems", na mesma ordem: diz se o turno em edição está lá, só que ilegível.
+      const unreadableIds = [];
       recordRows.forEach((row, index) => {
         if (emptyRecord(row)) return;
         const record = rowToRecord(row);
         if (record) records.push(record);
-        else problems.push(index + 2);
+        else {
+          problems.push(index + 2);
+          unreadableIds.push(String(row[0] ?? ''));
+        }
       });
       const activities = activityRows
         .filter(([name]) => name)
@@ -199,7 +204,7 @@ export function createSheets({ request }) {
       const timesheet = filled(timesheetRows).map((row) => [0, 1, 2, 3, 4]
         .map((i) => (i > 0 && typeof row[i] === 'number' ? row[i] : text(row[i]))));
       const classes = filled(classRows).map(([name, course, unit, code]) => ({ name: text(name), course: text(course), unit: text(unit), code: text(code) }));
-      return { records, activities, problems, configProblems, params, conversion, report, timesheet, classes };
+      return { records, activities, problems, unreadableIds, configProblems, params, conversion, report, timesheet, classes };
     },
 
     // Grava pelo ID: repetir uma gravação que ficou sem resposta não duplica o registro.

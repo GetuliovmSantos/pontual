@@ -162,9 +162,10 @@ export function validateClass(input, rows, original = null) {
     else if (clean(value).length > MAX_CLASS_TEXT) errors.push(`O ${label} passa de ${MAX_CLASS_TEXT} caracteres.`);
   });
   if (clean(code).length > MAX_CLASS_TEXT) errors.push(`O ID da turma passa de ${MAX_CLASS_TEXT} caracteres.`);
-  if (clean(name) && rows.some((r) => sameName(r[0], name) && !(original !== null && sameName(r[0], original)))) {
-    errors.push('Já existe uma turma com esse curso, unidade curricular e ID. Use o ID para diferenciar.');
-  }
+  // Gêmea: mesmo nome, ou mesmo curso, unidade e ID (uma turma antiga tem nome digitado à mão).
+  const twin = errors.length === 0 && rows.find((r) => !(original !== null && sameName(r[0], original))
+    && (sameName(r[0], name) || (sameName(r[1], course) && sameName(r[2], unit) && sameName(r[3], code))));
+  if (twin) errors.push(`Já existe a turma "${clean(twin[0])}" com esse curso, unidade curricular e ID. Use o ID para diferenciar.`);
   return errors;
 }
 

@@ -21,6 +21,8 @@ const sameContent = (record, input) => record.date === input.date && record.shif
 const sameNote = (a, b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
 const isPeriodRef = (note) => /^Período \d/.test(note);
 const NO_CLASS_CHOSEN = 'Escolha a turma ou cadastre uma.';
+const GONE = 'Este turno não está mais na planilha: foi excluído em outro aparelho ou a linha mudou. '
+  + 'O que você digitou continua no formulário; toque em Salvar para lançar como turno novo.';
 const HALF_CLASS = 'Para cadastrar a turma, preencha o curso e a unidade curricular, ou toque em "Não cadastrar".';
 // Releitura ao voltar para o app: no máximo uma por minuto.
 const REFRESH_EVERY_MS = 60 * 1000;
@@ -80,6 +82,13 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   function resetForm(date, patch = {}) {
     draft = blankDraft(date);
     store.set({ editingId: null, confirmingId: null, errors: [], date, ...patch });
+  }
+
+  // O turno aberto para edição sumiu da planilha: vira um lançamento novo, com o que já foi digitado.
+  function leaveRemoved(data) {
+    draft.id = newId();
+    const date = isValidDate(draft.date) ? draft.date : store.get().date;
+    store.set({ ...data, date, editingId: null, confirmingId: null, errors: [GONE], warnings: [], message: '', confirm: null, status: 'idle' });
   }
 
   // Cadastra a turma depois de o turno já estar salvo. A falha fica à parte: repetir nunca regrava o turno.
@@ -239,7 +248,9 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // O catálogo pode ter ganhado atividades desde que o formulário foi aberto.
         draft.activity ||= data.activities.find((a) => a.active)?.name ?? '';
         lastRead = clock();
-        store.set({ ...data, loaded: true, status: 'idle' });
+        const { editingId } = store.get();
+        if (editingId && !data.records.some((r) => r.id === editingId)) leaveRemoved({ ...data, loaded: true });
+        else store.set({ ...data, loaded: true, status: 'idle' });
       }).then(() => !store.get().failure);
     },
 
@@ -345,6 +356,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
         // Valida contra o que está na planilha agora, não contra o que a tela mostrava.
         const data = await live(sheets.load(id));
         let stored = data.records.find((r) => r.id === input.id);
+        if (!isNew && !stored) return leaveRemoved(data);
         // Só aula em sala tem turma: em atividade extra fica o que o turno já tinha como extra.
         if (typeOf(stored, input.activity, data.activities) === 'Extra') input.note = !isNew && stored?.type === 'Extra' ? stored.note : '';
         // Já está gravado assim (a resposta se perdeu): é a mesma gravação, sem gravar de novo.

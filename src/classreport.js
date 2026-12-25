@@ -17,19 +17,25 @@ export function buildClassReport({ records, params, conversion, classes, from, t
   const paid = withPaidMinutes(sala, params, conversion);
   const registry = new Map(classes.filter((c) => norm(c.name) && norm(c.course) && norm(c.unit)).map((c) => [norm(c.name), c]));
 
+  // Maiúsculas diferentes são o mesmo curso: vale o texto do primeiro cadastro, qualquer que seja a ordem dos turnos.
+  const pairOf = (c) => `${norm(c.course)}\u0000${norm(c.unit)}`;
+  const spelling = new Map();
+  registry.forEach((c) => { if (!spelling.has(pairOf(c))) spelling.set(pairOf(c), { course: c.course.trim(), unit: c.unit.trim() }); });
+
   const groups = new Map();
-  const loose = { minutes: 0, shifts: 0, names: new Set(), blankDates: new Set() };
+  const loose = { minutes: 0, shifts: 0, names: new Map(), blankDates: new Set() };
   paid.forEach((record) => {
     const found = registry.get(norm(record.note));
     if (!found) {
       loose.minutes += record.paid;
       loose.shifts += 1;
-      loose.names.add(String(record.note ?? '').trim() || '(sem turma)');
+      const name = String(record.note ?? '').trim() || '(sem turma)';
+      if (!loose.names.has(norm(name))) loose.names.set(norm(name), name);
       if (!String(record.note ?? '').trim()) loose.blankDates.add(record.date);
       return;
     }
-    const key = `${found.course.trim()}\u0000${found.unit.trim()}`;
-    const group = groups.get(key) ?? { course: found.course.trim(), unit: found.unit.trim(), minutes: 0, shifts: 0, turmas: new Set() };
+    const key = pairOf(found);
+    const group = groups.get(key) ?? { ...spelling.get(key), minutes: 0, shifts: 0, turmas: new Set() };
     group.minutes += record.paid;
     group.shifts += 1;
     group.turmas.add(found.name.trim());
@@ -40,12 +46,12 @@ export function buildClassReport({ records, params, conversion, classes, from, t
     .sort((a, b) => a.course.localeCompare(b.course, 'pt-BR') || a.unit.localeCompare(b.unit, 'pt-BR'))
     .map((g) => ({ course: g.course, unit: g.unit, minutes: g.minutes, shifts: g.shifts, turmas: [...g.turmas], unassigned: false }));
   if (loose.minutes > 0) {
-    rows.push({ course: UNASSIGNED_COURSE, unit: '', minutes: loose.minutes, shifts: loose.shifts, turmas: [...loose.names], unassigned: true });
+    rows.push({ course: UNASSIGNED_COURSE, unit: '', minutes: loose.minutes, shifts: loose.shifts, turmas: [...loose.names.values()], unassigned: true });
   }
   return {
     from, to, rows,
     totalMinutes: rows.reduce((sum, row) => sum + row.minutes, 0),
-    unassigned: loose.minutes > 0 ? { minutes: loose.minutes, shifts: loose.shifts, names: [...loose.names], blankDates: [...loose.blankDates].sort() } : null,
+    unassigned: loose.minutes > 0 ? { minutes: loose.minutes, shifts: loose.shifts, names: [...loose.names.values()], blankDates: [...loose.blankDates].sort() } : null,
   };
 }
 

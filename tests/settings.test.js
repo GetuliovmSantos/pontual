@@ -259,3 +259,13 @@ test('linha repetida (dois aparelhos acrescentaram a mesma): a correção vale p
   assert.deepEqual(setReportKeys([['empresa', 'A'], ['nome', 'N'], ['empresa', 'B']], { empresa: 'C' }), [['empresa', 'C'], ['nome', 'N'], ['empresa', 'C']]);
   assert.deepEqual(setReportKeys([['empresa', 'A'], ['nome', 'N'], ['empresa', 'B']], { empresa: '' }), [['nome', 'N']]);
 });
+
+test('turma gêmea (mesmo curso, unidade e ID) é recusada, mesmo que a outra tenha nome digitado à mão', async () => {
+  const { saveClass, validateClass } = await import('../src/settings.js');
+  const rows = [['Turma da noite', 'Redes', 'Cabos', ''], ['Redes · Cabos · 2', 'Redes', 'Cabos', 2]];
+  assert.match(validateClass({ course: 'redes', unit: ' CABOS ', code: '' }, rows)[0], /Já existe a turma "Turma da noite"/);
+  assert.match(validateClass({ course: 'Redes', unit: 'Cabos', code: '2' }, rows)[0], /Já existe/);
+  assert.deepEqual(validateClass({ course: 'Redes', unit: 'Cabos', code: '3' }, rows), []);
+  // Editar a própria turma continua valendo.
+  assert.equal(saveClass(rows, { course: 'Redes', unit: 'Cabos', code: '' }, 'Turma da noite')[0][0], 'Redes · Cabos');
+});

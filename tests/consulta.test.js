@@ -74,3 +74,11 @@ test('atalhos: semana e mês de hoje, quinzenas do mês visto', () => {
   ]);
   assert.match(presets[2].label, /1ª quinzena de fev/);
 });
+
+test('consulta: a mesma turma escrita com maiúsculas diferentes é um grupo só e o filtro traz as duas', () => {
+  const mixed = { records: [rec('2026-12-01', 480, 720, 'Redes'), rec('2026-12-02', 480, 600, 'redes ')], params, conversion: [] };
+  const report = rangeReport(mixed, '2026-12-01', '2026-12-31', 'Redes');
+  assert.deepEqual(report.labels, ['Redes']);
+  assert.deepEqual(report.groups, [{ label: 'Redes', shifts: 2, minutes: 360 }]);
+  assert.equal(report.totals.shifts, 2);
+});

@@ -774,3 +774,76 @@ test('turno excluído com o campo Data apagado: o formulário volta com a data m
   await records.save();
   assert.equal(saved.length, 1);
 });
+
+// ---- Linha do turno em edição estragada à mão na planilha ----
+async function setupBroken() {
+  const base = setup();
+  const { records, sheets, saved, fill } = base;
+  const broken = new Set();
+  const load = sheets.load;
+  sheets.load = async () => {
+    const data = await load();
+    return {
+      ...data,
+      records: data.records.filter((r) => !broken.has(r.id)),
+      problems: [...broken].map((id) => saved.findIndex((r) => r.id === id) + 2),
+      unreadableIds: [...broken],
+    };
+  };
+  const write = sheets.save;
+  const writes = [];
+  sheets.save = async (id, record, options) => { writes.push(options.isNew); await write(id, record); broken.delete(record.id); };
+  await records.open('x');
+  fill();
+  await records.save();
+  const { id } = saved[0];
+  records.edit(id);
+  writes.length = 0;
+  broken.add(id);
+  return { ...base, id, writes, broken };
+}
+
+test('linha ilegível em edição: o primeiro Salvar pergunta, o segundo conserta a mesma linha', async () => {
+  const { records, store, saved, id, writes } = await setupBroken();
+  records.change('end', '18:00');
+  await records.save();
+  assert.equal(writes.length, 0);
+  assert.equal(store.get().editingId, id);
+  assert.match(records.confirmFor().items[0], /grava por cima/);
+  assert.equal(records.hasUnsaved(), true);
+  await records.save();
+  assert.deepEqual(writes, [false]);
+  assert.deepEqual(saved.map((r) => [r.id, r.end]), [[id, 1080]]);
+  assert.deepEqual([store.get().editingId, store.get().problems, store.get().records.length], [null, [], 1]);
+});
+
+test('linha ilegível: sem mexer em nada também pergunta antes e grava', async () => {
+  const { records, writes } = await setupBroken();
+  await records.save();
+  assert.equal(writes.length, 0);
+  await records.save();
+  assert.deepEqual(writes, [false]);
+});
+
+test('linha ilegível: a confirmação dada para outro aviso não vale', async () => {
+  const { records, broken, writes, id } = await setupBroken();
+  broken.clear();
+  records.change('start', '08:00');
+  records.change('end', '23:00'); // turno longo: pede confirmação
+  await records.save();
+  assert.ok(records.confirmFor());
+  broken.add(id);
+  await records.save();
+  assert.equal(writes.length, 0);
+  assert.match(records.confirmFor().items[0], /grava por cima/);
+});
+
+test('linha ilegível: Atualizar da planilha mantém a edição, avisa e guarda o que foi digitado', async () => {
+  const { records, store, id } = await setupBroken();
+  records.change('end', '18:00');
+  await records.load();
+  assert.equal(store.get().editingId, id);
+  assert.match(store.get().warnings[0], /não consegue lê-la/);
+  assert.equal(records.getDraft().end, '18:00');
+  assert.equal(records.isClass(), true);
+});

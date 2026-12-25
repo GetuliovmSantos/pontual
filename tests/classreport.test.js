@@ -61,3 +61,14 @@ test('texto das horas e nome do arquivo', () => {
   assert.deepEqual([4320, 4340, 20, 0].map(classHoursText), ['72', '72,33', '0,33', '0']);
   assert.equal(classReportFileName('2026-10-21', '2026-11-15'), 'relatorio-horas-sala-2026-10-21-a-2026-11-15.xlsx');
 });
+
+test('curso e unidade escritos com maiúsculas diferentes viram uma linha só, com o texto do primeiro cadastro', () => {
+  const result = buildClassReport({
+    records: [rec('2026-10-21', 'B', 780, 1020), rec('2026-10-22', 'A', 780, 1020), rec('2026-10-23', 'solta', 780, 1020), rec('2026-10-24', 'Solta', 780, 1020)],
+    params, conversion,
+    classes: [{ name: 'A', course: 'Redes', unit: 'Cabos' }, { name: 'B', course: 'redes ', unit: 'CABOS' }],
+    from: '2026-10-21', to: '2026-11-15',
+  });
+  assert.deepEqual(result.rows.map((r) => [r.course, r.unit, r.minutes]), [['Redes', 'Cabos', 480], [UNASSIGNED_COURSE, '', 480]]);
+  assert.deepEqual(result.unassigned.names, ['solta']);
+});

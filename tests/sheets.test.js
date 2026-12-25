@@ -378,3 +378,9 @@ test('aba renomeada com o app aberto: ajustar e renomear turma dizem qual é o p
   await assert.rejects(sheets.renameNote('x', 'a', 'b'), /Falta uma aba/);
   assert.equal(writes, 0);
 });
+
+test('load diz o ID de cada linha ilegível, na mesma ordem das linhas', async () => {
+  const data = await loadWith({ records: [['b', 'ontem', 'Tarde'], recordToRow(record), ['', 'x']] });
+  assert.deepEqual(data.problems, [2, 4]);
+  assert.deepEqual(data.unreadableIds, ['b', '']);
+});

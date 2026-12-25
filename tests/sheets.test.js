@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createSheets, dateToSerial, RecordNotFoundError, recordToRow, rowToRecord, serialToDate,
 } from '../src/sheets.js';
+import { ApiError } from '../src/http.js';
 
 const record = {
   id: 'a', date: '2026-10-01', shift: 'Manhã', activity: 'Turma A', type: 'Sala',
@@ -364,5 +365,16 @@ test('cadastro com linha vazia no meio: chave nova vai para o fim e nada é regr
   let writes = 0;
   const quiet = createSheets({ request: async (url, options = {}) => { if (options.method) writes += 1; return { values: [['empresa', 'E'], [], ['modo', 'real']] }; } });
   await quiet.updateConfig('s', 'report', (rows) => rows.filter((row) => row[0]));
+  assert.equal(writes, 0);
+});
+
+test('aba renomeada com o app aberto: ajustar e renomear turma dizem qual é o problema, sem gravar', async () => {
+  let writes = 0;
+  const sheets = createSheets({ request: async (url, options = {}) => {
+    if (options.method) writes += 1;
+    throw new ApiError(400, 'Unable to parse range: x');
+  } });
+  await assert.rejects(sheets.updateConfig('x', 'params', (rows) => rows), /Falta uma aba/);
+  await assert.rejects(sheets.renameNote('x', 'a', 'b'), /Falta uma aba/);
   assert.equal(writes, 0);
 });

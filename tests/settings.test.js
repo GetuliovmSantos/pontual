@@ -4,6 +4,7 @@ import {
   addActivity, formatParam, paramHistory, parseConversionPairs, parseParam, setActivityActive, setConversion,
   setParam, validateActivity,
 } from '../src/settings.js';
+import { setReportKeys } from '../src/timesheet.js';
 import { createSettings } from '../src/settingsctl.js';
 import { createStore } from '../src/state.js';
 import { settingsView } from '../src/ui/settings.js';
@@ -250,4 +251,11 @@ test('nome de atividade recusado: o campo aponta para a lista de erros', async (
   // validationNotice põe o id pela propriedade, que o DOM falso guarda no próprio nó.
   assert.ok(ui.find((node) => node.id === 'f-errors'));
   ui.restore();
+});
+
+test('linha repetida (dois aparelhos acrescentaram a mesma): a correção vale para todas', () => {
+  const rows = [[46357, 'valorHora', 50], [46357, 'valorHora', 55]];
+  assert.deepEqual(setParam(rows, { date: '2026-12-01', key: 'valorHora', value: 60 }), [[46357, 'valorHora', 60], [46357, 'valorHora', 60]]);
+  assert.deepEqual(setReportKeys([['empresa', 'A'], ['nome', 'N'], ['empresa', 'B']], { empresa: 'C' }), [['empresa', 'C'], ['nome', 'N'], ['empresa', 'C']]);
+  assert.deepEqual(setReportKeys([['empresa', 'A'], ['nome', 'N'], ['empresa', 'B']], { empresa: '' }), [['nome', 'N']]);
 });

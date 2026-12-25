@@ -197,15 +197,14 @@ export function parseSlotInputs(input) {
 
 // ---------- Linhas das abas Relatórios e Folha (usadas por updateConfig) ----------
 
-// patch: { chave: valor }. Valor vazio apaga a linha da chave.
+// patch: { chave: valor }. Valor vazio apaga a linha da chave. Chave repetida muda em todas: a leitura usa a última.
 export function setReportKeys(rows, patch) {
-  const next = rows.filter((row) => String(row[0] ?? '') !== '').map((row) => [String(row[0]), row[1] ?? '']);
+  let next = rows.filter((row) => String(row[0] ?? '') !== '').map((row) => [String(row[0]), row[1] ?? '']);
   for (const [key, value] of Object.entries(patch)) {
     const text = String(value ?? '').trim();
-    const index = next.findIndex((row) => row[0] === key);
-    if (text === '') {
-      if (index >= 0) next.splice(index, 1);
-    } else if (index >= 0) next[index][1] = text;
+    const existing = next.filter((row) => row[0] === key);
+    if (text === '') next = next.filter((row) => row[0] !== key);
+    else if (existing.length > 0) existing.forEach((row) => { row[1] = text; });
     else next.push([key, text]);
   }
   return next;

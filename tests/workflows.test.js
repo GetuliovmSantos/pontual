@@ -26,6 +26,14 @@ test('o CI não usa segredo nenhum', () => {
   for (const [name, text] of workflows) assert.ok(!/\$\{\{\s*secrets\./.test(text), `${name} usa secrets`);
 });
 
+test('todo workflow tem limite de tempo e controle de execuções simultâneas', () => {
+  for (const [name, text] of workflows) {
+    assert.match(text, /^concurrency:\s*\n\s+group: \S/m, `${name}: falta "concurrency"`);
+    const jobs = [...text.matchAll(/^\s+runs-on:/gm)].length;
+    assert.equal([...text.matchAll(/^\s+timeout-minutes: \d+/gm)].length, jobs, `${name}: cada job precisa de "timeout-minutes"`);
+  }
+});
+
 test('o deploy confere a versão publicada', () => {
   const deploy = workflows.find(([name]) => name === 'deploy.yml')[1];
   assert.match(deploy, /APP_VERSION/);

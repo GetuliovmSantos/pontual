@@ -7,6 +7,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.4.5] - 2026-12-25
+
 ### Corrigido
 - Editar um turno que já foi excluído em outro aparelho: o app sai da edição, mantém o que foi digitado e permite salvar como turno novo, em vez de pedir "Tentar de novo" sem efeito.
 

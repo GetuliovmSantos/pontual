@@ -240,7 +240,7 @@ export function createSheets({ request }) {
     // Troca o nome da turma ("Turma ou local") em todos os registros que o têm igual (sem diferenciar maiúsculas).
     // Grava só as células que mudam, numa chamada. Devolve quantos registros foram alterados.
     async renameNote(spreadsheetId, from, to) {
-      const data = await request(`${values(spreadsheetId, `${RECORDS}!H2:H`)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const data = await request(`${values(spreadsheetId, `${RECORDS}!H2:H`)}?valueRenderOption=UNFORMATTED_VALUE`).catch(missingSheet);
       const wanted = String(from).trim().toLowerCase();
       const changes = [];
       (data.values ?? []).forEach((row, index) => {
@@ -259,7 +259,7 @@ export function createSheets({ request }) {
       const title = `'${sheet.title}'`;
       const width = sheet.headers.length;
       const last = column(width);
-      const data = await request(`${values(spreadsheetId, `${title}!A2:${last}`)}?valueRenderOption=UNFORMATTED_VALUE`);
+      const data = await request(`${values(spreadsheetId, `${title}!A2:${last}`)}?valueRenderOption=UNFORMATTED_VALUE`).catch(missingSheet);
       const current = data.values ?? [];
       const next = transform(current);
       const changes = changesOf(current, next, width);

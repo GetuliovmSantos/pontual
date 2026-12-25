@@ -102,15 +102,16 @@ export function paramHistory(rows, key) {
     .sort((a, b) => (a.date < b.date ? 1 : -1));
 }
 
-// Linhas da aba Parâmetros com o novo valor vigente a partir de "date". Mesma data e parâmetro: corrige a linha.
+// Linhas da aba Parâmetros com o novo valor vigente a partir de "date". Mesma data e parâmetro: corrige a linha
+// (todas, se estiver repetida: a leitura usa a última).
 export function setParam(rows, { date, key, value }) {
   if (!isValidDate(date)) throw new SettingsError('Informe a data em que o valor passa a valer.');
   if (!PARAM_FIELDS.some((f) => f.key === key)) throw new SettingsError('Parâmetro desconhecido.');
   const since = dateToSerial(date);
   const next = rows.map((row) => [...row]);
-  const existing = next.find((r) => r[0] === since && r[1] === key);
-  if (existing) existing[2] = value;
-  else next.push([since, key, value]);
+  const existing = next.filter((r) => r[0] === since && r[1] === key);
+  existing.forEach((row) => { row[2] = value; });
+  if (existing.length === 0) next.push([since, key, value]);
   return next;
 }
 

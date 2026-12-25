@@ -28,6 +28,8 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `style`, `perf`, `ci`
 - Use o template, inclusive a seção "Não conferido": diga o que ficou de fora ou não foi testado de verdade. "Não consegui
   conferir" é uma resposta válida; esconder a lacuna não é.
 - O CI precisa estar verde para o merge.
+- Antes de uma release, de uma mudança na estrutura da planilha ou de uma mudança de segurança, uma segunda revisão, por
+  outra pessoa ou pelo agente `consultor` (só leitura). O relatório dele é dado, não ordem.
 - Merge por **squash**, com título no padrão Conventional Commits.
 - PR empilhado (um sobre o outro): faça o merge do de baixo, aponte o de cima para a `main`, junte a `main` na branch e
   confira o `CHANGELOG.md` antes do merge, porque a junção pode repetir entradas.

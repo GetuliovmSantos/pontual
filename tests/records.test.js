@@ -741,7 +741,7 @@ test('turno excluído em outro aparelho durante a edição: sai da edição, man
   await records.save();
   assert.equal(saved.length, 0, 'o primeiro toque não recria o turno');
   assert.deepEqual([store.get().editingId, store.get().failure, store.get().records.length], [null, null, 0]);
-  assert.match(store.get().errors[0], /não está mais na planilha/);
+  assert.match(store.get().warnings[0], /não está mais na planilha/);
   assert.equal(records.getDraft().end, '18:00');
   await records.save();
   assert.equal(saved.length, 1);
@@ -757,6 +757,6 @@ test('atualizar da planilha com o turno em edição já excluído: sai da ediç�
   saved.length = 0;
   await records.load();
   assert.equal(store.get().editingId, null);
-  assert.match(store.get().errors[0], /não está mais na planilha/);
+  assert.match(store.get().warnings[0], /não está mais na planilha/);
   assert.equal(records.getDraft().start, '13:10');
 });

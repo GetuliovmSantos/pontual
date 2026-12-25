@@ -88,7 +88,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   function leaveRemoved(data) {
     draft.id = newId();
     const date = isValidDate(draft.date) ? draft.date : store.get().date;
-    store.set({ ...data, date, editingId: null, confirmingId: null, errors: [GONE], warnings: [], message: '', confirm: null, status: 'idle' });
+    store.set({ ...data, date, editingId: null, confirmingId: null, errors: [], warnings: [GONE], message: '', confirm: null, status: 'idle' });
   }
 
   // Cadastra a turma depois de o turno já estar salvo. A falha fica à parte: repetir nunca regrava o turno.

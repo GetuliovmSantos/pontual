@@ -66,10 +66,10 @@ foi escolhida.
 - O login e a reconexão abrem uma janela do Google. Se o navegador bloquear popups, libere para o site.
 - Enquanto o app OAuth estiver em modo **Teste**, só entram os e-mails cadastrados como usuários de teste, no máximo
   100.
-- Se dois aparelhos editarem o mesmo registro, vale a última gravação. Dois lançamentos feitos ao mesmo tempo podem
-  passar na validação de sobreposição.
-- Evite editar ou excluir registros em dois aparelhos ao mesmo tempo. O app localiza o registro pelo número da linha:
-  se outro aparelho apagar uma linha nesse intervalo, a alteração pode atingir o registro errado.
+- Se dois aparelhos mexerem no mesmo turno, vale a última gravação (um turno excluído pode voltar se estava sendo
+  editado no outro). O mesmo turno lançado nos dois ao mesmo tempo fica duplicado; as Conferências avisam.
+- Excluir um turno deixa uma linha vazia na aba Lançamentos. O app localiza o registro pelo número da linha: não apague
+  nem ordene linhas na planilha enquanto o app estiver gravando.
 - Um turno começa e termina no mesmo dia. Turnos que viram a meia-noite não são aceitos.
 - A data de pagamento antecipa fins de semana, mas não considera feriados.
 - Em Vários dias, só os feriados nacionais vêm desmarcados. Carnaval, Corpus Christi e feriados estaduais e municipais

@@ -119,10 +119,10 @@ test('abas novas: leitura e gravação usam a largura de cada uma', async () => 
   assert.deepEqual(data.timesheet, [['2026-11-03', '08:00', '12:00', '', '']]);
   assert.deepEqual(data.classes, [{ name: 'Aula', course: 'Curso A', unit: 'Unidade 1', code: 'T1' }]);
   await sheets.updateConfig('x', 'timesheet', () => [['k', '1', '2', '3', '4']]);
-  assert.match(calls.at(-1).url, /'Folha'!A2:E2\?/);
+  assert.match(calls.at(-1).url, /'Folha'!A2:E2:append\?/);
   assert.deepEqual(calls.at(-1).body.values, [['k', '1', '2', '3', '4']]);
   await sheets.updateConfig('x', 'report', () => [['empresa', 'Y']]);
-  assert.match(calls.at(-1).url, /'Relatórios'!A2:B2\?/);
+  assert.match(calls.at(-1).url, /'Relatórios'!A2:B2:append\?/);
 });
 
 test('planilha da versão 2 ganha a coluna "ID da turma" e mantém as linhas de Turmas', async () => {

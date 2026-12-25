@@ -85,11 +85,11 @@ test('editar registro removido em outro aparelho falha', async () => {
   assert.ok(calls.every((c) => c.method === 'GET'));
 });
 
-test('remove apaga só a linha do registro', async () => {
+test('remove esvazia só a linha do registro, sem mover as outras', async () => {
   const { sheets, calls } = setup(['z', 'a']);
   await sheets.remove('x', 'a');
-  assert.deepEqual(calls.at(-1).body.requests[0].deleteDimension.range,
-    { sheetId: 7, dimension: 'ROWS', startIndex: 2, endIndex: 3 });
+  assert.match(calls.at(-1).url, /values:batchClear$/);
+  assert.deepEqual(calls.at(-1).body.ranges, ["'Lançamentos'!A3:I3"]);
 });
 
 test('remove devolve o registro como estava na planilha; inexistente, null', async () => {
@@ -107,20 +107,30 @@ test('remover registro inexistente não altera a planilha', async () => {
   assert.ok(calls.every((c) => c.method === 'GET'));
 });
 
-test('updateConfig lê a aba agora e grava tudo numa só chamada, com o transformado', async () => {
+test('updateConfig lê a aba agora e, para um item novo no fim, só acrescenta', async () => {
   const { sheets, calls } = setup(['unused']);
   // o fake devolve [[id]...] para leituras simples: aqui só importa a chamada de gravação
   await sheets.updateConfig('x', 'activities', (rows) => [...rows, ['Nova', 'Extra', 'Sim']]);
-  const put = calls.at(-1);
-  assert.equal(put.method, 'PUT');
-  assert.match(put.url, /Atividades'!A2:C3\?valueInputOption=RAW$/);
-  assert.deepEqual(put.body.values, [['unused', '', ''], ['Nova', 'Extra', 'Sim']]);
+  const added = calls.at(-1);
+  assert.match(added.url, /Atividades'!A3:C3:append\?valueInputOption=RAW$/);
+  assert.deepEqual(added.body.values, [['Nova', 'Extra', 'Sim']]);
 });
 
-test('updateConfig limpa as linhas que sobram quando o resultado é menor', async () => {
+test('updateConfig grava só a linha que mudou e esvazia só a removida', async () => {
+  const changed = setup(['a', 'b', 'c']);
+  await changed.sheets.updateConfig('x', 'conversion', (rows) => rows.map((row) => (row[0] === 'b' ? ['b', 1, 2] : row)));
+  assert.match(changed.calls.at(-1).url, /values:batchUpdate$/);
+  assert.deepEqual(changed.calls.at(-1).body.data, [{ range: "'Conversão de aula'!A3:C3", values: [['b', 1, 2]] }]);
+  const removed = setup(['a', 'b', 'c']);
+  await removed.sheets.updateConfig('x', 'conversion', (rows) => rows.filter((row) => row[0] !== 'b'));
+  assert.deepEqual(removed.calls.at(-1).body.data, [{ range: "'Conversão de aula'!A3:C3", values: [['', '', '']] }]);
+});
+
+test('updateConfig que reordena a aba regrava tudo numa só chamada, limpando as sobras', async () => {
   const { sheets, calls } = setup(['a', 'b', 'c']);
-  await sheets.updateConfig('x', 'conversion', () => [['a', 1, 2]]);
-  assert.deepEqual(calls.at(-1).body.values, [['a', 1, 2], ['', '', ''], ['', '', '']]);
+  await sheets.updateConfig('x', 'conversion', () => [['b', 1, 2], ['a', 1, 2]]);
+  assert.equal(calls.at(-1).method, 'PUT');
+  assert.deepEqual(calls.at(-1).body.values, [['b', 1, 2], ['a', 1, 2], ['', '', '']]);
 });
 
 test('updateConfig não grava se a transformação falhar e não mexe nos lançamentos', async () => {
@@ -150,11 +160,10 @@ test('saveMany pula os IDs que já estão na planilha, então repetir não dupli
   assert.ok(again.calls.every((c) => c.method === 'GET'));
 });
 
-test('removeMany apaga as linhas do fim para o começo, numa só chamada', async () => {
+test('removeMany esvazia as linhas pedidas numa só chamada', async () => {
   const { sheets, calls } = setup(['a', 'z', 'b', 'c']);
   assert.equal(await sheets.removeMany('x', ['a', 'c', 'b']), 3);
-  const batch = calls.at(-1);
-  assert.deepEqual(batch.body.requests.map((r) => r.deleteDimension.range.startIndex), [4, 3, 1]);
+  assert.deepEqual(calls.at(-1).body.ranges, ["'Lançamentos'!A2:I2", "'Lançamentos'!A5:I5", "'Lançamentos'!A4:I4"]);
   assert.equal(calls.filter((c) => c.method === 'POST').length, 1);
 });
 
@@ -213,4 +222,147 @@ test('com linha vazia no meio, o registro novo vai depois da última linha ocupa
 test('cabeçalho de Lançamentos todo apagado não impede de abrir', async () => {
   const { sheets } = setup([], [{ values: [recordToRow(record)] }, {}, {}, {}, {}, {}, {}, {}]);
   assert.equal((await sheets.load('x')).records.length, 1);
+});
+
+// ---------- Dois aparelhos na mesma planilha ----------
+
+const HEADER = ['ID', 'Data', 'Turno', 'Atividade', 'Tipo', 'Entrada', 'Saída', 'Observação', 'Atualizado em'];
+
+// Planilha falsa que guarda as linhas de verdade. "device" devolve um app que, antes da primeira gravação,
+// deixa o outro aparelho agir: é o intervalo entre ler o número da linha e gravar nele.
+function spreadsheet(tabs) {
+  const data = Object.fromEntries(Object.entries(tabs).map(([title, rows]) => [title, [['cabeçalho'], ...rows]]));
+  const col = (letter) => letter.charCodeAt(0) - 65;
+  const parse = (range) => {
+    const [, title, from, start, to, end] = /^'(.+)'!([A-Z])(\d+)(?::([A-Z])(\d*))?$/.exec(range);
+    return { rows: data[title], from: col(from), to: col(to ?? from), start: start - 1, end: end ? Number(end) : null };
+  };
+  const filled = (row = []) => row.some((cell) => cell !== '' && cell !== undefined);
+  const write = (range, values) => {
+    const { rows, from, start } = parse(range);
+    values.forEach((cells, i) => {
+      while (rows.length <= start + i) rows.push([]);
+      const row = rows[start + i];
+      cells.forEach((cell, j) => { while (row.length < from + j) row.push(''); row[from + j] = cell; });
+    });
+  };
+  const fake = async (url, { method = 'GET', body } = {}) => {
+    const path = decodeURIComponent(url);
+    if (path.includes('fields=sheets.properties')) return { sheets: [{ properties: { sheetId: 7, title: 'Lançamentos' } }] };
+    if (path.endsWith('values:batchUpdate')) body.data.forEach((item) => write(item.range, item.values));
+    else if (path.endsWith('values:batchClear')) {
+      for (const range of body.ranges) {
+        const { rows, from, to, start, end } = parse(range);
+        for (let i = start; i < (end ?? rows.length); i += 1) (rows[i] ?? []).forEach((c, j) => { if (j >= from && j <= to) rows[i][j] = ''; });
+      }
+    } else if (path.endsWith(':batchUpdate')) {
+      body.requests.forEach(({ deleteDimension: { range } }) => data['Lançamentos'].splice(range.startIndex, range.endIndex - range.startIndex));
+    } else {
+      const range = /values\/(.+?)(:append)?(\?|$)/.exec(path);
+      if (method === 'PUT') write(range[1], body.values);
+      else if (range[2]) {
+        const { rows, from, start } = parse(range[1]);
+        let line = start;
+        while (filled(rows[line])) line += 1;
+        write(`${range[1].split('!')[0]}!${String.fromCharCode(65 + from)}${line + 1}`, body.values);
+      } else {
+        const { rows, from, to, start } = parse(range[1]);
+        const found = rows.slice(start).map((row) => row.slice(from, to + 1));
+        while (found.length && !filled(found.at(-1))) found.pop();
+        return { values: found };
+      }
+    }
+    return {};
+  };
+  const app = createSheets({ request: fake });
+  const device = (other) => {
+    let pending = other;
+    return createSheets({
+      request: async (url, options = {}) => {
+        if (pending && options.method && options.method !== 'GET') {
+          const act = pending;
+          pending = null;
+          await act(app);
+        }
+        return fake(url, options);
+      },
+    });
+  };
+  const content = (title) => data[title].slice(1).filter(filled);
+  return { app, device, content, data };
+}
+
+const turns = (...ids) => ids.map((id) => recordToRow(rec(id)));
+const notes = (book) => book.content('Lançamentos').map((row) => `${row[0]}:${row[7]}`);
+
+test('dois aparelhos: editar um turno enquanto o outro apaga um de cima não duplica nem perde', async () => {
+  const book = spreadsheet({ Lançamentos: turns('x', 'y', 'z') });
+  const b = book.device((a) => a.remove('s', 'x'));
+  await b.save('s', { ...rec('y'), note: 'novo' }, { isNew: false });
+  assert.deepEqual(notes(book), ['y:novo', 'z:']);
+});
+
+test('dois aparelhos: apagar enquanto o outro apaga um de cima atinge só os dois pedidos', async () => {
+  const book = spreadsheet({ Lançamentos: turns('x', 'y', 'z') });
+  await book.device((a) => a.remove('s', 'x')).remove('s', 'y');
+  assert.deepEqual(notes(book), ['z:']);
+});
+
+test('dois aparelhos: excluir um período com edição e exclusão no meio atinge só o período', async () => {
+  const book = spreadsheet({ Lançamentos: turns('x', 'p1', 'y', 'p2', 'z') });
+  const a = book.device(async (b) => {
+    await b.remove('s', 'x');
+    await b.save('s', { ...rec('y'), note: 'novo' }, { isNew: false });
+  });
+  assert.equal(await a.removeMany('s', ['p1', 'p2']), 2);
+  assert.deepEqual(notes(book), ['y:novo', 'z:']);
+});
+
+test('dois aparelhos: renomear turma enquanto o outro apaga um turno não troca o nome do turno errado', async () => {
+  const rows = ['x', 'y', 'z'].map((id) => recordToRow({ ...rec(id), note: id === 'y' ? 'T1' : 'T9' }));
+  const book = spreadsheet({ Lançamentos: rows });
+  await book.device((b) => b.remove('s', 'x')).renameNote('s', 'T1', 'T2');
+  assert.deepEqual(notes(book), ['y:T2', 'z:T9']);
+});
+
+test('excluir deixa a linha vazia, o Desfazer devolve o turno e a sobra de um nome não vira linha ilegível', async () => {
+  const book = spreadsheet({ Lançamentos: turns('x', 'y', 'z') });
+  await book.app.remove('s', 'y');
+  assert.equal(book.data['Lançamentos'].length, 4);
+  await book.app.save('s', rec('y'), { isNew: true });
+  assert.deepEqual(book.content('Lançamentos').map((row) => row[0]), ['x', 'z', 'y']);
+  const { sheets } = setup([], [{ values: [['', '', '', '', '', '', '', 'T2'], recordToRow(record)] }, {}, {}, {}]);
+  const loaded = await sheets.load('s');
+  assert.deepEqual(loaded.problems, []);
+  assert.equal(loaded.records.length, 1);
+});
+
+const add = (name) => (rows) => [...rows, [name, 'Curso', 'UC', '']];
+const drop = (name) => (rows) => rows.filter((row) => row[0] !== name);
+
+test('dois aparelhos: duas turmas novas ao mesmo tempo ficam as duas', async () => {
+  const book = spreadsheet({ Turmas: [['A', 'Curso', 'UC', '']] });
+  await book.device((b) => b.updateConfig('s', 'classes', add('B'))).updateConfig('s', 'classes', add('C'));
+  assert.deepEqual(book.content('Turmas').map((row) => row[0]), ['A', 'B', 'C']);
+});
+
+test('dois aparelhos: remover ou editar um cadastro não apaga o que o outro acabou de incluir', async () => {
+  const start = [['A', 'Curso', 'UC', ''], ['B', 'Curso', 'UC', '']];
+  const removing = spreadsheet({ Turmas: start.map((row) => [...row]) });
+  await removing.device((b) => b.updateConfig('s', 'classes', add('C'))).updateConfig('s', 'classes', drop('A'));
+  assert.deepEqual(removing.content('Turmas').map((row) => row[0]), ['B', 'C']);
+  const editing = spreadsheet({ Turmas: start.map((row) => [...row]) });
+  const edit = (rows) => rows.map((row) => (row[0] === 'B' ? ['B2', 'Curso', 'UC', ''] : row));
+  await editing.device((b) => b.updateConfig('s', 'classes', add('C'))).updateConfig('s', 'classes', edit);
+  assert.deepEqual(editing.content('Turmas').map((row) => row[0]), ['A', 'B2', 'C']);
+});
+
+test('cadastro com linha vazia no meio: chave nova vai para o fim e nada é regravado sem mudança', async () => {
+  const book = spreadsheet({ Relatórios: [['empresa', 'E'], [], ['modo', 'real']] });
+  await book.app.updateConfig('s', 'report', (rows) => [...rows.filter((row) => row[0]).map((row) => [...row]), ['nome', 'N']]);
+  assert.deepEqual(book.data['Relatórios'].slice(1), [['empresa', 'E'], [], ['modo', 'real'], ['nome', 'N']]);
+  let writes = 0;
+  const quiet = createSheets({ request: async (url, options = {}) => { if (options.method) writes += 1; return { values: [['empresa', 'E'], [], ['modo', 'real']] }; } });
+  await quiet.updateConfig('s', 'report', (rows) => rows.filter((row) => row[0]));
+  assert.equal(writes, 0);
 });

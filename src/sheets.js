@@ -78,6 +78,33 @@ export function rowToRecord([id, date, shift, activity, type, start, end, note, 
   };
 }
 
+const blank = (cell) => cell === '' || cell === undefined;
+// Linha sem nada, ou só com a Observação: sobra de um nome de turma trocado enquanto outro aparelho excluía o turno.
+const emptyRecord = (row) => row.every((cell, index) => index === 7 || blank(cell));
+
+// Como gravar só o que mudou numa aba de configuração, sem mover as linhas dos outros: o que outro aparelho gravou
+// no meio do caminho fica. Devolve { append }, { updates } ou null (a mudança reordena a aba: regravar tudo).
+function changesOf(current, next, width) {
+  const pad = (row) => Array.from({ length: width }, (unused, j) => row?.[j] ?? '');
+  const same = (a, b) => a.every((cell, j) => cell === b[j]);
+  const kept = current.map((row, index) => ({ line: index + 2, cells: pad(row) })).filter((item) => !item.cells.every(blank));
+  const wanted = next.map(pad).filter((row) => !row.every(blank));
+  if (wanted.length >= kept.length && kept.every((item, i) => same(item.cells, wanted[i]))) {
+    return { append: wanted.slice(kept.length) };
+  }
+  if (wanted.length === kept.length) {
+    return { updates: kept.flatMap((item, i) => (same(item.cells, wanted[i]) ? [] : [{ line: item.line, cells: wanted[i] }])) };
+  }
+  // Só remoção: as que ficam aparecem na mesma ordem.
+  let found = 0;
+  const removed = kept.filter((item) => {
+    if (found < wanted.length && same(item.cells, wanted[found])) { found += 1; return false; }
+    return true;
+  });
+  if (found !== wanted.length) return null;
+  return { updates: removed.map((item) => ({ line: item.line, cells: pad([]) })) };
+}
+
 // Coluna inserida, apagada ou trocada de lugar faria o app ler e gravar a célula errada.
 function checkHeader(found) {
   SHEETS.find((s) => s.key === 'records').headers.forEach((name, index) => {
@@ -91,8 +118,13 @@ export function createSheets({ request }) {
   const base = (spreadsheetId) => `${API}/${encodeURIComponent(spreadsheetId)}`;
   const values = (spreadsheetId, range) => `${base(spreadsheetId)}/values/${encodeURIComponent(range)}`;
 
+  const missingSheet = (error) => {
+    if (error instanceof ApiError && error.status === 400 && error.detail.includes('Unable to parse range')) throw new MissingSheetError();
+    throw error;
+  };
   // Linha (a partir de 1) do registro, relida a cada gravação porque a planilha pode ter mudado.
-  const readRecords = async (spreadsheetId) => (await request(`${values(spreadsheetId, `${RECORDS}!A2:I`)}?valueRenderOption=UNFORMATTED_VALUE`)).values ?? [];
+  const readRecords = async (spreadsheetId) => (await request(`${values(spreadsheetId, `${RECORDS}!A2:I`)}?valueRenderOption=UNFORMATTED_VALUE`)
+    .catch(missingSheet)).values ?? [];
 
   async function findRow(spreadsheetId, recordId, rows = null) {
     const all = rows ?? await readRecords(spreadsheetId);
@@ -102,10 +134,18 @@ export function createSheets({ request }) {
 
   // Acrescenta logo depois da última linha ocupada (a API só corta as vazias do fim). Começar dali, e não do
   // cabeçalho, evita escrever por cima do que vem depois de uma linha vazia, sem herdar o formato do cabeçalho.
-  const append = (spreadsheetId, used, rows) => request(
-    `${values(spreadsheetId, `${RECORDS}!A${used + 2}:I${used + 2}`)}:append?valueInputOption=RAW`,
+  // Se outro aparelho acrescentar no mesmo intervalo, o Google põe estas linhas depois das dele.
+  const append = (spreadsheetId, title, last, used, rows) => request(
+    `${values(spreadsheetId, `${title}!A${used + 2}:${last}${used + 2}`)}:append?valueInputOption=RAW`,
     { method: 'POST', body: { values: rows } },
   );
+
+  // Excluir esvazia a linha em vez de apagá-la: assim os números das linhas não mudam, e quem leu um número antes
+  // de gravar (este ou outro aparelho) não atinge o registro errado.
+  const clearRecords = (spreadsheetId, rows) => request(`${base(spreadsheetId)}/values:batchClear`, {
+    method: 'POST',
+    body: { ranges: rows.map((row) => `${RECORDS}!A${row}:I${row}`) },
+  });
 
   return {
     async load(spreadsheetId) {
@@ -122,10 +162,7 @@ export function createSheets({ request }) {
         ['valueRenderOption', 'UNFORMATTED_VALUE'],
         ['dateTimeRenderOption', 'SERIAL_NUMBER'],
       ]);
-      const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`).catch((error) => {
-        if (error instanceof ApiError && error.status === 400 && error.detail.includes('Unable to parse range')) throw new MissingSheetError();
-        throw error;
-      });
+      const { valueRanges } = await request(`${base(spreadsheetId)}/values:batchGet?${query}`).catch(missingSheet);
       const [recordRows, activityRows, paramRows, conversionRows, reportRows = [], timesheetRows = [], classRows = [], headerRows] = valueRanges
         .map((range) => range.values ?? []);
       // Cabeçalho todo apagado não é coluna movida: abre, e o Reparar regrava.
@@ -133,7 +170,7 @@ export function createSheets({ request }) {
       const records = [];
       const problems = [];
       recordRows.forEach((row, index) => {
-        if (row.every((cell) => cell === '')) return;
+        if (emptyRecord(row)) return;
         const record = rowToRecord(row);
         if (record) records.push(record);
         else problems.push(index + 2);
@@ -173,7 +210,7 @@ export function createSheets({ request }) {
       const body = { values: [recordToRow(record)] };
       const row = found?.row;
       if (found === null) {
-        await append(spreadsheetId, all.length, body.values);
+        await append(spreadsheetId, RECORDS, 'I', all.length, body.values);
       } else {
         await request(`${values(spreadsheetId, `${RECORDS}!A${row}:I${row}`)}?valueInputOption=RAW`, { method: 'PUT', body });
       }
@@ -187,27 +224,16 @@ export function createSheets({ request }) {
       const existing = new Set(all.map((row) => String(row[0])));
       const fresh = records.filter((record) => !existing.has(record.id));
       if (fresh.length === 0) return 0;
-      await append(spreadsheetId, all.length, fresh.map(recordToRow));
+      await append(spreadsheetId, RECORDS, 'I', all.length, fresh.map(recordToRow));
       return fresh.length;
     },
 
-    // Apaga vários registros de uma vez, do fim para o começo, para os números das linhas não mudarem
-    // no meio da operação. ID que não está mais na planilha é ignorado. Devolve quantos foram apagados.
+    // Apaga vários registros numa só chamada. ID que não está mais na planilha é ignorado. Devolve quantos foram apagados.
     async removeMany(spreadsheetId, ids) {
-      const meta = await request(`${base(spreadsheetId)}?fields=sheets.properties(sheetId,title)`);
-      const sheet = meta.sheets.find((s) => s.properties.title === SHEET_NAMES.records);
-      if (!sheet) throw new Error(`A aba "${SHEET_NAMES.records}" não foi encontrada na planilha.`);
-      const data = await request(`${values(spreadsheetId, `${RECORDS}!A2:A`)}?valueRenderOption=UNFORMATTED_VALUE`);
-      const rows = [...new Set(ids)].map((id) => rowOf(data.values ?? [], id)).filter((row) => row !== null);
+      const all = await readRecords(spreadsheetId);
+      const rows = [...new Set(ids)].map((id) => rowOf(all, id)).filter((row) => row !== null);
       if (rows.length === 0) return 0;
-      await request(`${base(spreadsheetId)}:batchUpdate`, {
-        method: 'POST',
-        body: {
-          requests: rows.sort((a, b) => b - a).map((row) => ({
-            deleteDimension: { range: { sheetId: sheet.properties.sheetId, dimension: 'ROWS', startIndex: row - 1, endIndex: row } },
-          })),
-        },
-      });
+      await clearRecords(spreadsheetId, rows);
       return rows.length;
     },
 
@@ -225,8 +251,8 @@ export function createSheets({ request }) {
       return changes.length;
     },
 
-    // Lê a aba de configuração agora, aplica "transform" (função pura: linhas -> linhas) e grava tudo
-    // numa só chamada, para não deixar a aba pela metade. Se "transform" lançar erro, nada é gravado.
+    // Lê a aba de configuração agora, aplica "transform" (função pura: linhas -> linhas) e grava numa só chamada,
+    // para não deixar a aba pela metade, mexendo só no que mudou. Se "transform" lançar erro, nada é gravado.
     async updateConfig(spreadsheetId, key, transform) {
       const sheet = SHEETS.find((s) => s.key === key);
       if (!sheet || key === 'records') throw new Error('Esta aba não pode ser alterada por aqui.');
@@ -236,6 +262,22 @@ export function createSheets({ request }) {
       const data = await request(`${values(spreadsheetId, `${title}!A2:${last}`)}?valueRenderOption=UNFORMATTED_VALUE`);
       const current = data.values ?? [];
       const next = transform(current);
+      const changes = changesOf(current, next, width);
+      if (changes?.append) {
+        if (changes.append.length > 0) await append(spreadsheetId, title, last, current.length, changes.append);
+        return;
+      }
+      if (changes) {
+        if (changes.updates.length === 0) return;
+        await request(`${base(spreadsheetId)}/values:batchUpdate`, {
+          method: 'POST',
+          body: {
+            valueInputOption: 'RAW',
+            data: changes.updates.map(({ line, cells }) => ({ range: `${title}!A${line}:${last}${line}`, values: [cells] })),
+          },
+        });
+        return;
+      }
       const total = Math.max(current.length, next.length);
       if (total === 0) return;
       // Linhas que sobraram da leitura antiga são limpas com células vazias.
@@ -252,22 +294,9 @@ export function createSheets({ request }) {
     // Remover o que já não existe é considerado sucesso. Devolve o registro apagado como estava na planilha
     // (false se a linha era ilegível) ou null se já não existia.
     async remove(spreadsheetId, recordId) {
-      const meta = await request(`${base(spreadsheetId)}?fields=sheets.properties(sheetId,title)`);
-      const sheet = meta.sheets.find((s) => s.properties.title === SHEET_NAMES.records);
-      if (!sheet) throw new Error(`A aba "${SHEET_NAMES.records}" não foi encontrada na planilha.`);
       const found = await findRow(spreadsheetId, recordId);
       if (found === null) return null;
-      const { row } = found;
-      await request(`${base(spreadsheetId)}:batchUpdate`, {
-        method: 'POST',
-        body: {
-          requests: [{
-            deleteDimension: {
-              range: { sheetId: sheet.properties.sheetId, dimension: 'ROWS', startIndex: row - 1, endIndex: row },
-            },
-          }],
-        },
-      });
+      await clearRecords(spreadsheetId, [found.row]);
       return rowToRecord(found.cells) ?? false;
     },
   };

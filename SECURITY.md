@@ -28,10 +28,10 @@ somente `drive.file`, token só em memória, nenhum `innerHTML` ou `eval`, nenhu
 
 Conhecidos, e por enquanto sem correção:
 
-- **Gravar em dois aparelhos ao mesmo tempo pode estragar dados.** O app acha o número da linha e depois grava nele. Se outro
-  aparelho (ou outra aba) mudar a planilha nesse intervalo, um turno pode ser apagado, sobrescrito ou duplicado, a turma
-  trocada pode cair no turno errado, e um cadastro novo pode sumir. Grave em um aparelho de cada vez. Um depois do outro não
-  tem esse problema.
+- **Gravar em dois aparelhos ao mesmo tempo não tem trava.** O mesmo turno lançado nos dois fica duplicado (as Conferências
+  avisam); no mesmo turno ou no mesmo cadastro, vale a última gravação, e o mesmo acontece com mudanças que reordenam uma
+  aba, como os horários da Folha. O app acha o número da linha e depois grava nele: por isso ele não move linhas, mas apagar
+  ou ordenar linhas direto na planilha durante uma gravação pode fazê-la cair no registro errado.
 - **Sites da mesma organização no GitHub Pages dividem a origem do navegador** (armazenamento local e origem autorizada no
   Google). Hoje a organização publica só o Pontual.
 

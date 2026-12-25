@@ -7,12 +7,15 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.4.4] - 2026-12-25
+
+Correções de gravação, carregamento, relatórios e acessibilidade, e turmas mais organizadas. A planilha não muda (continua no formato 3).
+
 ### Corrigido
 - Parâmetro ou dado da folha com linha repetida na planilha: salvar de novo vale de fato, em vez de o app continuar usando o valor antigo.
-- Aba apagada ou renomeada com o app aberto: Ajustes e a troca de nome de turma dizem o que aconteceu, no lugar de "erro 400".
 - Dois aparelhos (ou duas abas) gravando ao mesmo tempo: excluir, editar ou renomear já não atinge o turno errado, e uma turma nova já não some. Excluir agora deixa a linha vazia na aba Lançamentos em vez de apagá-la.
 - Se a planilha não carregar ao abrir, Mês, Período e Ajustes mostram o erro e o botão "Tentar de novo", em vez de ficar em "Carregando…" para sempre.
-- Aba apagada ou renomeada na planilha: o app diz o que aconteceu e como resolver, no lugar de "erro 400".
+- Aba apagada ou renomeada na planilha, ao abrir ou ao gravar: o app diz o que aconteceu e como resolver, no lugar de "erro 400".
 - Pedido ao Google sem resposta: depois de 30 segundos o app avisa e deixa tentar de novo, em vez de ficar em "Carregando…" ou "Salvando…" por minutos.
 - Excel da folha e do relatório de sala: o total recalculado agora é o mesmo da tela e do PDF (três aulas de 1 h 20 min davam 3,99 em vez de 4,00). No relatório de sala, as horas aparecem com duas casas (72,00).
 - O dia 20/11 só vem como feriado nacional a partir de 2024.

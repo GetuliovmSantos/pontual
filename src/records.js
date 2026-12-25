@@ -88,6 +88,7 @@ export function createRecords({ auth, sheets, store, newId, today, now = () => n
   function leaveRemoved(data) {
     draft.id = newId();
     const date = isValidDate(draft.date) ? draft.date : store.get().date;
+    draft.date = date;
     store.set({ ...data, date, editingId: null, confirmingId: null, errors: [], warnings: [GONE], message: '', confirm: null, status: 'idle' });
   }
 

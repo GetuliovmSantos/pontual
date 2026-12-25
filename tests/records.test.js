@@ -760,3 +760,17 @@ test('atualizar da planilha com o turno em edição já excluído: sai da ediç�
   assert.match(store.get().warnings[0], /não está mais na planilha/);
   assert.equal(records.getDraft().start, '13:10');
 });
+
+test('turno excluído com o campo Data apagado: o formulário volta com a data mostrada', async () => {
+  const { records, store, saved, fill } = setup();
+  await records.open('x');
+  fill();
+  await records.save();
+  records.edit(saved[0].id);
+  records.changeDate('');
+  saved.length = 0;
+  await records.save();
+  assert.equal(records.getDraft().date, store.get().date);
+  await records.save();
+  assert.equal(saved.length, 1);
+});
